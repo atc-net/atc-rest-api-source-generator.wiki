@@ -1,0 +1,468 @@
+# ✅ Working with Validations
+
+This guide covers validation options when using the Atc.Rest.Api.SourceGenerator, from auto-generated DataAnnotations to custom FluentValidation rules.
+
+## 📖 Overview
+
+The source generator supports three validation approaches:
+
+| Approach                      | Automatic                   | Custom Rules           | Best For                 |
+|-------------------------------|-----------------------------|------------------------|--------------------------|
+| 📋 **DataAnnotations Only**   | Auto-generated from OpenAPI | Limited to constraints | Simple APIs, quick setup |
+| 🔧 **FluentValidation Only**  | Manual validators           | Full control           | Complex business rules   |
+| ⭐ **Combined (Recommended)** | Auto-generated + custom     | Full control           | Production APIs          |
+
+> 💡 **Recommendation**: Use the combined approach for production APIs. DataAnnotations handle basic constraints automatically, while FluentValidation adds business logic.
+
+---
+
+## 1️⃣ Option 1: DataAnnotations Only (Auto-Generated)
+
+The source generator automatically extracts validation constraints from your OpenAPI specification and generates corresponding `System.ComponentModel.DataAnnotations` attributes.
+
+### 🔄 OpenAPI Constraints to C# Attributes
+
+| OpenAPI Constraint | C# Attribute | Example |
+|-------------------|--------------|---------|
+| `required: true` | `[Required]` | Required field |
+| `minLength` / `maxLength` | `[StringLength(max, MinimumLength = min)]` | String length |
+| `minimum` / `maximum` | `[Range(min, max)]` | Numeric range |
+| `pattern` | `[RegularExpression("pattern")]` | Regex pattern |
+| `minItems` / `maxItems` | `[MinLength]` / `[MaxLength]` | Array length |
+
+### 📝 Example: Pet Model with Constraints
+
+**📄 OpenAPI YAML:**
+
+```yaml
+components:
+  schemas:
+    Pet:
+      title: Pet
+      type: object
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        tag:
+          type: string
+          pattern: "^[a-z-]+$"
+        age:
+          type: integer
+          minimum: 0
+          maximum: 30
+```
+
+**⚙️ Generated C# Model:**
+
+```csharp
+public record Pet(
+    [property: Required] long Id,
+    [property: Required]
+    [property: StringLength(100, MinimumLength = 1)] string Name,
+    [property: RegularExpression(@"^[a-z-]+$")] string? Tag,
+    [property: Range(0, 30)] int? Age);
+```
+
+### 📝 Example: Parameters with Constraints
+
+**📄 OpenAPI YAML:**
+
+```yaml
+paths:
+  /pets:
+    get:
+      operationId: listPets
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+        - name: search
+          in: query
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 50
+```
+
+**⚙️ Generated Parameters Class:**
+
+```csharp
+public class ListPetsParameters
+{
+    [FromQuery(Name = "limit")]
+    [Range(1, 100)]
+    public int? Limit { get; set; }
+
+    [FromQuery(Name = "search")]
+    [StringLength(50, MinimumLength = 2)]
+    public string? Search { get; set; }
+}
+```
+
+### 📤 Response Format (400 Bad Request)
+
+When validation fails, ASP.NET Core returns a `ValidationProblemDetails` response:
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc7807",
+  "title": "One or more validation errors occurred.",
+  "status": 400,
+  "errors": {
+    "Name": ["The field Name must be a string with a minimum length of 1 and a maximum length of 100."],
+    "Age": ["The field Age must be between 0 and 30."]
+  }
+}
+```
+
+---
+
+## 2️⃣ Option 2: FluentValidation Only
+
+For complex business rules that can't be expressed in OpenAPI constraints, use FluentValidation.
+
+### 📋 Setup Requirements
+
+1. **📦 Add FluentValidation package** to your Domain project:
+
+  ```bash
+  dotnet add package FluentValidation.DependencyInjectionExtensions
+  ```
+
+2. **📦 Add `Atc.Rest.MinimalApi` package** to your Contracts project (for `ValidationFilter<T>`):
+
+  ```bash
+  dotnet add package Atc.Rest.MinimalApi
+  ```
+
+3. **⚙️ Enable `useValidationFilter`** in your marker file:
+
+  ```json
+  {
+    "generate": true,
+    "useValidationFilter": "enabled"
+  }
+  ```
+
+### 📝 Creating a Validator
+
+Create validators in your Domain project:
+
+```csharp
+using FluentValidation;
+using Showcase.Generated.Users.Models;
+
+namespace Showcase.Api.Domain.Validators;
+
+public sealed class CreateUserRequestValidator : AbstractValidator<CreateUserRequest>
+{
+    public CreateUserRequestValidator()
+    {
+        RuleFor(x => x.Email)
+            .NotEmpty()
+            .EmailAddress()
+            .WithMessage("A valid email address is required.");
+
+        RuleFor(x => x.FirstName)
+            .NotEmpty()
+            .MinimumLength(2)
+            .MaximumLength(50)
+            .WithMessage("First name must be between 2 and 50 characters.");
+
+        RuleFor(x => x.LastName)
+            .NotEmpty()
+            .MinimumLength(2)
+            .MaximumLength(50)
+            .NotEqual(x => x.FirstName)
+            .WithMessage("Last name must be different from first name.");
+
+        RuleFor(x => x.PhoneNumber)
+            .Matches(@"^\+?[1-9]\d{1,14}$")
+            .When(x => !string.IsNullOrEmpty(x.PhoneNumber))
+            .WithMessage("Phone number must be in E.164 format.");
+    }
+}
+```
+
+### 💉 Registering Validators
+
+Create an extension method to register all validators:
+
+```csharp
+using FluentValidation;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Showcase.Api.Domain.Extensions;
+
+public static class ServiceCollectionExtensions
+{
+    public static IServiceCollection AddApiValidatorsFromDomain(
+        this IServiceCollection services)
+    {
+        services.AddValidatorsFromAssemblyContaining<CreateUserRequestValidator>(
+            ServiceLifetime.Singleton);
+        return services;
+    }
+}
+```
+
+Register in `Program.cs`:
+
+```csharp
+builder.Services.AddApiValidatorsFromDomain();
+```
+
+### ⚙️ How It Works with ValidationFilter
+
+The `ValidationFilter<T>` from `Atc.Rest.MinimalApi` automatically:
+
+1. 🔍 **Discovers validators** registered in DI for `[FromBody]` properties
+2. ✅ **Executes validation** before the endpoint handler runs
+3. ❌ **Returns 400 Bad Request** with `ValidationProblemDetails` on failure
+
+**⚙️ Generated endpoint with validation filter:**
+
+```csharp
+users.MapPost("/", CreateUser)
+    .AddEndpointFilter<ValidationFilter<CreateUserParameters>>()
+    .WithName("CreateUser");
+```
+
+---
+
+## 3️⃣ Option 3: Combined DataAnnotations + FluentValidation (Recommended) ⭐
+
+The best of both worlds: automatic basic validation from OpenAPI, plus custom business rules from FluentValidation.
+
+### 🤔 Why Combine Both?
+
+| DataAnnotations (Auto-Generated)  | FluentValidation (Custom)        |
+|-----------------------------------|----------------------------------|
+| 📋 Basic constraints from OpenAPI | 🔧 Complex business rules        |
+| ⚡ Zero code required              | 🔀 Cross-field validation        |
+| 🌐 Client-side validation support | 🔄 Async validation (DB checks)  |
+| 📖 Swagger UI integration         | ❓ Conditional rules             |
+
+### 📝 Example: User Creation with Combined Validation
+
+**📄 OpenAPI YAML** (generates DataAnnotations):
+
+```yaml
+CreateUserRequest:
+  title: CreateUserRequest
+  type: object
+  required:
+    - email
+    - firstName
+    - lastName
+  properties:
+    email:
+      type: string
+      format: email
+      maxLength: 255
+    firstName:
+      type: string
+      minLength: 1
+      maxLength: 50
+    lastName:
+      type: string
+      minLength: 1
+      maxLength: 50
+    address:
+      $ref: '#/components/schemas/Address'
+```
+
+**⚙️ Generated Model** (with DataAnnotations):
+
+```csharp
+public record CreateUserRequest(
+    [property: Required]
+    [property: StringLength(255)] string Email,
+    [property: Required]
+    [property: StringLength(50, MinimumLength = 1)] string FirstName,
+    [property: Required]
+    [property: StringLength(50, MinimumLength = 1)] string LastName,
+    Address? Address);
+```
+
+**🔧 FluentValidation** (adds business rules):
+
+```csharp
+public sealed partial class CreateUserRequestValidator : AbstractValidator<CreateUserRequest>
+{
+    public CreateUserRequestValidator()
+    {
+        // 📝 Business rule: Names must start with uppercase
+        RuleFor(x => x.FirstName)
+            .Matches(EnsureFirstCharacterUpperCase())
+            .WithMessage(x => $"{nameof(x.FirstName)} must start with an uppercase letter.");
+
+        RuleFor(x => x.LastName)
+            .Matches(EnsureFirstCharacterUpperCase())
+            .WithMessage(x => $"{nameof(x.LastName)} must start with an uppercase letter.");
+
+        // 📝 Business rule: First and last name must be different
+        RuleFor(x => x.LastName)
+            .NotEqual(x => x.FirstName)
+            .WithMessage("FirstName and LastName must not be the same.");
+
+        // 📝 Nested validation: Address fields must be properly formatted
+        When(x => x.Address is not null, () =>
+        {
+            RuleFor(x => x.Address.City)
+                .Matches(EnsureFirstCharacterUpperCase())
+                .WithMessage("Address.City must start with an uppercase letter.");
+        });
+    }
+
+    [GeneratedRegex("^[A-Z]", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex EnsureFirstCharacterUpperCase();
+}
+```
+
+### 📋 Complete Setup Example
+
+**1️⃣ Marker file** (`.atc-rest-api-server-contracts`):
+
+```json
+{
+  "generate": true,
+  "validateSpecificationStrategy": "Standard",
+  "useMinimalApiPackage": "enabled",
+  "useValidationFilter": "enabled"
+}
+```
+
+**2️⃣ Program.cs:**
+
+```csharp
+var builder = WebApplication.CreateBuilder(args);
+
+// ✅ Register handlers (auto-generated extension)
+builder.Services.AddApiHandlersFromDomain();
+
+// ✅ Register FluentValidation validators (your extension)
+builder.Services.AddApiValidatorsFromDomain();
+
+var app = builder.Build();
+app.MapEndpoints();
+app.Run();
+```
+
+---
+
+## 📤 ValidationProblemDetails Response
+
+When validation fails (either DataAnnotations or FluentValidation), the API returns a standardized error response.
+
+### 📦 Generated Types
+
+The client generator creates both `ProblemDetails` and `ValidationProblemDetails`:
+
+```csharp
+/// <summary>
+/// RFC 7807 error response.
+/// </summary>
+public record ProblemDetails(
+    string? Type,
+    string? Title,
+    int? Status,
+    string? Detail,
+    string? Instance);
+
+/// <summary>
+/// Extended ProblemDetails with validation errors dictionary.
+/// Used for 400 Bad Request responses.
+/// </summary>
+public record ValidationProblemDetails(
+    string? Type,
+    string? Title,
+    int? Status,
+    string? Detail,
+    string? Instance,
+    Dictionary<string, string[]>? Errors);
+```
+
+**📝 Example Error Response:**
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc7807",
+  "title": "One or more validation errors occurred.",
+  "status": 400,
+  "errors": {
+    "FirstName": ["FirstName must start with an uppercase letter."],
+    "LastName": ["FirstName and LastName must not be the same."],
+    "Address": ["Address is required."]
+  }
+}
+```
+
+### 🎯 Handling Errors in Clients
+
+**EndpointPerOperation mode** - Read the `Errors` dictionary:
+
+```csharp
+public async Task<(User? User, string? Error)> CreateUserAsync(
+    CreateUserRequest request,
+    CancellationToken ct = default)
+{
+    var parameters = new CreateUserParameters(Request: request);
+    var result = await createUserEndpoint.ExecuteAsync(parameters, cancellationToken: ct);
+
+    if (result.IsCreated)
+    {
+        return (result.CreatedContent, null);
+    }
+
+    if (result.IsBadRequest)
+    {
+        var content = result.BadRequestContent;
+        if (content?.Errors is { Count: > 0 })
+        {
+            var errorMessages = content
+                .Errors
+                .SelectMany(e => e.Value.Select(v => $"{e.Key}: {v}"));
+            return (null, $"Validation errors: {string.Join("; ", errorMessages)}");
+        }
+
+        return (null, content?.Detail ?? content?.Title ?? "Validation error");
+    }
+
+    return (null, $"Error: {result.StatusCode}");
+}
+```
+
+---
+
+## ✅ Best Practices
+
+| Practice                                   | Description                                                        |
+|--------------------------------------------|--------------------------------------------------------------------|
+| 📋 **Use OpenAPI constraints**             | Define basic rules (required, min/max) in YAML for auto-generation |
+| 🔧 **FluentValidation for business rules** | Custom logic that can't be expressed in OpenAPI                    |
+| 🔄 **Singleton lifetime**                  | Register validators as Singleton for performance                   |
+| 📝 **Partial classes for regex**           | Use `[GeneratedRegex]` for compiled regex patterns                 |
+| 🧪 **Test validators**                     | Unit test FluentValidation rules independently                     |
+| 📖 **Document errors**                     | Use `.WithMessage()` for clear, user-friendly messages             |
+| 🏗️ **Nested validation**                   | Use `When()` for conditional validation of nested objects          |
+
+**⚠️ Anti-patterns to avoid:**
+
+| Don't                                          | Do Instead                                                 |
+|------------------------------------------------|------------------------------------------------------------|
+| ❌ Duplicate OpenAPI constraints in validators | ✅ Let DataAnnotations handle basic constraints            |
+| ❌ Complex async validation in hot paths       | ✅ Cache validation results when possible                  |
+| ❌ Generic error messages                      | ✅ Provide field-specific, actionable messages             |
+| ❌ Skip null checks                            | ✅ Use `When(x => x.Field is not null)` for nested objects |

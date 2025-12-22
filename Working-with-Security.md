@@ -1,0 +1,363 @@
+# 🔒 Security Patterns Guide
+
+This guide helps you choose the right security approach for your API based on common scenarios.
+
+## 🤔 Which Approach Should I Use?
+
+### ❓ Question 1: Do you need OAuth2 scopes?
+
+**✅ Yes** -> Use Standard OpenAPI Security (OAuth2 with scopes)
+
+OAuth2 scopes provide fine-grained permissions like `orders:read`, `orders:write`, `admin`. This is the standard approach used by most public APIs.
+
+**❌ No** -> Continue to Question 2
+
+### ❓ Question 2: Do you need role-based authorization?
+
+**✅ Yes** -> Use ATC Extensions
+
+Role-based authorization (admin, manager, user) integrates naturally with ASP.NET Core Identity and is simpler to configure than OAuth2 scopes.
+
+**❌ No** -> Continue to Question 3
+
+### ❓ Question 3: Do you just need "authenticated vs anonymous"?
+
+**✅ Yes** -> Use Simple JWT Authentication
+
+For simple "is the user logged in?" checks, document-level security with JWT is the easiest setup.
+
+### 📊 Quick Decision Chart
+
+| Scenario                      | Recommended Approach              |
+|-------------------------------|-----------------------------------|
+| 🌐 Public API with OAuth2     | Standard OpenAPI                  |
+| 🏢 Internal API with Identity | ATC Extensions                    |
+| 🔑 Simple JWT auth            | Standard OpenAPI (document-level) |
+| 🔐 API Key for partners       | Standard OpenAPI                  |
+| 🔀 Mixed roles + scopes       | Both (hybrid)                     |
+
+---
+
+## 📋 Common Scenarios
+
+### 🔑 Simple JWT Authentication
+
+**Use Case:** All endpoints require a valid JWT token, except health checks.
+
+```yaml
+openapi: 3.0.3
+info:
+  title: My API
+  version: 1.0.0
+
+# Default: all endpoints require JWT
+security:
+  - jwt: []
+
+components:
+  securitySchemes:
+    jwt:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+paths:
+  # 🟢 Public health check
+  /health:
+    get:
+      operationId: getHealth
+      security: []  # Override: public
+      responses:
+        '200':
+          description: OK
+
+  # 🔒 Protected endpoints (inherit JWT)
+  /users:
+    get:
+      operationId: listUsers
+      responses:
+        '200':
+          description: OK
+```
+
+**⚙️ Generated Code:**
+
+```csharp
+// Health - public
+health.MapGet("/", GetHealth).AllowAnonymous();
+
+// Users - JWT required
+users.MapGet("/", ListUsers).RequireAuthorization();
+```
+
+**📝 Program.cs Setup:**
+
+```csharp
+builder.Services.AddAuthentication()
+    .AddJwtBearer(options =>
+    {
+        options.Authority = "https://your-auth-server.com";
+        options.Audience = "your-api";
+    });
+
+builder.Services.AddAuthorization();
+```
+
+---
+
+### 👥 Role-Based Authorization
+
+**Use Case:** Different user roles have different permissions (admin, manager, user).
+
+```yaml
+openapi: 3.0.3
+info:
+  title: My API
+  version: 1.0.0
+
+# Define available roles
+x-authorize-roles:
+  - admin
+  - manager
+  - user
+
+paths:
+  # 🟢 Public
+  /health:
+    get:
+      operationId: getHealth
+      responses:
+        '200':
+          description: OK
+
+  # 🔒 Any authenticated user
+  /profile:
+    x-authentication-required: true
+    get:
+      operationId: getProfile
+      responses:
+        '200':
+          description: OK
+
+  # 👔 Manager or Admin
+  /reports:
+    x-authentication-required: true
+    x-authorize-roles:
+      - manager
+      - admin
+    get:
+      operationId: listReports
+      responses:
+        '200':
+          description: OK
+
+  # 🛡️ Admin only
+  /admin/settings:
+    x-authentication-required: true
+    x-authorize-roles:
+      - admin
+    get:
+      operationId: getAdminSettings
+      responses:
+        '200':
+          description: OK
+```
+
+**⚙️ Generated Code:**
+
+```csharp
+// Public
+health.MapGet("/", GetHealth);
+
+// Any authenticated user
+profile.MapGet("/", GetProfile).RequireAuthorization();
+
+// Manager OR Admin
+reports.MapGet("/", ListReports)
+    .RequireAuthorization(policy => policy.RequireRole("manager", "admin"));
+
+// Admin only
+admin.MapGet("/", GetAdminSettings)
+    .RequireAuthorization(policy => policy.RequireRole("admin"));
+```
+
+---
+
+### 🔐 OAuth2 with Scopes
+
+**Use Case:** Fine-grained permissions for external API consumers.
+
+```yaml
+components:
+  securitySchemes:
+    oauth2:
+      type: oauth2
+      flows:
+        authorizationCode:
+          authorizationUrl: https://auth.example.com/authorize
+          tokenUrl: https://auth.example.com/token
+          scopes:
+            "pets:read": Read access to pets
+            "pets:write": Create and update pets
+            "pets:delete": Delete pets
+            "admin": Full admin access
+
+paths:
+  /pets:
+    get:
+      operationId: listPets
+      security:
+        - oauth2: [pets:read]
+      responses:
+        '200':
+          description: OK
+
+    post:
+      operationId: createPet
+      security:
+        - oauth2: [pets:write]
+      responses:
+        '201':
+          description: Created
+
+  /pets/{id}:
+    delete:
+      operationId: deletePet
+      # Requires BOTH scopes (AND logic)
+      security:
+        - oauth2: [pets:delete, admin]
+      responses:
+        '204':
+          description: Deleted
+```
+
+**⚙️ Generated Policies:**
+
+```csharp
+public static class SecurityPolicies
+{
+    public const string Oauth2PetsRead = "oauth2:pets:read";
+    public const string Oauth2PetsWrite = "oauth2:pets:write";
+    public const string Oauth2PetsDeleteAndAdmin = "oauth2:pets:delete+admin";
+}
+```
+
+---
+
+### 🔑 API Key Authentication
+
+**Use Case:** Server-to-server communication with API keys.
+
+```yaml
+components:
+  securitySchemes:
+    api_key:
+      type: apiKey
+      name: X-API-Key
+      in: header
+      description: API key for server-to-server calls
+
+paths:
+  /webhooks:
+    post:
+      operationId: receiveWebhook
+      security:
+        - api_key: []
+      responses:
+        '200':
+          description: OK
+```
+
+**⚙️ Generated Code:**
+
+```csharp
+webhooks.MapPost("/", ReceiveWebhook)
+    .RequireAuthorization(policy => policy
+        .AddAuthenticationSchemes("api_key")
+        .RequireAuthenticatedUser());
+```
+
+---
+
+## ✅ Best Practices
+
+### 1️⃣ Define Security at the Right Level
+
+| Scope              | When to Use                                |
+|--------------------|--------------------------------------------|
+| 📄 Document-level  | Most endpoints share same security         |
+| 📁 Path-level      | Group of related operations share security |
+| 🎯 Operation-level | Specific overrides needed                  |
+
+### 2️⃣ Use Descriptive Scope Names
+
+```yaml
+# ❌ Bad: vague scopes
+scopes:
+  read: Read data
+  write: Write data
+
+# ✅ Good: resource-specific scopes
+scopes:
+  "users:read": Read user profiles
+  "users:write": Create and update users
+  "orders:read": Read order history
+  "orders:write": Create and manage orders
+```
+
+### 3️⃣ Separate Read and Write Permissions
+
+```yaml
+paths:
+  /orders:
+    get:
+      security:
+        - oauth2: [orders:read]
+    post:
+      security:
+        - oauth2: [orders:write]
+    delete:
+      security:
+        - oauth2: [orders:delete, admin]  # Extra protection
+```
+
+---
+
+## ⚠️ Anti-Patterns to Avoid
+
+### ❌ Inconsistent Security Across Operations
+
+```yaml
+# ❌ Bad: GET requires auth but DELETE doesn't
+paths:
+  /orders/{id}:
+    get:
+      security:
+        - jwt: []
+    delete:
+      # Missing security! Anyone can delete
+      responses:
+        '204':
+          description: Deleted
+```
+
+### ❌ Forgetting Health Endpoints
+
+```yaml
+# ❌ Bad: health check requires auth (monitoring tools fail)
+security:
+  - jwt: []
+
+paths:
+  /health:
+    get:
+      # Inherits JWT - monitoring tools can't check health!
+      responses:
+        '200':
+          description: OK
+
+# ✅ Good: explicitly public
+  /health:
+    get:
+      security: []  # Always public for monitoring
+```

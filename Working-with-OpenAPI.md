@@ -1,0 +1,736 @@
+# 📝 Working with OpenAPI
+
+This guide shows how to write OpenAPI YAML specifications that work well with the source generator, with examples of what code gets generated.
+
+## 📑 Table of Contents
+
+- [Validation Modes](#validation-modes)
+- [Security](#security)
+- [Basic Patterns](#basic-patterns)
+- [Response Patterns](#response-patterns)
+- [File Operations](#file-operations)
+- [Advanced Types](#advanced-types)
+- [Type-Safe Result Pattern](#type-safe-result-pattern)
+- [Standard vs Strict Mode](#standard-vs-strict-mode)
+- [Quick Reference](#quick-reference)
+
+---
+
+## ✅ Validation Modes
+
+Configure validation in your marker file:
+
+```json
+{
+  "validateSpecificationStrategy": "Standard"
+}
+```
+
+| Mode       | Description                                                 |
+|------------|-------------------------------------------------------------|
+| `None`     | ⏭️ Skip all validation (for legacy/experimental specs)      |
+| `Standard` | 📋 Microsoft.OpenApi parser validation only                 |
+| `Strict`   | 🔒 Standard + 50+ custom ATC rules (naming, security, etc.) |
+
+> 💡 **Tip**: Start with `Standard` for existing APIs, use `Strict` for new APIs to enforce best practices.
+
+---
+
+## 🔒 Security
+
+The generator supports comprehensive security configuration:
+
+| Approach             | Use Case                    |
+|----------------------|-----------------------------|
+| **Standard OpenAPI** | OAuth2 scopes, JWT, API Key |
+| **ATC Extensions**   | Role-based authorization    |
+
+**🔑 Quick Example - JWT with Role-Based Auth:**
+
+```yaml
+# Document-level: all endpoints require JWT
+security:
+  - jwt: []
+
+# ATC Extensions for roles
+x-authorize-roles:
+  - admin
+  - manager
+  - user
+
+components:
+  securitySchemes:
+    jwt:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      security: []  # Public override
+      responses:
+        '200':
+          description: OK
+
+  /admin/settings:
+    x-authentication-required: true
+    x-authorize-roles:
+      - admin
+    get:
+      operationId: getAdminSettings
+      responses:
+        '200':
+          description: OK
+```
+
+**⚙️ Generated Code:**
+
+```csharp
+// Public endpoint
+health.MapGet("/", GetHealth).AllowAnonymous();
+
+// Admin-only endpoint
+admin.MapGet("/", GetAdminSettings)
+    .RequireAuthorization(policy => policy.RequireRole("admin"));
+```
+
+See [[Working with Security]] for complete documentation.
+
+---
+
+## 🎯 Basic Patterns
+
+### 📦 Return 200 - Single Item
+
+Get a single resource by ID.
+
+**📄 OpenAPI YAML:**
+
+```yaml
+paths:
+  /pets/{petId}:
+    get:
+      operationId: getPetById        # -> IGetPetByIdHandler
+      summary: Get a pet by ID
+      parameters:
+        - name: petId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: A single pet
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pet'
+        '404':
+          description: Pet not found
+```
+
+**⚙️ Generated Code:**
+
+```csharp
+// Parameters class with route binding
+public class GetPetByIdParameters
+{
+    [FromRoute(Name = "petId")]
+    [Required]
+    public long PetId { get; set; }
+}
+
+// Handler interface
+public interface IGetPetByIdHandler
+{
+    Task<GetPetByIdResult> ExecuteAsync(
+        GetPetByIdParameters parameters,
+        CancellationToken cancellationToken = default);
+}
+
+// Result class with factory methods and implicit operators
+public class GetPetByIdResult : IResult
+{
+    // Private constructor - prevents arbitrary status codes
+    private GetPetByIdResult(IResult innerResult) { ... }
+
+    // Factory methods ONLY for responses defined in OpenAPI
+    public static GetPetByIdResult Ok(Pet response) => ...
+    public static GetPetByIdResult NotFound() => ...
+
+    // Implicit operator for clean syntax
+    public static implicit operator GetPetByIdResult(Pet response)
+        => Ok(response);
+}
+```
+
+### 📋 Return 200 - List of Items
+
+Get a collection of resources.
+
+**📄 OpenAPI YAML:**
+
+```yaml
+paths:
+  /pets:
+    get:
+      operationId: listPets           # -> IListPetsHandler
+      summary: List all pets
+      parameters:
+        - name: limit
+          in: query
+          description: Maximum number of pets to return
+          schema:
+            type: integer
+            maximum: 100
+      responses:
+        '200':
+          description: A list of pets
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Pet'
+```
+
+**⚙️ Generated Code:**
+
+```csharp
+// Parameters with validation
+public class ListPetsParameters
+{
+    [FromQuery(Name = "limit")]
+    [Range(long.MinValue, 100)]        // From maximum: 100
+    public int? Limit { get; set; }
+}
+```
+
+### 📄 Return 200 - Paginated List
+
+Use `allOf` composition for generic pagination.
+
+**📄 OpenAPI YAML:**
+
+```yaml
+components:
+  schemas:
+    # Generic pagination wrapper
+    PaginatedResult:
+      title: PaginatedResult
+      type: object
+      properties:
+        pageSize:
+          type: integer
+        pageIndex:
+          type: integer
+        totalCount:
+          type: integer
+        totalPages:
+          type: integer
+        results:
+          type: array
+          items: {}
+
+    # Specific paginated type using allOf
+    PaginatedAccounts:
+      title: PaginatedAccounts
+      allOf:
+        - $ref: '#/components/schemas/PaginatedResult'
+        - type: object
+          properties:
+            results:
+              type: array
+              items:
+                $ref: '#/components/schemas/Account'
+```
+
+**⚙️ Generated Code:**
+
+```csharp
+// Generic pagination record
+public record PaginatedResult<T>(
+    int PageSize,
+    int PageIndex,
+    int TotalCount,
+    int TotalPages,
+    T[] Results);
+```
+
+### 🌊 Return 200 - IAsyncEnumerable Streaming
+
+Stream large datasets efficiently.
+
+**📄 OpenAPI YAML:**
+
+```yaml
+paths:
+  /accounts/stream:
+    get:
+      operationId: listAccountsAsAsyncEnumerable
+      summary: Stream accounts
+      x-return-async-enumerable: true    # ✨ Magic extension!
+      responses:
+        '200':
+          description: Stream of accounts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Account'
+```
+
+**⚙️ Generated Code:**
+
+```csharp
+// Handler returns IAsyncEnumerable
+public interface IListAccountsAsAsyncEnumerableHandler
+{
+    IAsyncEnumerable<Account> ExecuteAsync(
+        CancellationToken cancellationToken = default);
+}
+```
+
+### ➕ POST with Request Body
+
+**📄 OpenAPI YAML:**
+
+```yaml
+paths:
+  /pets:
+    post:
+      operationId: createPet          # -> ICreatePetHandler
+      summary: Create a new pet
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Pet'
+      responses:
+        '201':
+          description: Pet created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pet'
+```
+
+**⚙️ Generated Code:**
+
+```csharp
+// Parameters include request body as Request property
+public class CreatePetParameters
+{
+    [FromBody]
+    [Required]
+    public Pet Request { get; set; } = default!;
+}
+```
+
+---
+
+## 📤 Response Patterns
+
+### ✅ 201 Created Patterns
+
+| Pattern             | When to Use                            | Best Practice            |
+|---------------------|----------------------------------------|--------------------------|
+| **Model in Body**   | Client needs the full created resource | ⭐ **Recommended**       |
+| **Location Header** | Client only needs the URL              | Good for large resources |
+| **URI in Body**     | Non-standard                           | ⚠️ Avoid                 |
+| **Empty**           | Fire-and-forget                        | Use 202 Accepted instead |
+
+### ✅ 201 with Model in Body (Best Practice)
+
+```yaml
+/items:
+  post:
+    operationId: createItem
+    responses:
+      '201':
+        description: Item created
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Item'    # Returns the model
+```
+
+### ⬚ 204 No Content
+
+Use for operations that succeed but have nothing to return.
+
+```yaml
+/items/{id}:
+  delete:
+    operationId: deleteItemById
+    responses:
+      '204':
+        description: Item deleted              # No content
+```
+
+---
+
+## 📁 File Operations
+
+### ⬆️ File Uploads
+
+**📄 OpenAPI YAML:**
+
+```yaml
+paths:
+  /files/upload:
+    post:
+      operationId: uploadSingleFile
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:     # Single file
+            schema:
+              type: string
+              format: binary
+      responses:
+        '200':
+          description: File uploaded
+
+  /files/upload-multiple:
+    post:
+      operationId: uploadMultipleFiles
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:          # Multiple files
+            schema:
+              type: object
+              properties:
+                files:
+                  type: array
+                  items:
+                    type: string
+                    format: binary
+      responses:
+        '200':
+          description: Files uploaded
+```
+
+**⚙️ Generated Server Code:**
+
+```csharp
+// Single file upload
+public class UploadSingleFileParameters
+{
+    public IFormFile File { get; set; } = default!;
+}
+
+// Multiple files
+public class UploadMultipleFilesParameters
+{
+    public IFormFileCollection Files { get; set; } = default!;
+}
+```
+
+### ⬇️ File Downloads
+
+**📄 OpenAPI YAML:**
+
+```yaml
+paths:
+  /files/{fileId}:
+    get:
+      operationId: getFileById
+      responses:
+        '200':
+          description: File content
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+```
+
+**⚙️ Generated Server Code:**
+
+```csharp
+public class GetFileByIdResult : IResult
+{
+    public static GetFileByIdResult Ok(Stream content, string contentType, string? fileName = null) => ...
+    public static GetFileByIdResult NotFound() => ...
+}
+```
+
+---
+
+## 🔧 Advanced Types
+
+### 🔢 Enum Types
+
+**📄 OpenAPI YAML:**
+
+```yaml
+components:
+  schemas:
+    UserRole:
+      title: UserRole
+      type: string
+      description: User's role in the system
+      enum:
+        - Admin
+        - Manager
+        - Employee
+        - Guest
+```
+
+**⚙️ Generated Code:**
+
+```csharp
+/// <summary>
+/// User's role in the system.
+/// </summary>
+public enum UserRole
+{
+    Admin,
+    Manager,
+    Employee,
+    Guest,
+}
+```
+
+**🔤 With Special Characters:**
+
+```yaml
+EventType:
+  type: string
+  enum:
+    - user-created
+    - monta:ocpp:RequestResponse
+```
+
+**⚙️ Generated Code:**
+
+```csharp
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum EventType
+{
+    [EnumMember(Value = "user-created")]
+    UserCreated,
+
+    [EnumMember(Value = "monta:ocpp:RequestResponse")]
+    MontaOcppRequestResponse,
+}
+```
+
+### 🏗️ Nested Objects
+
+**📄 OpenAPI YAML:**
+
+```yaml
+components:
+  schemas:
+    User:
+      title: User
+      type: object
+      properties:
+        id:
+          type: string
+        address:
+          $ref: '#/components/schemas/Address'    # Nested object
+        tags:
+          type: array
+          items:
+            $ref: '#/components/schemas/Tag'      # Array of objects
+```
+
+**⚙️ Generated Code:**
+
+```csharp
+public record User(
+    [property: Required] string Id,
+    Address? Address,         // Optional nested object
+    Tag[]? Tags);             // Optional array of objects
+```
+
+### 🔀 Polymorphic Types (oneOf/anyOf)
+
+**📄 OpenAPI YAML:**
+
+```yaml
+components:
+  schemas:
+    PaymentMethod:
+      title: Payment Method
+      oneOf:
+        - $ref: '#/components/schemas/CreditCard'
+        - $ref: '#/components/schemas/BankTransfer'
+      discriminator:
+        propertyName: type
+        mapping:
+          credit_card: '#/components/schemas/CreditCard'
+          bank_transfer: '#/components/schemas/BankTransfer'
+```
+
+**⚙️ Generated Code:**
+
+```csharp
+[JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
+[JsonDerivedType(typeof(CreditCard), "credit_card")]
+[JsonDerivedType(typeof(BankTransfer), "bank_transfer")]
+public abstract record PaymentMethod;
+
+public record CreditCard(...) : PaymentMethod;
+public record BankTransfer(...) : PaymentMethod;
+```
+
+### 📖 AdditionalProperties (Dictionary Types)
+
+**📄 OpenAPI YAML:**
+
+```yaml
+components:
+  schemas:
+    AdminSettings:
+      type: object
+      properties:
+        features:
+          type: object
+          additionalProperties:
+            type: boolean
+```
+
+**⚙️ Generated Code:**
+
+```csharp
+public record AdminSettings(
+    Dictionary<string, bool>? Features);
+```
+
+---
+
+## 🔐 Type-Safe Result Pattern
+
+**🌟 Key Selling Point**: Result classes enforce **compile-time safety** for API responses.
+
+### ⚙️ How It Works
+
+Generated Result classes use three mechanisms:
+
+1. **🔒 Private Constructors** - Cannot create arbitrary results
+2. **🏭 Factory Methods** - Only methods matching OpenAPI responses exist
+3. **➡️ Implicit Operators** - Clean syntax for returning models directly
+
+### 📝 Example
+
+```csharp
+public class GetPetByIdHandler : IGetPetByIdHandler
+{
+    public async Task<GetPetByIdResult> ExecuteAsync(
+        GetPetByIdParameters parameters,
+        CancellationToken ct)
+    {
+        var pet = await repository.GetByIdAsync(parameters.PetId, ct);
+
+        // ✅ Clean syntax - implicit conversion to Ok(pet)
+        if (pet is not null)
+            return pet;
+
+        // ✅ Explicit factory method for error response
+        return GetPetByIdResult.NotFound();
+    }
+}
+```
+
+### ❌ What You CANNOT Do
+
+Because only factory methods for defined responses exist, these are **compile errors**:
+
+```csharp
+// ❌ COMPILE ERROR - Method doesn't exist
+return GetPetByIdResult.InternalServerError();
+
+// ❌ COMPILE ERROR - Method doesn't exist
+return GetPetByIdResult.Unauthorized();
+```
+
+---
+
+## ⚖️ Standard vs Strict Mode
+
+### 📋 Standard Mode
+
+- Microsoft.OpenApi parser validation
+- Schema reference validation
+- Required field presence
+
+### 🔒 Strict Mode
+
+Everything in Standard, plus:
+
+**📌 Title Requirements** - All schemas must have a `title`:
+
+```yaml
+# ❌ Invalid in Strict mode - missing title
+Pet:
+  type: object
+  properties:
+    id:
+      type: integer
+
+# ✅ Valid in Strict mode
+Pet:
+  title: Pet                    # Required!
+  type: object
+  properties:
+    id:
+      type: integer
+```
+
+**📏 Naming Conventions:**
+
+| Element        | Required Format | Example                  |
+|----------------|-----------------|--------------------------|
+| operationId    | camelCase       | `listPets`, `getPetById` |
+| Model names    | PascalCase      | `Pet`, `UserRole`        |
+| Property names | camelCase       | `firstName`, `createdAt` |
+
+---
+
+## 📚 Quick Reference
+
+### 🗺️ Schema Type Mapping
+
+| OpenAPI Type | Format      | C# Type                |
+|--------------|-------------|------------------------|
+| `integer`    |             | `int`                  |
+| `integer`    | `int64`     | `long`                 |
+| `number`     |             | `double`               |
+| `number`     | `decimal`   | `decimal`              |
+| `string`     |             | `string`               |
+| `string`     | `date`      | `DateOnly`             |
+| `string`     | `date-time` | `DateTimeOffset`       |
+| `string`     | `uuid`      | `Guid`                 |
+| `string`     | `binary`    | `IFormFile` / `Stream` |
+| `boolean`    |             | `bool`                 |
+| `array`      |             | `T[]`                  |
+
+### 📍 Parameter Location Mapping
+
+| OpenAPI `in` | C# Attribute   |
+|--------------|----------------|
+| `query`      | `[FromQuery]`  |
+| `path`       | `[FromRoute]`  |
+| `header`     | `[FromHeader]` |
+| `cookie`     | `[FromCookie]` |
+| `body`       | `[FromBody]`   |
+
+### ✅ Validation Attribute Mapping
+
+| OpenAPI Constraint      | C# Attribute                               |
+|-------------------------|--------------------------------------------|
+| `required`              | `[Required]`                               |
+| `minimum`/`maximum`     | `[Range(min, max)]`                        |
+| `minLength`/`maxLength` | `[StringLength(max, MinimumLength = min)]` |
+| `pattern`               | `[RegularExpression("pattern")]`           |
+| `minItems`/`maxItems`   | `[MinLength]`/`[MaxLength]`                |
