@@ -50,29 +50,29 @@ dotnet run --project sample/Showcase/Showcase.BlazorApp/Showcase.BlazorApp.cspro
 
 ## 📋 API Endpoints Overview
 
-The Showcase API demonstrates a variety of patterns:
+The Showcase API demonstrates a variety of patterns. All endpoints are registered under the `/api/v1` base path (extracted from the OpenAPI `servers` section using `useServersBasePath: true`).
 
 ### 💼 Accounts
 
-| Method    | Endpoint              | Description          | Features              |
-|-----------|-----------------------|----------------------|-----------------------|
-| 📋 GET    | `/accounts`           | List accounts        | Basic CRUD            |
-| 📄 GET    | `/accounts/paginated` | List with pagination | `PaginatedResult<T>`  |
-| 🌊 GET    | `/accounts/stream`    | Stream accounts      | `IAsyncEnumerable<T>` |
-| 🔍 GET    | `/accounts/{id}`      | Get by ID            | Single item           |
-| ➕ POST   | `/accounts`           | Create account       | Request body          |
-| ✏️ PUT    | `/accounts/{id}`      | Update account       | Route + body          |
-| 🗑️ DELETE | `/accounts/{id}`      | Delete account       | 204 No Content        |
+| Method    | Endpoint                    | Description          | Features              |
+|-----------|----------------------------|----------------------|-----------------------|
+| 📋 GET    | `/api/v1/accounts`          | List accounts        | Basic CRUD            |
+| 📄 GET    | `/api/v1/accounts/paginated`| List with pagination | `PaginatedResult<T>`  |
+| 🌊 GET    | `/api/v1/accounts/stream`   | Stream accounts      | `IAsyncEnumerable<T>` |
+| 🔍 GET    | `/api/v1/accounts/{id}`     | Get by ID            | Single item           |
+| ➕ POST   | `/api/v1/accounts`          | Create account       | Request body          |
+| ✏️ PUT    | `/api/v1/accounts/{id}`     | Update account       | Route + body          |
+| 🗑️ DELETE | `/api/v1/accounts/{id}`     | Delete account       | 204 No Content        |
 
 ### ✅ Tasks
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| 📋 GET | `/tasks` | List all tasks |
-| 🔍 GET | `/tasks/{id}` | Get task by ID |
-| ➕ POST | `/tasks` | Create task |
-| ✏️ PUT | `/tasks/{id}` | Update task |
-| 🗑️ DELETE | `/tasks/{id}` | Delete task |
+| 📋 GET | `/api/v1/tasks` | List all tasks |
+| 🔍 GET | `/api/v1/tasks/{id}` | Get task by ID |
+| ➕ POST | `/api/v1/tasks` | Create task |
+| ✏️ PUT | `/api/v1/tasks/{id}` | Update task |
+| 🗑️ DELETE | `/api/v1/tasks/{id}` | Delete task |
 
 > ⚠️ **Type Conflict Resolution**: The `Task` model conflicts with `System.Threading.Tasks.Task`. The generator automatically uses fully qualified names.
 
@@ -80,13 +80,13 @@ The Showcase API demonstrates a variety of patterns:
 
 | Method | Endpoint | Description | Features |
 |--------|----------|-------------|----------|
-| 📋 GET | `/users` | List users | Query filters |
-| 🔍 GET | `/users/{id}` | Get user | Nested `Address` object |
-| ➕ POST | `/users` | Create user | `UserRole` enum |
-| ✏️ PUT | `/users/{id}` | Update user | Profile image (base64) |
-| 🗑️ DELETE | `/users/{id}` | Delete user | Confirmation |
+| 📋 GET | `/api/v1/users` | List users | Query filters |
+| 🔍 GET | `/api/v1/users/{id}` | Get user | Nested `Address` object |
+| ➕ POST | `/api/v1/users` | Create user | `UserRole` enum |
+| ✏️ PUT | `/api/v1/users/{id}` | Update user | Profile image (base64) |
+| 🗑️ DELETE | `/api/v1/users/{id}` | Delete user | Confirmation |
 
-**🔍 Query Parameters on GET /users:**
+**🔍 Query Parameters on GET /api/v1/users:**
 
 - `search` - Search by name
 - `country` - Filter by country
@@ -97,12 +97,12 @@ The Showcase API demonstrates a variety of patterns:
 
 | Method | Endpoint | Description | Features |
 |--------|----------|-------------|----------|
-| ⬆️ POST | `/files/upload` | Single file | `application/octet-stream` |
-| ⬆️ POST | `/files/upload-multiple` | Multiple files | `multipart/form-data` |
-| ⬆️ POST | `/files/upload-with-metadata` | File + metadata | Mixed form data |
-| ⬇️ GET | `/files/{id}` | Download file | `BinaryEndpointResponse` |
+| ⬆️ POST | `/api/v1/files/upload` | Single file | `application/octet-stream` |
+| ⬆️ POST | `/api/v1/files/upload-multiple` | Multiple files | `multipart/form-data` |
+| ⬆️ POST | `/api/v1/files/upload-with-metadata` | File + metadata | Mixed form data |
+| ⬇️ GET | `/api/v1/files/{id}` | Download file | `BinaryEndpointResponse` |
 
-> 💡 **Binary Downloads**: The `GET /files/{id}` endpoint returns `BinaryEndpointResponse` directly from the `Atc.Rest.Client` library.
+> 💡 **Binary Downloads**: The `GET /api/v1/files/{id}` endpoint returns `BinaryEndpointResponse` directly from the `Atc.Rest.Client` library.
 
 ---
 

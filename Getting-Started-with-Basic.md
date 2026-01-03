@@ -499,11 +499,11 @@ Visit:
 
 | Marker File                      | Purpose                         | Project     |
 |----------------------------------|---------------------------------|-------------|
-| `.atc-rest-api-server-contracts` | Server code (models, endpoints) | Contracts   |
-| `.atc-rest-api-server-handlers`  | Handler scaffolds               | Domain      |
-| `.atc-rest-api-client-contracts` | HTTP client                     | Client apps |
+| [`.atc-rest-api-server-contracts`](Marker-Files#%EF%B8%8F-server-contracts-atc-rest-api-server-contracts) | Server code (models, endpoints) | Contracts   |
+| [`.atc-rest-api-server-handlers`](Marker-Files#%EF%B8%8F-server-handlers-atc-rest-api-server-handlers)  | Handler scaffolds               | Domain      |
+| [`.atc-rest-api-client-contracts`](Marker-Files#-client-contracts-atc-rest-api-client-contracts) | HTTP client                     | Client apps |
 
-> 💡 **Tip**: You can customize project names and namespaces using options in marker-files.
+> 💡 **Tip**: You can customize project names and namespaces using options in marker files. See [[Marker Files]] for complete configuration reference.
 
 ### 💉 Generated Extensions
 

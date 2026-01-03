@@ -5,6 +5,7 @@ This guide shows how to write OpenAPI YAML specifications that work well with th
 ## 📑 Table of Contents
 
 - [Validation Modes](#validation-modes)
+- [Servers Base Path](#servers-base-path)
 - [Security](#security)
 - [Basic Patterns](#basic-patterns)
 - [Response Patterns](#response-patterns)
@@ -33,6 +34,100 @@ Configure validation in your marker file:
 | `Strict`   | 🔒 Standard + 50+ custom ATC rules (naming, security, etc.) |
 
 > 💡 **Tip**: Start with `Standard` for existing APIs, use `Strict` for new APIs to enforce best practices.
+
+---
+
+## 🌐 Servers Base Path
+
+The generator can extract the base path from your OpenAPI `servers` section and prepend it to all generated routes and URLs.
+
+### 📄 OpenAPI YAML
+
+```yaml
+openapi: "3.1.0"
+info:
+  title: My API
+  version: 1.0.0
+servers:
+  - url: /api/v1
+    description: API version 1.0
+paths:
+  /pets:
+    get:
+      operationId: listPets
+      # ...
+```
+
+### ⚙️ Generated Server Code
+
+With `useServersBasePath: true` (default):
+
+```csharp
+var pets = app
+    .MapGroup("/api/v1/pets")    // Base path prepended!
+    .WithTags("Pets");
+```
+
+With `useServersBasePath: false`:
+
+```csharp
+var pets = app
+    .MapGroup("/pets")            // Just the path from OpenAPI
+    .WithTags("Pets");
+```
+
+### 📱 Generated Client Code
+
+With `useServersBasePath: true` (default):
+
+```csharp
+public async Task<Pet[]?> ListPetsAsync(CancellationToken ct = default)
+{
+    var url = "/api/v1/pets";     // Base path prepended!
+    // ...
+}
+```
+
+### 📋 Configuration
+
+Control this behavior in your marker files:
+
+**Server (`.atc-rest-api-server-contracts`):**
+
+```json
+{
+  "useServersBasePath": true
+}
+```
+
+**Client (`.atc-rest-api-client-contracts`):**
+
+```json
+{
+  "useServersBasePath": true
+}
+```
+
+### 💡 When to Use
+
+| Scenario | `useServersBasePath` | Reason |
+|----------|---------------------|--------|
+| API versioned in URL path | `true` | Routes include `/api/v1/` prefix |
+| Single version API | `true` or `false` | Personal preference |
+| Client uses different base URL | `false` | Avoid duplicate prefixes |
+| Legacy compatibility | `false` | Preserve existing route structure |
+
+### 🔗 URL Formats Supported
+
+The generator extracts the path from various `servers.url` formats:
+
+| `servers.url` | Extracted Path |
+|--------------|----------------|
+| `/api/v1` | `/api/v1` |
+| `http://example.com/api/v1` | `/api/v1` |
+| `https://api.example.com/v2/beta` | `/v2/beta` |
+| `http://localhost:5000/` | *(none)* |
+| `http://localhost:5000` | *(none)* |
 
 ---
 
