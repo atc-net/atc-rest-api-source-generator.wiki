@@ -18,7 +18,7 @@ API versioning allows you to evolve your API while maintaining backward compatib
 
 ## ⚙️ Marker File Configuration
 
-Configure versioning in your `.atc-rest-api-server-contracts` marker file:
+Configure versioning in your `.atc-rest-api-server` marker file:
 
 ```json
 {

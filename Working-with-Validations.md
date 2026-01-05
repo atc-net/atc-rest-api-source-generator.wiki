@@ -333,7 +333,7 @@ public sealed partial class CreateUserRequestValidator : AbstractValidator<Creat
 
 ### 📋 Complete Setup Example
 
-**1️⃣ Marker file** (`.atc-rest-api-server-contracts`):
+**1️⃣ Marker file** (`.atc-rest-api-server`):
 
 ```json
 {

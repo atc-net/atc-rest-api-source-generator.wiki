@@ -156,7 +156,7 @@ To provide a **production-ready, enterprise-grade** Roslyn source generator that
 
 | Feature           | Priority        | Notes             |
 |-------------------|-----------------|-------------------|
-| Recursive schemas | 💭 Nice-to-have | Tree structures   |
+| Recursive schemas | 💭 Nice-to-have | Three structures  |
 | `not` schemas     | 🔽 Low          | Negation patterns |
 
 ### 📱 Client Generation

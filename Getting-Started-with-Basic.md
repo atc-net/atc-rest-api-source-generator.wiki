@@ -56,7 +56,7 @@ MyApi/
 ├── MyApi.Api/              # Everything in one project
 │   ├── MyApi.Api.csproj
 │   ├── Program.cs
-│   ├── .atc-rest-api-server-contracts
+│   ├── .atc-rest-api-server
 │   └── Handlers/           # Your handler implementations
 ```
 
@@ -72,7 +72,7 @@ MyApi/
 │   └── Program.cs
 ├── MyApi.Api.Contracts/            # Generated contracts
 │   ├── MyApi.Api.Contracts.csproj
-│   ├── .atc-rest-api-server-contracts
+│   ├── .atc-rest-api-server
 │   └── (generated code appears here)
 ├── MyApi.Api.Domain/               # Your business logic
 │   ├── MyApi.Api.Domain.csproj
@@ -80,7 +80,7 @@ MyApi/
 │   └── Handlers/                   # Handler implementations
 └── MyApi.ClientApp/                # Optional HTTP client
     ├── MyApi.ClientApp.csproj
-    └── .atc-rest-api-client-contracts
+    └── .atc-rest-api-client
 ```
 
 ---
@@ -248,12 +248,12 @@ Edit `PetStore.Api.Contracts.csproj`:
   <!-- Tell the generator where to find the OpenAPI spec and config -->
   <ItemGroup>
     <AdditionalFiles Include="..\PetStore.yaml" />
-    <AdditionalFiles Include=".atc-rest-api-server-contracts" />
+    <AdditionalFiles Include=".atc-rest-api-server" />
   </ItemGroup>
 </Project>
 ```
 
-Create the marker file `.atc-rest-api-server-contracts` in the Contracts project:
+Create the marker file `.atc-rest-api-server` in the Contracts project:
 
 ```json
 {
@@ -453,7 +453,7 @@ Visit:
 1. Ensure marker files are in `AdditionalFiles`:
 
 ```xml
-   <AdditionalFiles Include=".atc-rest-api-server-contracts" />
+   <AdditionalFiles Include=".atc-rest-api-server" />
 ```
 
 1. Check the marker file has valid JSON
@@ -499,9 +499,9 @@ Visit:
 
 | Marker File                      | Purpose                         | Project     |
 |----------------------------------|---------------------------------|-------------|
-| [`.atc-rest-api-server-contracts`](Marker-Files#%EF%B8%8F-server-contracts-atc-rest-api-server-contracts) | Server code (models, endpoints) | Contracts   |
+| [`.atc-rest-api-server`](Marker-Files#%EF%B8%8F-server-contracts-atc-rest-api-server-contracts) | Server code (models, endpoints) | Contracts   |
 | [`.atc-rest-api-server-handlers`](Marker-Files#%EF%B8%8F-server-handlers-atc-rest-api-server-handlers)  | Handler scaffolds               | Domain      |
-| [`.atc-rest-api-client-contracts`](Marker-Files#-client-contracts-atc-rest-api-client-contracts) | HTTP client                     | Client apps |
+| [`.atc-rest-api-client`](Marker-Files#-client-contracts-atc-rest-api-client-contracts) | HTTP client                     | Client apps |
 
 > 💡 **Tip**: You can customize project names and namespaces using options in marker files. See [[Marker Files]] for complete configuration reference.
 

@@ -97,13 +97,13 @@ atc-rest-api-gen generate server -s <PATH> -o <PATH> -n <NAME> [options]
 
 **🏗️ Scaffolding Options:**
 
-| Option                       | Description                                                 |
-|------------------------------|-------------------------------------------------------------|
-| `--project-structure <TYPE>` | `SingleProject`, `TwoProjects`, or `TreeProjects` (default) |
-| `--no-coding-rules`          | Skip adding ATC coding rules files                          |
-| `--host-ui <TYPE>`           | `None`, `Swagger`, or `Scalar` (default)                    |
-| `--host-ui-mode <MODE>`      | `DevelopmentOnly` (default) or `Always`                     |
-| `--aspire`                   | Create an Aspire AppHost project                            |
+| Option                       | Description                                                  |
+|------------------------------|--------------------------------------------------------------|
+| `--project-structure <TYPE>` | `SingleProject`, `TwoProjects`, or `ThreeProjects` (default) |
+| `--no-coding-rules`          | Skip adding ATC coding rules files                           |
+| `--host-ui <TYPE>`           | `None`, `Swagger`, or `Scalar` (default)                     |
+| `--host-ui-mode <MODE>`      | `DevelopmentOnly` (default) or `Always`                      |
+| `--aspire`                   | Create an Aspire AppHost project                             |
 
 **📁 Project Name Overrides:**
 
@@ -124,7 +124,7 @@ atc-rest-api-gen generate server -s <PATH> -o <PATH> -n <NAME> [options]
 **📝 Examples:**
 
 ```bash
-# 🏗️ Generate server with default settings (TreeProjects mode - 3 projects)
+# 🏗️ Generate server with default settings (ThreeProjects mode - 3 projects)
 atc-rest-api-gen generate server \
   -s api.yaml \
   -o ./my-api \
@@ -162,7 +162,7 @@ atc-rest-api-gen generate server \
   --domain-project MyDemo.DomainStuff
 ```
 
-**📂 Repository Structure (TreeProjects mode):**
+**📂 Repository Structure (ThreeProjects mode):**
 
 ```bash
 my-api/
@@ -178,7 +178,7 @@ my-api/
 │   ├── DemoApi.Api.Contracts/          # 📝 Contracts project
 │   │   ├── DemoApi.Api.Contracts.csproj
 │   │   ├── api.yaml
-│   │   └── .atc-rest-api-server-contracts
+│   │   └── .atc-rest-api-server
 │   ├── DemoApi.Domain/                 # 🏢 Domain project
 │   │   ├── DemoApi.Domain.csproj
 │   │   ├── api.yaml
@@ -280,7 +280,7 @@ The `ApiGeneratorOptions.json` file provides centralized configuration for all c
     "includeDeprecated": false
   },
   "scaffolding": {
-    "projectStructure": "TreeProjects",
+    "projectStructure": "ThreeProjects",
     "noCodingRules": false,
     "testFramework": "xunit",
     "targetFramework": "net10.0",
@@ -322,14 +322,14 @@ The `ApiGeneratorOptions.json` file provides centralized configuration for all c
 
 #### 🏗️ Scaffolding Options
 
-| Option             | Type   | Default             | Description                                       |
-|--------------------|--------|---------------------|---------------------------------------------------|
-| `projectStructure` | enum   | `"TreeProjects"`    | `SingleProject`, `TwoProjects`, or `TreeProjects` |
-| `noCodingRules`    | bool   | `false`             | Skip ATC coding rules files                       |
-| `testFramework`    | string | `"xunit"`           | Test framework for generated test project         |
-| `targetFramework`  | string | `"net10.0"`         | Target framework                                  |
-| `hostUi`           | enum   | `"Scalar"`          | `None`, `Swagger`, or `Scalar`                    |
-| `hostUiMode`       | enum   | `"DevelopmentOnly"` | `DevelopmentOnly` or `Always`                     |
+| Option             | Type   | Default             | Description                                        |
+|--------------------|--------|---------------------|----------------------------------------------------|
+| `projectStructure` | enum   | `"ThreeProjects"`   | `SingleProject`, `TwoProjects`, or `ThreeProjects` |
+| `noCodingRules`    | bool   | `false`             | Skip ATC coding rules files                        |
+| `testFramework`    | string | `"xunit"`           | Test framework for generated test project          |
+| `targetFramework`  | string | `"net10.0"`         | Target framework                                   |
+| `hostUi`           | enum   | `"Scalar"`          | `None`, `Swagger`, or `Scalar`                     |
+| `hostUiMode`       | enum   | `"DevelopmentOnly"` | `DevelopmentOnly` or `Always`                      |
 
 #### 🖥️ Server Options
 

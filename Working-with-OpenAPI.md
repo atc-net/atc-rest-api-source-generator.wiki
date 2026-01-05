@@ -92,7 +92,7 @@ public async Task<Pet[]?> ListPetsAsync(CancellationToken ct = default)
 
 Control this behavior in your marker files:
 
-**Server (`.atc-rest-api-server-contracts`):**
+**Server (`.atc-rest-api-server`):**
 
 ```json
 {
@@ -100,7 +100,7 @@ Control this behavior in your marker files:
 }
 ```
 
-**Client (`.atc-rest-api-client-contracts`):**
+**Client (`.atc-rest-api-client`):**
 
 ```json
 {

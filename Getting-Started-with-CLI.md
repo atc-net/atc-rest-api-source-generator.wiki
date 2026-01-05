@@ -149,7 +149,7 @@ atc-rest-api-gen generate server \
   -n PetStore
 ```
 
-This creates a **TreeProjects** structure (3 projects) by default:
+This creates a **ThreeProjects** structure (3 projects) by default:
 
 ```bash
 petstore-api/
@@ -163,7 +163,7 @@ petstore-api/
 │   ├── PetStore.Api.Contracts/         # 📝 Generated contracts
 │   │   ├── PetStore.Api.Contracts.csproj
 │   │   ├── PetStore.yaml
-│   │   └── .atc-rest-api-server-contracts
+│   │   └── .atc-rest-api-server
 │   └── PetStore.Api.Domain/            # 🏢 Handler implementations
 │       ├── PetStore.Api.Domain.csproj
 │       ├── PetStore.yaml

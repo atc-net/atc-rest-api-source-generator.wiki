@@ -4,63 +4,63 @@ This page provides a complete reference for all marker file configuration option
 
 ## 📖 Overview
 
-| Marker File | Purpose | Project |
-|-------------|---------|---------|
-| `.atc-rest-api-server-contracts` | Server code generation (models, endpoints, handlers, DI) | Contracts |
-| `.atc-rest-api-server-handlers` | Handler implementation scaffolds | Domain |
-| `.atc-rest-api-client-contracts` | HTTP client generation | Client apps |
+| Marker File                     | Purpose                                                            | Project     |
+|---------------------------------|--------------------------------------------------------------------|-------------|
+| `.atc-rest-api-server`          | Server code generation (models, endpoints, handler-interfaces, DI) | Contracts   |
+| `.atc-rest-api-server-handlers` | Handler implementation scaffolds                                   | Domain      |
+| `.atc-rest-api-client`          | HTTP client generation                                             | Client apps |
 
 ---
 
-## 🖥️ Server Contracts (`.atc-rest-api-server-contracts`)
+## 🖥️ Server Contracts (`.atc-rest-api-server`)
 
 Configuration for server-side code generation including models, parameters, results, handlers, endpoints, and dependency injection.
 
 ### 📋 Base Options
 
-| Property | Type | Default | Description |
-|----------|------|---------|-------------|
-| `generate` | `boolean` | `true` | Enable/disable code generation |
-| `validateSpecificationStrategy` | `enum` | `"Strict"` | OpenAPI specification validation level (see [Validation Strategies](#-validation-strategies)) |
-| `includeDeprecated` | `boolean` | `false` | Include deprecated operations and schemas in generated code |
-| `namespace` | `string?` | `null` | Custom namespace prefix (`null` = auto-detect from project name) |
-| `useServersBasePath` | `boolean` | `true` | Extract base path from OpenAPI `servers[0].url` and prepend to routes (e.g., `/api/v1/accounts`) |
+| Property                        | Type      | Default    | Description                                                                                      |
+|---------------------------------|-----------|------------|--------------------------------------------------------------------------------------------------|
+| `generate`                      | `boolean` | `true`     | Enable/disable code generation                                                                   |
+| `validateSpecificationStrategy` | `enum`    | `"Strict"` | OpenAPI specification validation level (see [Validation Strategies](#-validation-strategies))    |
+| `includeDeprecated`             | `boolean` | `false`    | Include deprecated operations and schemas in generated code                                      |
+| `namespace`                     | `string?` | `null`     | Custom namespace prefix (`null` = auto-detect from project name)                                 |
+| `useServersBasePath`            | `boolean` | `true`     | Extract base path from OpenAPI `servers[0].url` and prepend to routes (e.g., `/api/v1/accounts`) |
 
 ### 📁 Organization Options
 
-| Property | Type | Default | Description |
-|----------|------|---------|-------------|
+| Property            | Type   | Default              | Description                                                                                                     |
+|---------------------|--------|----------------------|-----------------------------------------------------------------------------------------------------------------|
 | `subFolderStrategy` | `enum` | `"FirstPathSegment"` | Strategy for organizing generated types into sub-folders (see [Sub-Folder Strategies](#-sub-folder-strategies)) |
 
 ### 📦 Package Integration Options
 
-| Property | Type | Default | Description |
-|----------|------|---------|-------------|
-| `useMinimalApiPackage` | `enum` | `"Auto"` | Controls usage of `Atc.Rest.MinimalApi` package's `IEndpointDefinition` interface (see [Package Modes](#-package-modes)) |
-| `useValidationFilter` | `enum` | `"Auto"` | Add `ValidationFilter<T>` to endpoints with parameters. Requires `Atc.Rest.MinimalApi` package (see [Package Modes](#-package-modes)) |
-| `useGlobalErrorHandler` | `enum` | `"Auto"` | Generate `GlobalErrorHandlingMiddleware` setup code. Requires `Atc.Rest.MinimalApi` package (see [Package Modes](#-package-modes)) |
-| `useAtcExceptionMapping` | `enum` | `"Auto"` | Generate `AtcExceptionMapping` middleware for custom exception-to-status-code mapping (see [Package Modes](#-package-modes)) |
+| Property                 | Type   | Default  | Description                                                                                                                           |
+|--------------------------|--------|----------|---------------------------------------------------------------------------------------------------------------------------------------|
+| `useMinimalApiPackage`   | `enum` | `"Auto"` | Controls usage of `Atc.Rest.MinimalApi` package's `IEndpointDefinition` interface (see [Package Modes](#-package-modes))              |
+| `useValidationFilter`    | `enum` | `"Auto"` | Add `ValidationFilter<T>` to endpoints with parameters. Requires `Atc.Rest.MinimalApi` package (see [Package Modes](#-package-modes)) |
+| `useGlobalErrorHandler`  | `enum` | `"Auto"` | Generate `GlobalErrorHandlingMiddleware` setup code. Requires `Atc.Rest.MinimalApi` package (see [Package Modes](#-package-modes))    |
+| `useAtcExceptionMapping` | `enum` | `"Auto"` | Generate `AtcExceptionMapping` middleware for custom exception-to-status-code mapping (see [Package Modes](#-package-modes))          |
 
 ### 🔢 Versioning Options
 
-| Property | Type | Default | Description |
-|----------|------|---------|-------------|
-| `versioningStrategy` | `enum` | `"None"` | API versioning strategy (see [Versioning Strategies](#-versioning-strategies)) |
-| `defaultApiVersion` | `string` | `"1.0"` | Default API version when versioning is enabled. Format: `major.minor` |
-| `versionQueryParameterName` | `string` | `"api-version"` | Query string parameter name (only used when `versioningStrategy` is `QueryString`) |
-| `versionHeaderName` | `string` | `"X-Api-Version"` | HTTP header name (only used when `versioningStrategy` is `Header`) |
-| `versionRouteSegmentTemplate` | `string` | `"v{version:apiVersion}"` | Route segment template (only used when `versioningStrategy` is `UrlSegment`) |
-| `reportApiVersions` | `boolean` | `true` | Include `api-supported-versions` and `api-deprecated-versions` headers in responses |
-| `assumeDefaultVersionWhenUnspecified` | `boolean` | `true` | Use default version when client doesn't specify one (not applicable to `UrlSegment`) |
+| Property                              | Type      | Default                   | Description                                                                          |
+|---------------------------------------|-----------|---------------------------|--------------------------------------------------------------------------------------|
+| `versioningStrategy`                  | `enum`    | `"None"`                  | API versioning strategy (see [Versioning Strategies](#-versioning-strategies))       |
+| `defaultApiVersion`                   | `string`  | `"1.0"`                   | Default API version when versioning is enabled. Format: `major.minor`                |
+| `versionQueryParameterName`           | `string`  | `"api-version"`           | Query string parameter name (only used when `versioningStrategy` is `QueryString`)   |
+| `versionHeaderName`                   | `string`  | `"X-Api-Version"`         | HTTP header name (only used when `versioningStrategy` is `Header`)                   |
+| `versionRouteSegmentTemplate`         | `string`  | `"v{version:apiVersion}"` | Route segment template (only used when `versioningStrategy` is `UrlSegment`)         |
+| `reportApiVersions`                   | `boolean` | `true`                    | Include `api-supported-versions` and `api-deprecated-versions` headers in responses  |
+| `assumeDefaultVersionWhenUnspecified` | `boolean` | `true`                    | Use default version when client doesn't specify one (not applicable to `UrlSegment`) |
 
 ### ⚙️ Advanced Options
 
-| Property | Type | Default | Description |
-|----------|------|---------|-------------|
-| `generatePartialModels` | `boolean` | `false` | Generate models as `partial` records allowing extension in separate files |
-| `generateWebhooks` | `boolean` | `true` | Generate webhook handlers, parameters, results, and endpoints when OpenAPI spec contains webhooks |
-| `webhookBasePath` | `string` | `"/webhooks"` | Base path for webhook endpoint registration |
-| `multiPartConfiguration` | `object?` | `null` | Configuration for multi-part OpenAPI specification support (auto-discovery with `ErrorOnDuplicate` strategy by default) |
+| Property                 | Type      | Default       | Description                                                                                                             |
+|--------------------------|-----------|---------------|-------------------------------------------------------------------------------------------------------------------------|
+| `generatePartialModels`  | `boolean` | `false`       | Generate models as `partial` records allowing extension in separate files                                               |
+| `generateWebhooks`       | `boolean` | `true`        | Generate webhook handlers, parameters, results, and endpoints when OpenAPI spec contains webhooks                       |
+| `webhookBasePath`        | `string`  | `"/webhooks"` | Base path for webhook endpoint registration                                                                             |
+| `multiPartConfiguration` | `object?` | `null`        | Configuration for multi-part OpenAPI specification support (auto-discovery with `ErrorOnDuplicate` strategy by default) |
 
 ### 📝 Example
 
@@ -90,21 +90,21 @@ Configuration for server domain handler scaffold generation. Creates stub implem
 
 ### 📋 Base Options
 
-| Property | Type | Default | Description |
-|----------|------|---------|-------------|
-| `generate` | `boolean` | `true` | Enable/disable handler scaffold generation |
-| `validateSpecificationStrategy` | `enum` | `"Strict"` | OpenAPI specification validation level (see [Validation Strategies](#-validation-strategies)) |
-| `includeDeprecated` | `boolean` | `false` | Include deprecated operations in generated handlers |
-| `namespace` | `string?` | `null` | Custom namespace prefix (`null` = auto-detect from project name) |
+| Property                        | Type      | Default    | Description                                                                                   |
+|---------------------------------|-----------|------------|-----------------------------------------------------------------------------------------------|
+| `generate`                      | `boolean` | `true`     | Enable/disable handler scaffold generation                                                    |
+| `validateSpecificationStrategy` | `enum`    | `"Strict"` | OpenAPI specification validation level (see [Validation Strategies](#-validation-strategies)) |
+| `includeDeprecated`             | `boolean` | `false`    | Include deprecated operations in generated handlers                                           |
+| `namespace`                     | `string?` | `null`     | Custom namespace prefix (`null` = auto-detect from project name)                              |
 
 ### 📁 Handler Options
 
-| Property | Type | Default | Description |
-|----------|------|---------|-------------|
-| `generateHandlersOutput` | `string` | `"ApiHandlers"` | Output folder for generated handler files, relative to the marker file location |
-| `subFolderStrategy` | `enum` | `"None"` | Strategy for organizing handlers into sub-folders (see [Sub-Folder Strategies](#-sub-folder-strategies)) |
-| `handlerSuffix` | `string` | `"Handler"` | Suffix for handler class names (e.g., `ListPets` + `Handler` = `ListPetsHandler`) |
-| `stubImplementation` | `enum` | `"throw-not-implemented"` | Type of stub implementation to generate (see [Stub Implementation Types](#-stub-implementation-types)) |
+| Property                 | Type     | Default                   | Description                                                                                              |
+|--------------------------|----------|---------------------------|----------------------------------------------------------------------------------------------------------|
+| `generateHandlersOutput` | `string` | `"ApiHandlers"`           | Output folder for generated handler files, relative to the marker file location                          |
+| `subFolderStrategy`      | `enum`   | `"None"`                  | Strategy for organizing handlers into sub-folders (see [Sub-Folder Strategies](#-sub-folder-strategies)) |
+| `handlerSuffix`          | `string` | `"Handler"`               | Suffix for handler class names (e.g., `ListPets` + `Handler` = `ListPetsHandler`)                        |
+| `stubImplementation`     | `enum`   | `"throw-not-implemented"` | Type of stub implementation to generate (see [Stub Implementation Types](#-stub-implementation-types))   |
 
 ### 📝 Example
 
@@ -121,31 +121,31 @@ Configuration for server domain handler scaffold generation. Creates stub implem
 
 ---
 
-## 📱 Client Contracts (`.atc-rest-api-client-contracts`)
+## 📱 Client Contracts (`.atc-rest-api-client`)
 
 Configuration for client-side code generation including HTTP client and models.
 
 ### 📋 Base Options
 
-| Property | Type | Default | Description |
-|----------|------|---------|-------------|
-| `generate` | `boolean` | `true` | Enable/disable code generation |
-| `validateSpecificationStrategy` | `enum` | `"Strict"` | OpenAPI specification validation level (see [Validation Strategies](#-validation-strategies)) |
-| `includeDeprecated` | `boolean` | `false` | Include deprecated operations and schemas in generated code |
-| `namespace` | `string?` | `null` | Custom namespace prefix (`null` = auto-detect from project name) |
-| `useServersBasePath` | `boolean` | `true` | Extract base path from OpenAPI `servers[0].url` and prepend to HTTP request URLs (e.g., `/api/v1/accounts`) |
+| Property                        | Type      | Default    | Description                                                                                                 |
+|---------------------------------|-----------|------------|-------------------------------------------------------------------------------------------------------------|
+| `generate`                      | `boolean` | `true`     | Enable/disable code generation                                                                              |
+| `validateSpecificationStrategy` | `enum`    | `"Strict"` | OpenAPI specification validation level (see [Validation Strategies](#-validation-strategies))               |
+| `includeDeprecated`             | `boolean` | `false`    | Include deprecated operations and schemas in generated code                                                 |
+| `namespace`                     | `string?` | `null`     | Custom namespace prefix (`null` = auto-detect from project name)                                            |
+| `useServersBasePath`            | `boolean` | `true`     | Extract base path from OpenAPI `servers[0].url` and prepend to HTTP request URLs (e.g., `/api/v1/accounts`) |
 
 ### 📱 Client Options
 
-| Property | Type | Default | Description |
-|----------|------|---------|-------------|
-| `generationMode` | `enum` | `"TypedClient"` | Client generation mode (see [Generation Modes](#-generation-modes)) |
-| `clientSuffix` | `string` | `"Client"` | HTTP client class name suffix (e.g., `PetStore` + `Client` = `PetStoreClient`) |
-| `httpClientName` | `string?` | `null` | HTTP client name for `IHttpClientFactory` (`null` = `{ProjectName}-ApiClient`) |
-| `generateOAuthTokenManagement` | `boolean` | `true` | Generate OAuth2 token provider, handler, and DI extensions when OpenAPI spec contains OAuth2 security |
-| `generatePartialModels` | `boolean` | `false` | Generate models as `partial` records allowing extension in separate files |
-| `customErrorResponseModel` | `object?` | `null` | Custom error response model instead of `ProblemDetails` |
-| `multiPartConfiguration` | `object?` | `null` | Configuration for multi-part OpenAPI specification support |
+| Property                       | Type      | Default         | Description                                                                                           |
+|--------------------------------|-----------|-----------------|-------------------------------------------------------------------------------------------------------|
+| `generationMode`               | `enum`    | `"TypedClient"` | Client generation mode (see [Generation Modes](#-generation-modes))                                   |
+| `clientSuffix`                 | `string`  | `"Client"`      | HTTP client class name suffix (e.g., `PetStore` + `Client` = `PetStoreClient`)                        |
+| `httpClientName`               | `string?` | `null`          | HTTP client name for `IHttpClientFactory` (`null` = `{ProjectName}-ApiClient`)                        |
+| `generateOAuthTokenManagement` | `boolean` | `true`          | Generate OAuth2 token provider, handler, and DI extensions when OpenAPI spec contains OAuth2 security |
+| `generatePartialModels`        | `boolean` | `false`         | Generate models as `partial` records allowing extension in separate files                             |
+| `customErrorResponseModel`     | `object?` | `null`          | Custom error response model instead of `ProblemDetails`                                               |
+| `multiPartConfiguration`       | `object?` | `null`          | Configuration for multi-part OpenAPI specification support                                            |
 
 ### 📝 Example
 
@@ -168,51 +168,51 @@ Configuration for client-side code generation including HTTP client and models.
 
 ### ✅ Validation Strategies
 
-| Value | Description |
-|-------|-------------|
-| `"None"` | Skip all validation - no checks performed. Use for quick prototyping or legacy specifications |
-| `"Standard"` | Standard validation using Microsoft.OpenApi library errors only. Validates that the spec is well-formed and parseable |
-| `"Strict"` | **(Default)** Strict validation including standard validation plus 50+ custom ATC rules for security, schemas, operations, and naming conventions |
+| Value        | Description                                                                                                                                       |
+|--------------|---------------------------------------------------------------------------------------------------------------------------------------------------|
+| `"None"`     | Skip all validation - no checks performed. Use for quick prototyping or legacy specifications                                                     |
+| `"Standard"` | Standard validation using Microsoft.OpenApi library errors only. Validates that the spec is well-formed and parseable                             |
+| `"Strict"`   | **(Default)** Strict validation including standard validation plus 50+ custom ATC rules for security, schemas, operations, and naming conventions |
 
 ### 📁 Sub-Folder Strategies
 
-| Value | Description |
-|-------|-------------|
-| `"None"` | No sub-folders - all types in root folder |
+| Value                | Description                                                                                       |
+|----------------------|---------------------------------------------------------------------------------------------------|
+| `"None"`             | No sub-folders - all types in root folder                                                         |
 | `"FirstPathSegment"` | **(Default for server contracts)** Group by first URL path segment (e.g., `/pets/{id}` → `Pets/`) |
-| `"OpenApiTag"` | Group by OpenAPI operation tag |
+| `"OpenApiTag"`       | Group by OpenAPI operation tag                                                                    |
 
 ### 📦 Package Modes
 
-| Value | Description |
-|-------|-------------|
-| `"Auto"` | **(Default)** Auto-detect package reference. If `Atc.Rest.MinimalApi` is referenced, use package features |
-| `"Enabled"` | Force use of package features. Reports an error if package is not referenced |
-| `"Disabled"` | Never use package features (legacy behavior) |
+| Value        | Description                                                                                               |
+|--------------|-----------------------------------------------------------------------------------------------------------|
+| `"Auto"`     | **(Default)** Auto-detect package reference. If `Atc.Rest.MinimalApi` is referenced, use package features |
+| `"Enabled"`  | Force use of package features. Reports an error if package is not referenced                              |
+| `"Disabled"` | Never use package features (legacy behavior)                                                              |
 
 ### 🔢 Versioning Strategies
 
-| Value | Description |
-|-------|-------------|
-| `"None"` | **(Default)** No API versioning - endpoints are not versioned |
+| Value           | Description                                                                                               |
+|-----------------|-----------------------------------------------------------------------------------------------------------|
+| `"None"`        | **(Default)** No API versioning - endpoints are not versioned                                             |
 | `"QueryString"` | Version via query parameter (e.g., `/pets?api-version=1.0`). Most common approach, works with all clients |
-| `"UrlSegment"` | Version in URL path (e.g., `/v1/pets`). Always requires explicit version |
-| `"Header"` | Version via HTTP header (e.g., `X-Api-Version: 1.0`). Keeps URLs clean |
+| `"UrlSegment"`  | Version in URL path (e.g., `/v1/pets`). Always requires explicit version                                  |
+| `"Header"`      | Version via HTTP header (e.g., `X-Api-Version: 1.0`). Keeps URLs clean                                    |
 
 ### 📱 Generation Modes
 
-| Value | Description |
-|-------|-------------|
-| `"TypedClient"` | **(Default)** Single HTTP client class with methods for each operation. No additional packages required |
-| `"EndpointPerOperation"` | Separate endpoint classes per operation. Requires `Atc.Rest.Client` NuGet package |
+| Value                    | Description                                                                                             |
+|--------------------------|---------------------------------------------------------------------------------------------------------|
+| `"TypedClient"`          | **(Default)** Single HTTP client class with methods for each operation. No additional packages required |
+| `"EndpointPerOperation"` | Separate endpoint classes per operation. Requires `Atc.Rest.Client` NuGet package                       |
 
 ### 🛠️ Stub Implementation Types
 
-| Value | Description |
-|-------|-------------|
+| Value                     | Description                                                                   |
+|---------------------------|-------------------------------------------------------------------------------|
 | `"throw-not-implemented"` | **(Default)** Generates `throw new NotImplementedException()` in handler body |
-| `"error-501"` | Returns a 501 Not Implemented result using the generated result factory |
-| `"default-value"` | Returns a default value for the result type |
+| `"error-501"`             | Returns a 501 Not Implemented result using the generated result factory       |
+| `"default-value"`         | Returns a default value for the result type                                   |
 
 ---
 

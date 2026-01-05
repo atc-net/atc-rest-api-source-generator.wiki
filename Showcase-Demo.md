@@ -334,11 +334,11 @@ sample/Showcase/
 sample/Showcase/
 ├── 📄 Showcase.yaml                        # 📝 OpenAPI specification
 ├── 📁 Showcase.Api.Contracts/
-│   └── .atc-rest-api-server-contracts      # 🖥️ Server generator config
+│   └── .atc-rest-api-server      # 🖥️ Server generator config
 ├── 📁 Showcase.Api.Domain/
 │   └── .atc-rest-api-server-handlers       # 🛠️ Handler scaffold config
 ├── 📁 Showcase.BlazorApp/
-│   ├── .atc-rest-api-client-contracts      # 📱 Client generator config
+│   ├── .atc-rest-api-client      # 📱 Client generator config
 │   └── wwwroot/appsettings.json            # 🔗 API base URL
 └── 📁 Showcase.Aspire/
     └── Program.cs                          # ☁️ Orchestration config

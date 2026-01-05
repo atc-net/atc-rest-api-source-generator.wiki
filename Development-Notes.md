@@ -185,8 +185,8 @@ dotnet verify accept --file "path/to/test.cs"
 3. ⚙️ Add marker files:
 
     ```bash
-    .atc-rest-api-server-contracts
-    .atc-rest-api-client-contracts
+    .atc-rest-api-server
+    .atc-rest-api-client
     .atc-rest-api-server-handlers
     ```
 
