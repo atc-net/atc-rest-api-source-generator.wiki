@@ -6,10 +6,10 @@ The `atc-rest-api-gen` CLI tool provides a command-line interface for setting up
 
 ```bash
 # Install as a global tool
-dotnet tool install -g Atc.Rest.Api.CliGenerator
+dotnet tool install -g atc-rest-api-gen
 
 # Or run directly from source
-dotnet run --project src/Atc.Rest.Api.CliGenerator/Atc.Rest.Api.CliGenerator.csproj -- <commands>
+dotnet run --project src/Atc.Rest.Api.Generator.Cli/Atc.Rest.Api.Generator.Cli.csproj -- <commands>
 ```
 
 ## 📋 Command Overview

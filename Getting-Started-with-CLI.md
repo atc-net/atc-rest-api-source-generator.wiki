@@ -16,13 +16,13 @@ Before you begin, ensure you have:
 
 ```bash
 # Install as a global .NET tool
-dotnet tool install -g Atc.Rest.Api.CliGenerator
+dotnet tool install -g atc-rest-api-gen
 
 # Verify installation
 atc-rest-api-gen --version
 ```
 
-> 💡 **Tip**: To update an existing installation, use `dotnet tool update -g Atc.Rest.Api.CliGenerator`
+> 💡 **Tip**: To update an existing installation, use `dotnet tool update -g atc-rest-api-gen`
 
 ---
 
@@ -369,7 +369,7 @@ When you modify your OpenAPI spec:
 dotnet tool list -g
 
 # If missing, install it
-dotnet tool install -g Atc.Rest.Api.CliGenerator
+dotnet tool install -g atc-rest-api-gen
 ```
 
 ### ❓ Validation errors?

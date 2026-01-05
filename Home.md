@@ -72,7 +72,7 @@ Generated code includes:
 > 💡 **Tip**: Use the CLI tool to scaffold complete projects automatically!
 >
 > ```bash
-> dotnet tool install -g Atc.Rest.Api.CliGenerator
+> dotnet tool install -g atc-rest-api-gen
 > atc-rest-api-gen generate server -s api.yaml -o ./my-api -n MyApi
 > ```
 >
@@ -91,7 +91,7 @@ The project uses a **three-layer architecture**:
 |-------------------|--------------------------------|--------------------------------------------------------------------------|
 | 📦 **Shared**     | `Atc.Rest.Api.Generator`       | All extractors, services, configuration, validation (Roslyn-independent) |
 | ⚙️ **Generators** | `Atc.Rest.Api.SourceGenerator` | Roslyn source generators (thin wrappers calling shared services)         |
-| 🛠️ **CLI**        | `Atc.Rest.Api.CliGenerator`    | Command-line tool for validation and generation                          |
+| 🛠️ **CLI**        | `Atc.Rest.Api.Generator.Cli`    | Command-line tool for validation and generation                          |
 
 ## 💡 Example: Type-Safe Results
 

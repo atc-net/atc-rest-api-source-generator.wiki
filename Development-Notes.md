@@ -73,7 +73,7 @@ atc-rest-api-source-generator/
 │   │   ├── 📁 Validators/                         # CasingHelper, OpenApiDocumentValidator
 │   │   └── 📁 Helpers/                            # PathSegmentHelper, RuleIdentifiers
 │   ├── 🔮 Atc.Rest.Api.SourceGenerator/           # Roslyn generators (thin wrappers)
-│   └── 💻 Atc.Rest.Api.CliGenerator/              # CLI tool (net10.0)
+│   └── 💻 Atc.Rest.Api.Generator.Cli/              # CLI tool (net10.0)
 ├── 📁 sample/
 │   └── 📁 Minimal/
 │       ├── 🐕 PetStoreSimple/                     # Basic 3-endpoint example
@@ -83,7 +83,7 @@ atc-rest-api-source-generator/
     ├── 🧪 Atc.Rest.Api.Generator.Tests/           # Shared library unit tests
     ├── 🧪 Atc.Rest.Api.Generator.IntegrationTests/# Generator integration tests
     ├── 🧪 Atc.Rest.Api.SourceGenerator.Tests/     # SourceGenerator tests
-    └── 🧪 Atc.Rest.Api.CliGenerator.Tests/        # CLI command tests
+    └── 🧪 Atc.Rest.Api.Generator.Cli.Tests/        # CLI command tests
 ```
 
 ### 🔄 Generator Architecture
@@ -121,7 +121,7 @@ test/
 ├── 🧪 Atc.Rest.Api.Generator.Tests/        # Shared library unit tests (198 tests)
 ├── 🧪 Atc.Rest.Api.Generator.IntegrationTests/ # Generator integration tests (52 tests)
 ├── 🧪 Atc.Rest.Api.SourceGenerator.Tests/  # SourceGenerator tests (242 tests)
-├── 🧪 Atc.Rest.Api.CliGenerator.Tests/     # CLI command tests (16 tests)
+├── 🧪 Atc.Rest.Api.Generator.Cli.Tests/    # CLI command tests (16 tests)
 └── 📁 Scenarios/                           # Shared test scenarios
     ├── 🎪 Demo/                            # Comprehensive demo scenario
     ├── 🐕 PetStoreSimple/                  # Minimal 3-endpoint API
