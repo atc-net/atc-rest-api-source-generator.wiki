@@ -241,7 +241,9 @@ dotnet build
 
 ### 👁️ See Generated Files
 
-Add to `.csproj`:
+By default, source generator output only exists in memory during compilation. To inspect the generated code on disk, enable file emission in your `.csproj`:
+
+#### Basic Setup
 
 ```xml
 <PropertyGroup>
@@ -252,7 +254,7 @@ Add to `.csproj`:
 Generated files appear in:
 
 ```bash
-obj/Generated/Atc.Rest.Api.SourceGenerator/
+obj/Debug/net9.0/generated/Atc.Rest.Api.SourceGenerator/
 ├── 📁 ApiServerGenerator/
 │   └── *.g.cs
 ├── 📁 ApiClientGenerator/
@@ -260,6 +262,39 @@ obj/Generated/Atc.Rest.Api.SourceGenerator/
 └── 📁 ApiServerDomainGenerator/
     └── *.cs (physical files)
 ```
+
+#### Custom Output Location
+
+To output generated files to a more accessible location, use `CompilerGeneratedFilesOutputPath`:
+
+```xml
+<PropertyGroup>
+  <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
+  <CompilerGeneratedFilesOutputPath>$(BaseIntermediateOutputPath)Generated</CompilerGeneratedFilesOutputPath>
+</PropertyGroup>
+```
+
+This outputs to `obj/Generated/` instead of the deep nested path, making it easier to browse and diff generated code.
+
+#### Recommended Debug Configuration
+
+For development, you may want to emit files only in Debug builds:
+
+```xml
+<PropertyGroup Condition="'$(Configuration)' == 'Debug'">
+  <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
+  <CompilerGeneratedFilesOutputPath>$(BaseIntermediateOutputPath)Generated</CompilerGeneratedFilesOutputPath>
+</PropertyGroup>
+```
+
+> 💡 **Tip**: Add `**/obj/Generated/` to your `.gitignore` to avoid committing generated files.
+
+#### Why This Is Useful
+
+- 🔍 **Inspect generated code**: See exactly what the source generator produces
+- 🐛 **Debug compilation errors**: Easier to understand errors when you can see the full generated file
+- 📊 **Compare changes**: Track how generator updates affect output
+- 🧪 **Verify correctness**: Manually review generated handlers, endpoints, and models
 
 ### 🔍 Debug Source Generator
 

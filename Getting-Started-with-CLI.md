@@ -154,6 +154,7 @@ This creates a **ThreeProjects** structure (3 projects) by default:
 ```bash
 petstore-api/
 ├── PetStore.slnx                       # Solution file
+├── PetStore.yaml                       # 📄 OpenAPI specification (single location)
 ├── .gitignore
 ├── Directory.Build.props
 ├── src/
@@ -162,16 +163,16 @@ petstore-api/
 │   │   └── Program.cs
 │   ├── PetStore.Api.Contracts/         # 📝 Generated contracts
 │   │   ├── PetStore.Api.Contracts.csproj
-│   │   ├── PetStore.yaml
 │   │   └── .atc-rest-api-server
 │   └── PetStore.Api.Domain/            # 🏢 Handler implementations
 │       ├── PetStore.Api.Domain.csproj
-│       ├── PetStore.yaml
 │       └── .atc-rest-api-server-handlers
 └── test/
     └── PetStore.Api.Tests/
         └── PetStore.Api.Tests.csproj
 ```
+
+> 💡 **Note**: The specification file is kept in a single location (no duplicates). Projects reference it via relative paths in their `.csproj` files.
 
 ### 🎨 Alternative Project Structures
 

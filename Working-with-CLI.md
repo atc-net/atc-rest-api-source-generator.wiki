@@ -381,7 +381,7 @@ The actual code generation happens when you run `dotnet build` on the created pr
 │                                                               │
 │  1. ✅ Validates OpenAPI specification                        │
 │  2. 📁 Creates project directories                            │
-│  3. 📄 Copies specification files                             │
+│  3. 📄 Configures specification file references (see below)   │
 │  4. ⚙️ Creates marker files (.atc-rest-api-*)                 │
 │  5. 📝 Creates .csproj files with source generator reference  │
 └────────────────────────────────┬───────────────────────────────────┘
@@ -396,6 +396,17 @@ The actual code generation happens when you run `dotnet build` on the created pr
 │  4. 🔧 Compiler includes generated code in compilation        │
 └────────────────────────────────────────────────────────────────────┘
 ```
+
+### 📄 Specification File Handling
+
+The CLI intelligently handles specification file placement to avoid duplication:
+
+| Scenario | Behavior |
+|----------|----------|
+| **Spec inside output directory** | No copy needed - projects reference the existing file via relative paths |
+| **Spec outside output directory** | Spec is copied to `ScriptsAndSpecifications/` folder in the output directory |
+
+This ensures a **single source of truth** - the YAML specification exists in exactly one location, and all projects reference it via relative paths in their `AdditionalFiles` configuration.
 
 ---
 
