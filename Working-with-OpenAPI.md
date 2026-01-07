@@ -110,24 +110,24 @@ Control this behavior in your marker files:
 
 ### 💡 When to Use
 
-| Scenario | `useServersBasePath` | Reason |
-|----------|---------------------|--------|
-| API versioned in URL path | `true` | Routes include `/api/v1/` prefix |
-| Single version API | `true` or `false` | Personal preference |
-| Client uses different base URL | `false` | Avoid duplicate prefixes |
-| Legacy compatibility | `false` | Preserve existing route structure |
+| Scenario                       | `useServersBasePath` | Reason                            |
+|--------------------------------|----------------------|-----------------------------------|
+| API versioned in URL path      | `true`               | Routes include `/api/v1/` prefix  |
+| Single version API             | `true` or `false`    | Personal preference               |
+| Client uses different base URL | `false`              | Avoid duplicate prefixes          |
+| Legacy compatibility           | `false`              | Preserve existing route structure |
 
 ### 🔗 URL Formats Supported
 
 The generator extracts the path from various `servers.url` formats:
 
-| `servers.url` | Extracted Path |
-|--------------|----------------|
-| `/api/v1` | `/api/v1` |
-| `http://example.com/api/v1` | `/api/v1` |
-| `https://api.example.com/v2/beta` | `/v2/beta` |
-| `http://localhost:5000/` | *(none)* |
-| `http://localhost:5000` | *(none)* |
+| `servers.url`                     | Extracted Path |
+|-----------------------------------|----------------|
+| `/api/v1`                         | `/api/v1`      |
+| `http://example.com/api/v1`       | `/api/v1`      |
+| `https://api.example.com/v2/beta` | `/v2/beta`     |
+| `http://localhost:5000/`          | *(none)*       |
+| `http://localhost:5000`           | *(none)*       |
 
 ---
 

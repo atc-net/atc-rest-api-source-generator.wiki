@@ -495,13 +495,13 @@ Visit:
 
 ## 📋 Quick Reference
 
-### 📁 Marker Files
+## 🏷️ [Marker Files](https://github.com/atc-net/atc-rest-api-source-generator/wiki/Marker-Files)
 
-| Marker File                      | Purpose                         | Project     |
-|----------------------------------|---------------------------------|-------------|
-| [`.atc-rest-api-server`](Marker-Files#%EF%B8%8F-server-contracts-atc-rest-api-server-contracts) | Server code (models, endpoints) | Contracts   |
-| [`.atc-rest-api-server-handlers`](Marker-Files#%EF%B8%8F-server-handlers-atc-rest-api-server-handlers)  | Handler scaffolds               | Domain      |
-| [`.atc-rest-api-client`](Marker-Files#-client-contracts-atc-rest-api-client-contracts) | HTTP client                     | Client apps |
+| File                                                                                                                                        | Purpose                                   |
+|---------------------------------------------------------------------------------------------------------------------------------------------|-------------------------------------------|
+| [`.atc-rest-api-server`](https://github.com/atc-net/atc-rest-api-source-generator/wiki/Marker-Files#atc-rest-api-server)                    | Server code (models, endpoints, handlers) |
+| [`.atc-rest-api-server-handlers`](https://github.com/atc-net/atc-rest-api-source-generator/wiki/Marker-Files#atc-rest-api-server-handlers)  | Handler implementation scaffolds          |
+| [`.atc-rest-api-client`](https://github.com/atc-net/atc-rest-api-source-generator/wiki/Marker-Files#atc-rest-api-client)                    | HTTP client generation                    |
 
 > 💡 **Tip**: You can customize project names and namespaces using options in marker files. See [[Marker Files]] for complete configuration reference.
 
