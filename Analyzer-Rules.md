@@ -80,9 +80,11 @@ Rules enforcing naming conventions in OpenAPI specifications.
 | ATC_API_NAM001 | ⚠️ Warning | OperationId must start with lowercase letter | camelCase                      |
 | ATC_API_NAM002 | ⚠️ Warning | Model name must use correct casing           | PascalCase                     |
 | ATC_API_NAM003 | ⚠️ Warning | Property name must use correct casing        | camelCase                      |
-| ATC_API_NAM004 | ⚠️ Warning | Parameter name must use correct casing       | camelCase                      |
+| ATC_API_NAM004 | ⚠️ Warning | Parameter name must use correct casing       | camelCase (excludes headers)   |
 | ATC_API_NAM005 | ⚠️ Warning | Enum value must use correct casing           | PascalCase or UPPER_SNAKE_CASE |
 | ATC_API_NAM006 | ⚠️ Warning | Tag name must use correct casing             | kebab-case                     |
+
+> 💡 **NAM004 Note**: Header parameters (`in: header`) are excluded from this rule because HTTP headers traditionally use hyphenated names (e.g., `X-Request-Id`, `x-continuation`).
 
 ---
 
@@ -160,7 +162,7 @@ Rules validating operation definitions in OpenAPI specifications.
 | ATC_API_OPR005 | ⚠️ Warning | PUT operationId should start with 'Update'                       |
 | ATC_API_OPR006 | ⚠️ Warning | PATCH operationId should start with 'Patch' or 'Update'          |
 | ATC_API_OPR007 | ⚠️ Warning | DELETE operationId should start with 'Delete' or 'Remove'        |
-| ATC_API_OPR008 | ⚠️ Warning | Pluralized operationId but response is single item               |
+| ATC_API_OPR008 | ⚠️ Warning | Pluralized operationId but response is single item (see note)    |
 | ATC_API_OPR009 | ⚠️ Warning | Singular operationId but response is array                       |
 | ATC_API_OPR010 | ⚠️ Warning | Has BadRequest response but no parameters                        |
 | ATC_API_OPR011 | ❌ Error   | Global path parameter not present in route                       |
@@ -173,9 +175,13 @@ Rules validating operation definitions in OpenAPI specifications.
 | ATC_API_OPR018 | ❌ Error   | Multiple 2xx status codes not supported                          |
 | ATC_API_OPR021 | ⚠️ Warning | 401 Unauthorized response defined but no security requirements   |
 | ATC_API_OPR022 | ⚠️ Warning | 403 Forbidden response defined but no authorization requirements |
-| ATC_API_OPR023 | ⚠️ Warning | 404 NotFound response on POST operation is unusual               |
+| ATC_API_OPR023 | ⚠️ Warning | 404 NotFound response on POST operation is unusual (see note)    |
 | ATC_API_OPR024 | ⚠️ Warning | 409 Conflict response on non-mutating operation (GET/DELETE)     |
 | ATC_API_OPR025 | ⚠️ Warning | 429 TooManyRequests response but no rate limiting configured     |
+
+> 💡 **OPR008 Note**: Operations ending with single-item suffixes like `Details`, `Status`, `Settings`, `Statistics`, `Contents`, `Metrics`, `News`, or `Progress` are excluded from this rule, as they return properties of a single entity.
+
+> 💡 **OPR023 Note**: POST operations with path parameters (e.g., `/devices/{deviceId}/scan`) are excluded from this rule, as the referenced resource might not exist.
 
 ---
 

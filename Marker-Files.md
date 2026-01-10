@@ -39,7 +39,6 @@ Configuration for server-side code generation including models, parameters, resu
 | `useMinimalApiPackage`   | `enum` | `"Auto"` | Controls usage of `Atc.Rest.MinimalApi` package's `IEndpointDefinition` interface (see [Package Modes](#-package-modes))              |
 | `useValidationFilter`    | `enum` | `"Auto"` | Add `ValidationFilter<T>` to endpoints with parameters. Requires `Atc.Rest.MinimalApi` package (see [Package Modes](#-package-modes)) |
 | `useGlobalErrorHandler`  | `enum` | `"Auto"` | Generate `GlobalErrorHandlingMiddleware` setup code. Requires `Atc.Rest.MinimalApi` package (see [Package Modes](#-package-modes))    |
-| `useAtcExceptionMapping` | `enum` | `"Auto"` | Generate `AtcExceptionMapping` middleware for custom exception-to-status-code mapping (see [Package Modes](#-package-modes))          |
 
 ### 🔢 Versioning Options
 

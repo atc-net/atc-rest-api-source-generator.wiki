@@ -328,7 +328,7 @@ components:
           type: integer
         results:
           type: array
-          items: {}
+          items: {}      # Empty items = generic T[]
 
     # Specific paginated type using allOf
     PaginatedAccounts:
@@ -354,6 +354,8 @@ public record PaginatedResult<T>(
     int TotalPages,
     T[] Results);
 ```
+
+> 💡 **Supported Pagination Property Names**: The generator recognizes these property names for the pagination array: `results`, `items`, `data`, `values`, `content`. Use any of these with `items: {}` to create a generic `T[]` property.
 
 ### 🌊 Return 200 - IAsyncEnumerable Streaming
 
