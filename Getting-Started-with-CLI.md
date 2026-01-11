@@ -356,7 +356,7 @@ When you modify your OpenAPI spec:
 2. Run `dotnet build` - the source generator automatically regenerates code
 3. Implement any new handlers that were created
 
-> 💡 **Note**: Your handler implementations are never overwritten. Only the contracts (interfaces, models, endpoints) are regenerated.
+> 💡 **Note**: Your handler implementations are never overwritten. Only the contracts (interfaces, models, endpoints) are regenerated. You can also move handlers to different folders - the generator detects existing handlers by class name convention (e.g., `GetPetByIdHandler`), not just by location.
 
 ---
 

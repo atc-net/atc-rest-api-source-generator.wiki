@@ -681,6 +681,46 @@ public record CreditCard(...) : PaymentMethod;
 public record BankTransfer(...) : PaymentMethod;
 ```
 
+### ❓ Nullable Object References
+
+In OpenAPI 3.0, you cannot directly add `nullable: true` to a `$ref`. Use `allOf` composition instead.
+
+**📄 OpenAPI YAML:**
+
+```yaml
+components:
+  schemas:
+    User:
+      title: User
+      type: object
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        address:
+          allOf:
+            - $ref: '#/components/schemas/Address'
+          nullable: true
+          description: Optional user address
+```
+
+**⚙️ Generated Code:**
+
+```csharp
+public record User(
+    [property: Required] string Id,
+    [property: Required] string Name,
+    Address? Address);    // Correctly typed as Address?
+```
+
+> 💡 **Tip**: Without `allOf`, a direct `$ref` with `nullable: true` doesn't work in OpenAPI 3.0. This pattern is the standard way to make referenced types nullable.
+
+> ⚠️ **Note**: For polymorphic types (schemas with `oneOf`/`anyOf`), nullable references via `allOf` generate `object?` since polymorphic base types require discriminator handling for proper deserialization.
+
 ### 📖 AdditionalProperties (Dictionary Types)
 
 **📄 OpenAPI YAML:**
