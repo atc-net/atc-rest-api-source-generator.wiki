@@ -94,7 +94,8 @@ Configuration for server domain handler scaffold generation. Creates stub implem
 | `generate`                      | `boolean` | `true`     | Enable/disable handler scaffold generation                                                    |
 | `validateSpecificationStrategy` | `enum`    | `"Strict"` | OpenAPI specification validation level (see [Validation Strategies](#-validation-strategies)) |
 | `includeDeprecated`             | `boolean` | `false`    | Include deprecated operations in generated handlers                                           |
-| `namespace`                     | `string?` | `null`     | Custom namespace prefix (`null` = auto-detect from project name)                              |
+| `namespace`                     | `string?` | `null`     | Custom namespace prefix for handler implementations (`null` = auto-detect from project name)  |
+| `contractsNamespace`            | `string?` | `null`     | Explicit namespace of the contracts project containing generated handlers/parameters/results. Auto-discovered from sibling `.atc-rest-api-server` marker if not specified |
 
 ### 📁 Handler Options
 
@@ -117,6 +118,16 @@ Configuration for server domain handler scaffold generation. Creates stub implem
   "stubImplementation": "throw-not-implemented"
 }
 ```
+
+> 💡 **Tip**: When your Domain and Contracts projects have different namespaces (e.g., Domain is `MyApp.Api.Domain` but Contracts is `Contoso.IoT.Api.Contracts`), the generator auto-discovers the contracts namespace from the sibling `.atc-rest-api-server` marker file. If auto-discovery fails, use `contractsNamespace` to explicitly specify it:
+>
+> ```json
+> {
+>   "namespace": "MyApp.Api.Domain",
+>   "contractsNamespace": "Contoso.IoT.Api.Contracts",
+>   "subFolderStrategy": "FirstPathSegment"
+> }
+> ```
 
 ---
 
