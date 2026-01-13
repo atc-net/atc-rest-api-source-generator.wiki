@@ -151,7 +151,7 @@ Configuration for client-side code generation including HTTP client and models.
 |--------------------------------|-----------|-----------------|-------------------------------------------------------------------------------------------------------|
 | `generationMode`               | `enum`    | `"TypedClient"` | Client generation mode (see [Generation Modes](#-generation-modes))                                   |
 | `clientSuffix`                 | `string`  | `"Client"`      | HTTP client class name suffix (e.g., `PetStore` + `Client` = `PetStoreClient`)                        |
-| `httpClientName`               | `string?` | `null`          | HTTP client name for `IHttpClientFactory` (`null` = `{ProjectName}-ApiClient`)                        |
+| `httpClientName`               | `string?` | `null`          | HTTP client name for `IHttpClientFactory` (see [HTTP Client Name Resolution](#-http-client-name-resolution)) |
 | `generateOAuthTokenManagement` | `boolean` | `true`          | Generate OAuth2 token provider, handler, and DI extensions when OpenAPI spec contains OAuth2 security |
 | `generatePartialModels`        | `boolean` | `false`         | Generate models as `partial` records allowing extension in separate files                             |
 | `customErrorResponseModel`     | `object?` | `null`          | Custom error response model instead of `ProblemDetails`                                               |
@@ -215,6 +215,24 @@ Configuration for client-side code generation including HTTP client and models.
 |--------------------------|---------------------------------------------------------------------------------------------------------|
 | `"TypedClient"`          | **(Default)** Single HTTP client class with methods for each operation. No additional packages required |
 | `"EndpointPerOperation"` | Separate endpoint classes per operation. Requires `Atc.Rest.Client` NuGet package                       |
+
+### 🔗 HTTP Client Name Resolution
+
+The `httpClientName` property controls the name used with `IHttpClientFactory`. The resolution follows these rules:
+
+| Config Value | Project Namespace | Resolved Name |
+|--------------|-------------------|---------------|
+| `null` (default) | `NexusSample.ApiClient` | `NexusSample-ApiClient` |
+| `null` (default) | `Contoso.IoT.Nexus.ApiClient` | `Contoso-IoT-Nexus-ApiClient` |
+| `null` (default) | `PetStore.Client` | `PetStore-Client-ApiClient` |
+| `null` (default) | `MyApiClient` | `My-ApiClient` |
+| `"Custom"` (simple) | `NexusSample.ApiClient` | `NexusSample-Custom` |
+| `"My.Full-Name"` (full) | any | `My.Full-Name` |
+
+**Resolution logic:**
+1. **Default (null)**: Strips `.ApiClient` or `ApiClient` suffix, replaces dots with dashes, appends `-ApiClient`
+2. **Simple name** (no `.` or `-`): Strips suffix, replaces dots with dashes, appends `-{configuredName}`
+3. **Full name** (contains `.` or `-`): Uses the configured value as-is
 
 ### 🛠️ Stub Implementation Types
 
