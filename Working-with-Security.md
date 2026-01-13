@@ -361,3 +361,75 @@ paths:
     get:
       security: []  # Always public for monitoring
 ```
+
+---
+
+## 🚨 Error Response Format
+
+The generator auto-adds 401 (Unauthorized) and 403 (Forbidden) responses to operations with security requirements. Both client generation modes expect servers to return `ProblemDetails` format for these errors.
+
+### Automatic Handling with Atc.Rest.MinimalApi
+
+When using the `Atc.Rest.MinimalApi` package (the default), the generated `app.Map{ProjectName}Api()` extension automatically configures `UseGlobalErrorHandler()` middleware that converts exceptions to `ProblemDetails` format:
+
+```csharp
+// Program.cs - minimal setup
+var app = builder.Build();
+app.MapPetStoreApi(); // Automatically handles ProblemDetails conversion
+app.Run();
+```
+
+This middleware:
+- Converts unhandled exceptions to ProblemDetails
+- Returns proper 401/403 responses in ProblemDetails format
+- Works with both TypedClient and EndpointPerOperation modes
+
+### Manual Configuration (without Atc.Rest.MinimalApi)
+
+If not using the package, configure ASP.NET Core to return ProblemDetails:
+
+```csharp
+// Program.cs
+builder.Services.AddProblemDetails();
+var app = builder.Build();
+app.UseStatusCodePages();
+```
+
+### Client Error Handling
+
+| Generation Mode | Error Handling |
+|-----------------|----------------|
+| TypedClient | Throws `HttpRequestException` on 4xx/5xx |
+| EndpointPerOperation | Deserializes to `ProblemDetails` type |
+
+**EndpointPerOperation example:**
+```csharp
+var result = await endpoint.ExecuteAsync();
+if (result.IsUnauthorized)
+{
+    var error = result.UnauthorizedContent; // ProblemDetails
+    Console.WriteLine(error.Title);         // "Unauthorized"
+}
+```
+
+### ProblemDetails Format
+
+**401 Unauthorized:**
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+  "title": "Unauthorized",
+  "status": 401
+}
+```
+
+**403 Forbidden:**
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
+  "title": "Forbidden",
+  "status": 403
+}
+```
+
+> 💡 **Tip**: Use `useGlobalErrorHandler: "Enabled"` in `.atc-rest-api-server` to ensure ProblemDetails handling is always active, or rely on `"Auto"` (default) which enables it when `Atc.Rest.MinimalApi` is referenced.
