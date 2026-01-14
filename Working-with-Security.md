@@ -400,7 +400,7 @@ app.UseStatusCodePages();
 | Generation Mode | Error Handling |
 |-----------------|----------------|
 | TypedClient | Throws `HttpRequestException` on 4xx/5xx |
-| EndpointPerOperation | Deserializes to `ProblemDetails` type |
+| EndpointPerOperation | Deserializes to `ProblemDetails` type with plain text fallback |
 
 **EndpointPerOperation example:**
 ```csharp
@@ -411,6 +411,8 @@ if (result.IsUnauthorized)
     Console.WriteLine(error.Title);         // "Unauthorized"
 }
 ```
+
+> 💡 **Plain Text Fallback**: For 401 and 403 responses, the generated client automatically handles servers that return plain text instead of JSON. The `ProblemDetailsFactory` creates a proper `ProblemDetails` object with the plain text message in the `Detail` property. This ensures `UnauthorizedContent` and `ForbiddenContent` always return a valid `ProblemDetails` object.
 
 ### ProblemDetails Format
 

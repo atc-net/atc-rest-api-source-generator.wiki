@@ -20,6 +20,7 @@
 
 - 📁 [[Marker Files]]
 - 📊 [[Analyzer Rules]]
+- ❓ [[FAQ and Troubleshooting]]
 - 🗺️ [[Roadmap]]
 - 🎪 [[Showcase Demo]]
 - 🔧 [[Development Notes]]
