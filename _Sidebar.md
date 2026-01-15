@@ -4,6 +4,7 @@
 
 - 🚀 [[Getting Started with Basic]]
 - 🛠️ [[Getting Started with CLI]]
+- 🔄 [[Migration Guide]]
 - 📝 [[Working with OpenAPI]]
 - 🛠️ [[Working with CLI]]
 

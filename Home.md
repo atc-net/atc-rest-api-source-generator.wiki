@@ -25,6 +25,7 @@ A Roslyn Source Generator that automatically generates REST API server and clien
 |            | 📋 **Spec Validation**           | `spec validate` validates OpenAPI specs with strict/standard modes               |
 |            | 🔗 **Multi-Part Specs**          | `spec merge` / `spec split` for large API specifications                         |
 |            | ⚙️ **Options Management**        | `options create` / `options validate` for configuration files                    |
+|            | 🔄 **Migration**                 | `migrate validate` / `migrate execute` to migrate from old CLI generator         |
 
 ## ⚡ Quick Start
 
@@ -78,6 +79,15 @@ Generated code includes:
 >
 > See [[Getting Started with CLI]] for a complete walkthrough.
 
+> 🔄 **Migrating from the old CLI generator?** Use the built-in migration tool:
+>
+> ```bash
+> atc-rest-api-gen migrate validate -s ./my-project -p api.yaml
+> atc-rest-api-gen migrate execute -s ./my-project -p api.yaml
+> ```
+>
+> See [[Migration Guide]] for step-by-step instructions.
+
 ## 📋 Requirements
 
 - **.NET 10** or later
@@ -121,11 +131,11 @@ public class GetPetByIdHandler : IGetPetByIdHandler
 
 ## 🏷️ [Marker Files](https://github.com/atc-net/atc-rest-api-source-generator/wiki/Marker-Files)
 
-| File                                                                                                                                        | Purpose                                   |
-|---------------------------------------------------------------------------------------------------------------------------------------------|-------------------------------------------|
-| [`.atc-rest-api-server`](https://github.com/atc-net/atc-rest-api-source-generator/wiki/Marker-Files#-server-contracts-atc-rest-api-server)                    | Server code (models, endpoints, handlers) |
-| [`.atc-rest-api-server-handlers`](https://github.com/atc-net/atc-rest-api-source-generator/wiki/Marker-Files#-server-handlers-atc-rest-api-server-handlers)  | Handler implementation scaffolds          |
-| [`.atc-rest-api-client`](https://github.com/atc-net/atc-rest-api-source-generator/wiki/Marker-Files#-client-contracts-atc-rest-api-client)                    | HTTP client generation                    |
+| File                                                                                                                                                        | Purpose                                   |
+|-------------------------------------------------------------------------------------------------------------------------------------------------------------|-------------------------------------------|
+| [`.atc-rest-api-server`](https://github.com/atc-net/atc-rest-api-source-generator/wiki/Marker-Files#-server-contracts-atc-rest-api-server)                  | Server code (models, endpoints, handlers) |
+| [`.atc-rest-api-server-handlers`](https://github.com/atc-net/atc-rest-api-source-generator/wiki/Marker-Files#-server-handlers-atc-rest-api-server-handlers) | Handler implementation scaffolds          |
+| [`.atc-rest-api-client`](https://github.com/atc-net/atc-rest-api-source-generator/wiki/Marker-Files#-client-contracts-atc-rest-api-client)                  | HTTP client generation                    |
 
 ## 📜 License
 

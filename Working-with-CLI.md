@@ -21,9 +21,12 @@ atc-rest-api-gen
 ├── generate
 │   ├── server          # 🖥️ Generate server contracts and domain handler scaffolds
 │   └── client          # 📱 Generate a client project
-└── options
-    ├── create          # 📝 Create a default ApiGeneratorOptions.json file
-    └── validate        # ✅ Validate an ApiGeneratorOptions.json file
+├── options
+│   ├── create          # 📝 Create a default ApiGeneratorOptions.json file
+│   └── validate        # ✅ Validate an ApiGeneratorOptions.json file
+└── migrate
+    ├── validate        # 🔍 Check if a project can be migrated
+    └── execute         # 🔄 Perform migration from old CLI generator
 ```
 
 ---
@@ -259,6 +262,78 @@ Validates an existing `ApiGeneratorOptions.json` file.
 ```bash
 atc-rest-api-gen options validate -o <PATH>
 ```
+
+---
+
+## 🔄 Migration Commands
+
+These commands help migrate projects from the old `atc-rest-api-generator` CLI tool to the new `Atc.Rest.Api.SourceGenerator`. See [[Migration Guide]] for a complete walkthrough.
+
+### 🔍 migrate validate
+
+Checks if a project is eligible for migration and reports what changes will be made.
+
+```bash
+atc-rest-api-gen migrate validate -s <PATH> -p <PATH> [options]
+```
+
+**⚙️ Options:**
+
+| Option                   | Description                                              |
+|--------------------------|----------------------------------------------------------|
+| `-s, --solution <PATH>`  | **(Required)** Path to solution file or root directory   |
+| `-p, --spec <PATH>`      | **(Required)** Path to OpenAPI specification file        |
+| `--verbose`              | Show detailed validation output                          |
+| `--output-report <PATH>` | Save validation report to file                           |
+
+**📝 Examples:**
+
+```bash
+# 🔍 Validate migration readiness
+atc-rest-api-gen migrate validate -s D:\Code\MyProject -p src\Specs\api.yaml
+
+# 📋 Validate with detailed output
+atc-rest-api-gen migrate validate -s ./my-project -p api.yaml --verbose
+```
+
+### 🔄 migrate execute
+
+Performs the actual migration from the old CLI generator to the source generator.
+
+```bash
+atc-rest-api-gen migrate execute -s <PATH> -p <PATH> [options]
+```
+
+**⚙️ Options:**
+
+| Option                  | Description                                            |
+|-------------------------|--------------------------------------------------------|
+| `-s, --solution <PATH>` | **(Required)** Path to solution file or root directory |
+| `-p, --spec <PATH>`     | **(Required)** Path to OpenAPI specification file      |
+| `--dry-run`             | Preview changes without executing                      |
+| `--force`               | Skip confirmation prompts                              |
+
+**📝 Examples:**
+
+```bash
+# 👀 Preview migration changes (recommended first step)
+atc-rest-api-gen migrate execute -s ./my-project -p api.yaml --dry-run
+
+# 🔄 Execute migration
+atc-rest-api-gen migrate execute -s ./my-project -p api.yaml
+
+# ⚡ Execute migration without prompts
+atc-rest-api-gen migrate execute -s ./my-project -p api.yaml --force
+```
+
+**📦 What Migration Does:**
+
+1. Creates marker files (`.atc-rest-api-server`, `.atc-rest-api-client`, `.atc-rest-api-server-handlers`)
+2. Updates project files with source generator package reference
+3. Renames projects (`*.Api.Generated` → `*.Api.Contracts`, `*.ApiClient.Generated` → `*.ApiClient`)
+4. Deletes old generated code folders (`Contracts/`, `Endpoints/`, etc.)
+5. Updates namespace references in `GlobalUsings.cs`
+6. Migrates parameter names in handler implementations
 
 ---
 
