@@ -6,9 +6,9 @@ This page provides a complete reference for all marker file configuration option
 
 | Marker File                     | Purpose                                                            | Project     |
 |---------------------------------|--------------------------------------------------------------------|-------------|
-| `.atc-rest-api-server`          | Server code generation (models, endpoints, handler-interfaces, DI) | Contracts   |
-| `.atc-rest-api-server-handlers` | Handler implementation scaffolds                                   | Domain      |
-| `.atc-rest-api-client`          | HTTP client generation                                             | Client apps |
+| [`.atc-rest-api-server`](#-server-contracts-atc-rest-api-server)          | Server code generation (models, endpoints, handler-interfaces, DI) | Contracts   |
+| [`.atc-rest-api-server-handlers`](#-server-handlers-atc-rest-api-server-handlers) | Handler implementation scaffolds                                   | Domain      |
+| [`.atc-rest-api-client`](#-client-contracts-atc-rest-api-client)          | HTTP client generation                                             | Client apps |
 
 ---
 
@@ -152,10 +152,11 @@ Configuration for client-side code generation including HTTP client and models.
 | `generationMode`               | `enum`    | `"TypedClient"` | Client generation mode (see [Generation Modes](#-generation-modes))                                   |
 | `clientSuffix`                 | `string`  | `"Client"`      | HTTP client class name suffix (e.g., `PetStore` + `Client` = `PetStoreClient`)                        |
 | `httpClientName`               | `string?` | `null`          | HTTP client name for `IHttpClientFactory` (see [HTTP Client Name Resolution](#-http-client-name-resolution)) |
-| `generateOAuthTokenManagement` | `boolean` | `true`          | Generate OAuth2 token provider, handler, and DI extensions when OpenAPI spec contains OAuth2 security |
-| `generatePartialModels`        | `boolean` | `false`         | Generate models as `partial` records allowing extension in separate files                             |
-| `customErrorResponseModel`     | `object?` | `null`          | Custom error response model instead of `ProblemDetails`                                               |
-| `multiPartConfiguration`       | `object?` | `null`          | Configuration for multi-part OpenAPI specification support                                            |
+| `generateOAuthTokenManagement` | `boolean` | `true`              | Generate OAuth2 token provider, handler, and DI extensions when OpenAPI spec contains OAuth2 security                   |
+| `generatePartialModels`        | `boolean` | `false`             | Generate models as `partial` records allowing extension in separate files                                                |
+| `errorResponseFormat`          | `enum`    | `"ProblemDetails"`  | Error response format expected from the API (see [Error Response Formats](#-error-response-formats)). Only applies to `EndpointPerOperation` mode |
+| `customErrorResponseModel`     | `object?` | `null`              | Custom error response model definition. Required when `errorResponseFormat` is `"Custom"`                                |
+| `multiPartConfiguration`       | `object?` | `null`              | Configuration for multi-part OpenAPI specification support                                                               |
 
 ### 📝 Example
 
@@ -215,6 +216,41 @@ Configuration for client-side code generation including HTTP client and models.
 |--------------------------|---------------------------------------------------------------------------------------------------------|
 | `"TypedClient"`          | **(Default)** Single HTTP client class with methods for each operation. No additional packages required |
 | `"EndpointPerOperation"` | Separate endpoint classes per operation. Requires `Atc.Rest.Client` NuGet package                       |
+
+### ⚠️ Error Response Formats
+
+Controls the expected error response format from the API. Only applies to `EndpointPerOperation` generation mode.
+
+| Value              | Description                                                                                                              |
+|--------------------|--------------------------------------------------------------------------------------------------------------------------|
+| `"ProblemDetails"` | **(Default)** RFC 7807 ProblemDetails format. Uses `ProblemDetails` for errors and `ValidationProblemDetails` for 400    |
+| `"PlainText"`      | Plain text error messages. Uses `string` for errors, but `ValidationProblemDetails` for 400 Bad Request                  |
+| `"PlainTextOnly"`  | Plain text error messages for all responses including 400. Uses `string` for all error responses                         |
+| `"Custom"`         | Custom error response model defined in `customErrorResponseModel` config. Requires `customErrorResponseModel` to be set  |
+
+**Example with PlainText:**
+```json
+{
+  "generationMode": "EndpointPerOperation",
+  "errorResponseFormat": "PlainText"
+}
+```
+
+**Example with Custom error model:**
+```json
+{
+  "generationMode": "EndpointPerOperation",
+  "errorResponseFormat": "Custom",
+  "customErrorResponseModel": {
+    "name": "ApiError",
+    "description": "Custom error response from the external API",
+    "schema": {
+      "code": { "dataType": "string?", "description": "Error code" },
+      "message": { "dataType": "string?", "description": "Error message" }
+    }
+  }
+}
+```
 
 ### 🔗 HTTP Client Name Resolution
 

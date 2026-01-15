@@ -32,7 +32,7 @@ Your endpoint's `.ProducesProblem(StatusCodes.Status401Unauthorized)` only **doc
 
 **Client-Side Handling (Automatic):**
 
-> ✅ **Good news!** The generated client (`EndpointPerOperation` mode) automatically handles this case using `ProblemDetailsFactory`.
+> ✅ **Good news!** The generated client (`EndpointPerOperation` mode) automatically handles this case using `ProblemDetailsFactory` when using the default `errorResponseFormat: "ProblemDetails"` configuration.
 
 When the server returns plain text for 401/403 responses, the client creates a `ProblemDetails` object with:
 - `Status` set to the HTTP status code (401 or 403)
@@ -49,6 +49,8 @@ if (result.IsUnauthorized)
     Console.WriteLine(error.Detail);         // "Unauthorized" (the plain text)
 }
 ```
+
+> 💡 **Alternative:** If you're building a client for an external API that returns plain text errors for all responses, configure `errorResponseFormat: "PlainText"` or `"PlainTextOnly"` in your `.atc-rest-api-client` marker file. This generates string-typed error properties instead of `ProblemDetails`. See [[Marker-Files#-error-response-formats]] for details.
 
 **Server-Side Fix (Recommended):**
 
@@ -167,7 +169,7 @@ After implementing the fix:
 
 #### ❔ What .NET versions are supported?
 
-The source generator targets `netstandard2.0` and works with any .NET SDK version. Generated code targets .NET 10+ (C# 14).
+The source generator targets `netstandard2.0` and works with any .NET SDK version. Generated code targets .NET 10+.
 
 #### ❔ Why netstandard2.0?
 

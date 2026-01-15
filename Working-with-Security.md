@@ -366,7 +366,9 @@ paths:
 
 ## 🚨 Error Response Format
 
-The generator auto-adds 401 (Unauthorized) and 403 (Forbidden) responses to operations with security requirements. Both client generation modes expect servers to return `ProblemDetails` format for these errors.
+The generator auto-adds 401 (Unauthorized) and 403 (Forbidden) responses to operations with security requirements. By default, the `EndpointPerOperation` client mode expects servers to return RFC 7807 `ProblemDetails` format for these errors.
+
+> 💡 **Configurable Format**: If you're building a client for an external API that returns plain text or a custom error format, configure `errorResponseFormat` in your `.atc-rest-api-client` marker file. Options: `"ProblemDetails"` (default), `"PlainText"`, `"PlainTextOnly"`, or `"Custom"`. See [[Marker-Files#-error-response-formats]] for details.
 
 ### Automatic Handling with Atc.Rest.MinimalApi
 
@@ -400,9 +402,18 @@ app.UseStatusCodePages();
 | Generation Mode | Error Handling |
 |-----------------|----------------|
 | TypedClient | Throws `HttpRequestException` on 4xx/5xx |
-| EndpointPerOperation | Deserializes to `ProblemDetails` type with plain text fallback |
+| EndpointPerOperation | Depends on `errorResponseFormat` configuration (see below) |
 
-**EndpointPerOperation example:**
+**EndpointPerOperation error types by `errorResponseFormat`:**
+
+| Format | 400 Type | Other Error Types |
+|--------|----------|-------------------|
+| `ProblemDetails` (default) | `ValidationProblemDetails` | `ProblemDetails` |
+| `PlainText` | `ValidationProblemDetails` | `string` |
+| `PlainTextOnly` | `string` | `string` |
+| `Custom` | Custom model | Custom model |
+
+**Default ProblemDetails example:**
 ```csharp
 var result = await endpoint.ExecuteAsync();
 if (result.IsUnauthorized)
@@ -412,7 +423,7 @@ if (result.IsUnauthorized)
 }
 ```
 
-> 💡 **Plain Text Fallback**: For 401 and 403 responses, the generated client automatically handles servers that return plain text instead of JSON. The `ProblemDetailsFactory` creates a proper `ProblemDetails` object with the plain text message in the `Detail` property. This ensures `UnauthorizedContent` and `ForbiddenContent` always return a valid `ProblemDetails` object.
+> 💡 **Plain Text Fallback**: When using the default `ProblemDetails` format, for 401 and 403 responses the generated client automatically handles servers that return plain text instead of JSON. The `ProblemDetailsFactory` creates a proper `ProblemDetails` object with the plain text message in the `Detail` property. This ensures `UnauthorizedContent` and `ForbiddenContent` always return a valid `ProblemDetails` object.
 
 ### ProblemDetails Format
 
