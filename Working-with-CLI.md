@@ -352,7 +352,8 @@ The `ApiGeneratorOptions.json` file provides centralized configuration for all c
 {
   "general": {
     "validateSpecificationStrategy": "Strict",
-    "includeDeprecated": false
+    "includeDeprecated": false,
+    "removeNamespaceGroupSeparatorInGlobalUsings": false
   },
   "scaffolding": {
     "projectStructure": "ThreeProjects",
@@ -390,10 +391,11 @@ The `ApiGeneratorOptions.json` file provides centralized configuration for all c
 
 #### 🔧 General Options
 
-| Option                          | Type | Default    | Description                     |
-|---------------------------------|------|------------|---------------------------------|
-| `validateSpecificationStrategy` | enum | `"Strict"` | `None`, `Standard`, or `Strict` |
-| `includeDeprecated`             | bool | `false`    | Include deprecated operations   |
+| Option                                      | Type | Default    | Description                                                  |
+|---------------------------------------------|------|------------|--------------------------------------------------------------|
+| `validateSpecificationStrategy`             | enum | `"Strict"` | `None`, `Standard`, or `Strict`                              |
+| `includeDeprecated`                         | bool | `false`    | Include deprecated operations                                |
+| `removeNamespaceGroupSeparatorInGlobalUsings` | bool | `false`    | Remove blank lines between namespace groups in GlobalUsings.cs |
 
 #### 🏗️ Scaffolding Options
 

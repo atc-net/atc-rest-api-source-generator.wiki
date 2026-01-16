@@ -4,11 +4,11 @@ This page provides a complete reference for all marker file configuration option
 
 ## 📖 Overview
 
-| Marker File                     | Purpose                                                            | Project     |
-|---------------------------------|--------------------------------------------------------------------|-------------|
-| [`.atc-rest-api-server`](#-server-contracts-atc-rest-api-server)          | Server code generation (models, endpoints, handler-interfaces, DI) | Contracts   |
+| Marker File                                                                       | Purpose                                                            | Project     |
+|-----------------------------------------------------------------------------------|--------------------------------------------------------------------|-------------|
+| [`.atc-rest-api-server`](#-server-contracts-atc-rest-api-server)                  | Server code generation (models, endpoints, handler-interfaces, DI) | Contracts   |
 | [`.atc-rest-api-server-handlers`](#-server-handlers-atc-rest-api-server-handlers) | Handler implementation scaffolds                                   | Domain      |
-| [`.atc-rest-api-client`](#-client-contracts-atc-rest-api-client)          | HTTP client generation                                             | Client apps |
+| [`.atc-rest-api-client`](#-client-contracts-atc-rest-api-client)                  | HTTP client generation                                             | Client apps |
 
 ---
 
@@ -18,13 +18,14 @@ Configuration for server-side code generation including models, parameters, resu
 
 ### 📋 Base Options
 
-| Property                        | Type      | Default    | Description                                                                                      |
-|---------------------------------|-----------|------------|--------------------------------------------------------------------------------------------------|
-| `generate`                      | `boolean` | `true`     | Enable/disable code generation                                                                   |
-| `validateSpecificationStrategy` | `enum`    | `"Strict"` | OpenAPI specification validation level (see [Validation Strategies](#-validation-strategies))    |
-| `includeDeprecated`             | `boolean` | `false`    | Include deprecated operations and schemas in generated code                                      |
-| `namespace`                     | `string?` | `null`     | Custom namespace prefix (`null` = auto-detect from project name)                                 |
-| `useServersBasePath`            | `boolean` | `true`     | Extract base path from OpenAPI `servers[0].url` and prepend to routes (e.g., `/api/v1/accounts`) |
+| Property                                      | Type      | Default    | Description                                                                                      |
+|-----------------------------------------------|-----------|------------|--------------------------------------------------------------------------------------------------|
+| `generate`                                    | `boolean` | `true`     | Enable/disable code generation                                                                   |
+| `validateSpecificationStrategy`               | `enum`    | `"Strict"` | OpenAPI specification validation level (see [Validation Strategies](#-validation-strategies))    |
+| `includeDeprecated`                           | `boolean` | `false`    | Include deprecated operations and schemas in generated code                                      |
+| `namespace`                                   | `string?` | `null`     | Custom namespace prefix (`null` = auto-detect from project name)                                 |
+| `useServersBasePath`                          | `boolean` | `true`     | Extract base path from OpenAPI `servers[0].url` and prepend to routes (e.g., `/api/v1/accounts`) |
+| `removeNamespaceGroupSeparatorInGlobalUsings` | `boolean` | `false`    | Remove blank lines between namespace groups in generated GlobalUsings.cs                         |
 
 ### 📁 Organization Options
 
@@ -96,6 +97,7 @@ Configuration for server domain handler scaffold generation. Creates stub implem
 | `includeDeprecated`             | `boolean` | `false`    | Include deprecated operations in generated handlers                                           |
 | `namespace`                     | `string?` | `null`     | Custom namespace prefix for handler implementations (`null` = auto-detect from project name)  |
 | `contractsNamespace`            | `string?` | `null`     | Explicit namespace of the contracts project containing generated handlers/parameters/results. Auto-discovered from sibling `.atc-rest-api-server` marker if not specified |
+| `removeNamespaceGroupSeparatorInGlobalUsings` | `boolean` | `false` | Remove blank lines between namespace groups in generated GlobalUsings.cs              |
 
 ### 📁 Handler Options
 
@@ -137,26 +139,27 @@ Configuration for client-side code generation including HTTP client and models.
 
 ### 📋 Base Options
 
-| Property                        | Type      | Default    | Description                                                                                                 |
-|---------------------------------|-----------|------------|-------------------------------------------------------------------------------------------------------------|
-| `generate`                      | `boolean` | `true`     | Enable/disable code generation                                                                              |
-| `validateSpecificationStrategy` | `enum`    | `"Strict"` | OpenAPI specification validation level (see [Validation Strategies](#-validation-strategies))               |
-| `includeDeprecated`             | `boolean` | `false`    | Include deprecated operations and schemas in generated code                                                 |
-| `namespace`                     | `string?` | `null`     | Custom namespace prefix (`null` = auto-detect from project name)                                            |
-| `useServersBasePath`            | `boolean` | `true`     | Extract base path from OpenAPI `servers[0].url` and prepend to HTTP request URLs (e.g., `/api/v1/accounts`) |
+| Property                                      | Type      | Default    | Description                                                                                                 |
+|-----------------------------------------------|-----------|------------|-------------------------------------------------------------------------------------------------------------|
+| `generate`                                    | `boolean` | `true`     | Enable/disable code generation                                                                              |
+| `validateSpecificationStrategy`               | `enum`    | `"Strict"` | OpenAPI specification validation level (see [Validation Strategies](#-validation-strategies))               |
+| `includeDeprecated`                           | `boolean` | `false`    | Include deprecated operations and schemas in generated code                                                 |
+| `namespace`                                   | `string?` | `null`     | Custom namespace prefix (`null` = auto-detect from project name)                                            |
+| `useServersBasePath`                          | `boolean` | `true`     | Extract base path from OpenAPI `servers[0].url` and prepend to HTTP request URLs (e.g., `/api/v1/accounts`) |
+| `removeNamespaceGroupSeparatorInGlobalUsings` | `boolean` | `false`    | Remove blank lines between namespace groups in generated GlobalUsings.cs                                    |
 
 ### 📱 Client Options
 
-| Property                       | Type      | Default         | Description                                                                                           |
-|--------------------------------|-----------|-----------------|-------------------------------------------------------------------------------------------------------|
-| `generationMode`               | `enum`    | `"TypedClient"` | Client generation mode (see [Generation Modes](#-generation-modes))                                   |
-| `clientSuffix`                 | `string`  | `"Client"`      | HTTP client class name suffix (e.g., `PetStore` + `Client` = `PetStoreClient`)                        |
-| `httpClientName`               | `string?` | `null`          | HTTP client name for `IHttpClientFactory` (see [HTTP Client Name Resolution](#-http-client-name-resolution)) |
-| `generateOAuthTokenManagement` | `boolean` | `true`              | Generate OAuth2 token provider, handler, and DI extensions when OpenAPI spec contains OAuth2 security                   |
-| `generatePartialModels`        | `boolean` | `false`             | Generate models as `partial` records allowing extension in separate files                                                |
-| `errorResponseFormat`          | `enum`    | `"ProblemDetails"`  | Error response format expected from the API (see [Error Response Formats](#-error-response-formats)). Only applies to `EndpointPerOperation` mode |
-| `customErrorResponseModel`     | `object?` | `null`              | Custom error response model definition. Required when `errorResponseFormat` is `"Custom"`                                |
-| `multiPartConfiguration`       | `object?` | `null`              | Configuration for multi-part OpenAPI specification support                                                               |
+| Property                       | Type      | Default            | Description                                                                                                                                       |
+|--------------------------------|-----------|--------------------|---------------------------------------------------------------------------------------------------------------------------------------------------|
+| `generationMode`               | `enum`    | `"TypedClient"`    | Client generation mode (see [Generation Modes](#-generation-modes))                                                                               |
+| `clientSuffix`                 | `string`  | `"Client"`         | HTTP client class name suffix (e.g., `PetStore` + `Client` = `PetStoreClient`)                                                                    |
+| `httpClientName`               | `string?` | `null`             | HTTP client name for `IHttpClientFactory` (see [HTTP Client Name Resolution](#-http-client-name-resolution))                                      |
+| `generateOAuthTokenManagement` | `boolean` | `true`             | Generate OAuth2 token provider, handler, and DI extensions when OpenAPI spec contains OAuth2 security                                             |
+| `generatePartialModels`        | `boolean` | `false`            | Generate models as `partial` records allowing extension in separate files                                                                         |
+| `errorResponseFormat`          | `enum`    | `"ProblemDetails"` | Error response format expected from the API (see [Error Response Formats](#-error-response-formats)). Only applies to `EndpointPerOperation` mode |
+| `customErrorResponseModel`     | `object?` | `null`             | Custom error response model definition. Required when `errorResponseFormat` is `"Custom"`                                                         |
+| `multiPartConfiguration`       | `object?` | `null`             | Configuration for multi-part OpenAPI specification support                                                                                        |
 
 ### 📝 Example
 
@@ -229,6 +232,7 @@ Controls the expected error response format from the API. Only applies to `Endpo
 | `"Custom"`         | Custom error response model defined in `customErrorResponseModel` config. Requires `customErrorResponseModel` to be set  |
 
 **Example with PlainText:**
+
 ```json
 {
   "generationMode": "EndpointPerOperation",
@@ -237,6 +241,7 @@ Controls the expected error response format from the API. Only applies to `Endpo
 ```
 
 **Example with Custom error model:**
+
 ```json
 {
   "generationMode": "EndpointPerOperation",
@@ -266,6 +271,7 @@ The `httpClientName` property controls the name used with `IHttpClientFactory`. 
 | `"My.Full-Name"` (full) | any | `My.Full-Name` |
 
 **Resolution logic:**
+
 1. **Default (null)**: Strips `.ApiClient` or `ApiClient` suffix, replaces dots with dashes, appends `-ApiClient`
 2. **Simple name** (no `.` or `-`): Strips suffix, replaces dots with dashes, appends `-{configuredName}`
 3. **Full name** (contains `.` or `-`): Uses the configured value as-is
@@ -286,3 +292,4 @@ The `httpClientName` property controls the name used with `IHttpClientFactory`. 
 - Set `includeDeprecated: true` when maintaining backward compatibility with older API versions
 - Use `subFolderStrategy: "FirstPathSegment"` for REST APIs organized by resource, or `"OpenApiTag"` for APIs organized by domain
 - Enable `generatePartialModels` when you need to add interfaces via `x-implements` or extend models
+- Set `removeNamespaceGroupSeparatorInGlobalUsings: true` if your code style prefers compact GlobalUsings.cs without blank lines between namespace groups (System, Microsoft, etc.)
