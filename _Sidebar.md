@@ -1,5 +1,9 @@
 # 🏠 [[Home]]
 
+## 💼 Why This Tool?
+
+- 💼 [[FAQ Business Value|FAQ-Business-Value]]
+
 ## 📖 Getting Started
 
 - 🚀 [[Getting Started with Basic]]
