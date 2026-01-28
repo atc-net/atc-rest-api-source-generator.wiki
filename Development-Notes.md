@@ -371,11 +371,13 @@ For a complete reference of all diagnostic rules, see [[Analyzer Rules]].
 ### 🔍 Analyzers Enforced
 
 ```xml
-<PackageReference Include="StyleCop.Analyzers" Version="1.2.0-beta.507" />
-<PackageReference Include="Meziantou.Analyzer" Version="2.0.256" />
-<PackageReference Include="SonarAnalyzer.CSharp" Version="10.15.0.120848" />
-<PackageReference Include="AsyncFixer" Version="1.6.0" />
-<PackageReference Include="SecurityCodeScan.VS2019" Version="5.6.7" />
+<PackageReference Include="Atc.Analyzer " Version="0.1.22" PrivateAssets="All" />
+<PackageReference Include="AsyncFixer" Version="2.1.0" PrivateAssets="All" />
+<PackageReference Include="Asyncify" Version="0.9.7" PrivateAssets="All" />
+<PackageReference Include="Meziantou.Analyzer" Version="2.0.286" PrivateAssets="All" />
+<PackageReference Include="SecurityCodeScan.VS2019" Version="5.6.7" PrivateAssets="All" />
+<PackageReference Include="StyleCop.Analyzers" Version="1.2.0-beta.556" PrivateAssets="All" />
+<PackageReference Include="SonarAnalyzer.CSharp" Version="10.18.0.131500" PrivateAssets="All" />
 ```
 
 ### 📋 Key Conventions
