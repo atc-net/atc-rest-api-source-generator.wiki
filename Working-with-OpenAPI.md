@@ -620,6 +620,78 @@ public enum EventType
 }
 ```
 
+### 🔢 Inline Enum Definitions
+
+Enums can also be defined directly on properties (inline) rather than as separate schemas in `components/schemas`. The generator automatically extracts these and creates standalone enum types.
+
+**📄 OpenAPI YAML:**
+
+```yaml
+components:
+  schemas:
+    ResendEventsRequest:
+      title: ResendEventsRequest
+      type: object
+      required:
+        - resourceType
+      properties:
+        resourceType:
+          type: string
+          description: The type of resource to resend events for
+          enum:
+            - charge-point
+            - transaction
+            - team
+        eventTypes:
+          type: array
+          items:
+            type: string
+            enum:
+              - created
+              - updated
+              - deleted
+```
+
+**⚙️ Generated Code:**
+
+The generator creates separate enum types named after the parent schema and property:
+
+```csharp
+/// <summary>
+/// The type of resource to resend events for.
+/// </summary>
+public enum ResendEventsRequestResourceType
+{
+    ChargePoint,
+    Transaction,
+    Team,
+}
+
+public enum ResendEventsRequestEventTypes
+{
+    Created,
+    Updated,
+    Deleted,
+}
+```
+
+The parent record uses the generated enum types:
+
+```csharp
+public record ResendEventsRequest(
+    [property: Required] ResendEventsRequestResourceType ResourceType,
+    ResendEventsRequestEventTypes[]? EventTypes);
+```
+
+**💡 When to Use Inline vs Schema Enums:**
+
+| Approach | When to Use | Example |
+|----------|-------------|---------|
+| **Schema Enum** | Reusable across multiple schemas | `UserRole`, `OrderStatus` |
+| **Inline Enum** | Property-specific, single use | Filter options, one-off values |
+
+> 💡 **Tip**: The generator automatically deduplicates inline enums with identical values. If two properties have the same enum values, they share the same generated type.
+
 ### 🏗️ Nested Objects
 
 **📄 OpenAPI YAML:**
