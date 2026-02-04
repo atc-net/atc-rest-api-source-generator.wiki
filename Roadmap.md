@@ -93,11 +93,12 @@ To provide a **production-ready, enterprise-grade** Roslyn source generator that
 | TypedClient HTTP client                    | ✅ Done |
 | GET/POST/PUT/DELETE methods                | ✅ Done |
 | IAsyncEnumerable streaming                 | ✅ Done |
-| File upload (Stream)                       | ✅ Done |
+| File upload (IFileContent)                 | ✅ Done |
 | PaginatedResult<T> support                 | ✅ Done |
 | EndpointPerOperation mode                  | ✅ Done |
 | BinaryEndpointResponse for downloads       | ✅ Done |
 | OAuth token management                     | ✅ Done |
+| JsonSerializerOptions with enum converter  | ✅ Done |
 
 ### 🔄 Resilience & Retry
 
@@ -225,7 +226,7 @@ public interface IGeneratorPlugin
 | Category               | Implemented | Percentage |
 |------------------------|-------------|------------|
 | 🖥️ Server features     | 60/60       | 100%       |
-| 📱 Client features     | 26/26       | 100%       |
+| 📱 Client features     | 27/27       | 100%       |
 | ✅ Validation rules    | 66/66       | 100%       |
 | 🗄️ Caching features    | 20/20       | 100%       |
 | 📜 OpenAPI 3.0 support | ~95%        | ~95%       |

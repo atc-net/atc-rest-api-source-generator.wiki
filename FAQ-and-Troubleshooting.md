@@ -34,19 +34,19 @@ Your endpoint's `.ProducesProblem(StatusCodes.Status401Unauthorized)` only **doc
 
 > ✅ **Good news!** The generated client (`EndpointPerOperation` mode) automatically handles this case using `ProblemDetailsFactory` when using the default `errorResponseFormat: "ProblemDetails"` configuration.
 
-When the server returns plain text for 401/403 responses, the client creates a `ProblemDetails` object with:
-- `Status` set to the HTTP status code (401 or 403)
-- `Title` set to "Unauthorized" or "Forbidden"
-- `Detail` containing the plain text message from the server
-- RFC-compliant `Type` URI
+For all `ProblemDetails`-typed error responses (401, 403, 500, etc.), the generated client handles three cases:
+1. **JSON body** - Deserialised as `ProblemDetails` directly
+2. **Plain text body** - Creates a `ProblemDetails` with `Status`, `Title`, and `Detail` containing the plain text message
+3. **No body (null)** - Creates a `ProblemDetails` with `Status` and `Title` only (common when middleware returns a bare status code)
 
 ```csharp
-// This works even if the server returns plain text "Unauthorized"
+// Works even if the server returns plain text or no body at all
 var result = await endpoint.ExecuteAsync();
 if (result.IsUnauthorized)
 {
-    var error = result.UnauthorizedContent; // Works! Returns ProblemDetails
-    Console.WriteLine(error.Detail);         // "Unauthorized" (the plain text)
+    var error = result.UnauthorizedContent; // Always returns a valid ProblemDetails
+    Console.WriteLine(error.Title);         // "Unauthorized"
+    Console.WriteLine(error.Detail);        // The plain text message, or null if no body
 }
 ```
 
@@ -147,7 +147,98 @@ After implementing the fix:
 
 ### 🏗️ Code Generation
 
-*No issues documented yet. Have one to add? [Open an issue](https://github.com/atc-net/atc-rest-api-source-generator/issues)!*
+#### 🚨 File Upload Returns 415 Unsupported Media Type
+
+**Symptoms:**
+- Client sends a file upload request but receives `415 Unsupported Media Type`
+- This typically happens with `application/octet-stream` uploads
+
+**Root Cause:**
+
+The client may be sending the wrong `Content-Type` header. For `application/octet-stream` uploads, the request body must be the raw binary stream with the correct content type.
+
+**Solution:**
+
+Ensure your OpenAPI spec correctly defines the content type:
+
+```yaml
+requestBody:
+  content:
+    application/octet-stream:    # Raw binary stream
+      schema:
+        type: string
+        format: binary
+```
+
+For multiple files, use `multipart/form-data` instead:
+
+```yaml
+requestBody:
+  content:
+    multipart/form-data:
+      schema:
+        type: object
+        properties:
+          files:
+            type: array
+            items:
+              type: string
+              format: binary
+```
+
+#### 🚨 IFormFileCollection Cannot Be Assigned to List<IFormFile>
+
+**Symptoms:**
+- Compilation error when trying to pass `IFormFileCollection` to a method expecting `List<IFormFile>`
+
+**Root Cause:**
+
+`IFormFileCollection` implements `IEnumerable<IFormFile>` but is not directly assignable to `List<IFormFile>`.
+
+**Solution:**
+
+The generator automatically handles this conversion internally. If you're writing custom code, use `.ToList()`:
+
+```csharp
+List<IFormFile> fileList = formFileCollection?.ToList() ?? new List<IFormFile>();
+```
+
+#### 🚨 Blazor WebAssembly File Upload Error: "_blazorFilesById" is null
+
+**Symptoms:**
+- Error: `Cannot read properties of null (reading '_blazorFilesById')`
+- Happens when uploading files in Blazor WebAssembly after switching tabs or waiting
+
+**Root Cause:**
+
+`IBrowserFile` references become stale when the user switches browser tabs or the Blazor component is re-rendered. The internal Blazor file reference is no longer valid.
+
+**Solution:**
+
+Read file data into memory immediately when files are selected, rather than keeping `IBrowserFile` references:
+
+```csharp
+// ❌ Don't store IBrowserFile references for later use
+private IReadOnlyList<IBrowserFile>? selectedFiles;
+
+// ✅ Read file data immediately into memory
+private List<(MemoryStream Stream, string Name, string ContentType)>? fileData;
+
+private async Task OnFilesSelected(IReadOnlyList<IBrowserFile> files)
+{
+    fileData = new();
+    foreach (var file in files)
+    {
+        await using var stream = file.OpenReadStream(maxAllowedSize: 10 * 1024 * 1024);
+        var ms = new MemoryStream();
+        await stream.CopyToAsync(ms);
+        ms.Position = 0;
+        fileData.Add((ms, file.Name, file.ContentType));
+    }
+}
+```
+
+> ⚠️ **Memory Warning:** This approach loads entire files into memory. For large files, consider uploading immediately or using streaming approaches.
 
 ---
 

@@ -517,18 +517,79 @@ paths:
 **⚙️ Generated Server Code:**
 
 ```csharp
-// Single file upload
+// Single file upload (application/octet-stream)
 public class UploadSingleFileParameters
+{
+    public Stream File { get; set; } = default!;
+}
+
+// Single file upload (multipart/form-data)
+public class UploadFormFileParameters
 {
     public IFormFile File { get; set; } = default!;
 }
 
-// Multiple files
+// Multiple files (multipart/form-data)
 public class UploadMultipleFilesParameters
 {
     public IFormFileCollection Files { get; set; } = default!;
 }
 ```
+
+> 💡 **Note:** For `application/octet-stream`, the generated parameter type is `Stream`. For `multipart/form-data`, single files use `IFormFile` and multiple files use `IFormFileCollection`.
+
+### 📦 Complex Multipart Schemas
+
+When your multipart/form-data schema includes both files and other properties, the generator uses **form binding flattening** to handle mixed content:
+
+**📄 OpenAPI YAML:**
+
+```yaml
+/files/upload-with-metadata:
+  post:
+    operationId: uploadFileWithMetadata
+    requestBody:
+      content:
+        multipart/form-data:
+          schema:
+            $ref: '#/components/schemas/FileUploadRequest'
+
+components:
+  schemas:
+    FileUploadRequest:
+      type: object
+      properties:
+        description:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        files:
+          type: array
+          items:
+            type: string
+            format: binary
+```
+
+**⚙️ Generated Server Code:**
+
+```csharp
+// Flattened form binding parameters
+public class UploadFileWithMetadataFormBinding
+{
+    [FromForm(Name = "description")]
+    public string? Description { get; set; }
+
+    [FromForm(Name = "tags")]
+    public List<string>? Tags { get; set; }
+
+    [FromForm(Name = "files")]
+    public IFormFileCollection? Files { get; set; }
+}
+```
+
+> 💡 **Note:** The `IFormFileCollection` is automatically converted to `List<IFormFile>` when passed to handler methods that expect `List<IFormFile>`.
 
 ### ⬇️ File Downloads
 
@@ -917,9 +978,12 @@ Pet:
 | `number`     |             | `double`               |
 | `number`     | `decimal`   | `decimal`              |
 | `string`     |             | `string`               |
-| `string`     | `date`      | `DateOnly`             |
+| `string`     | `date`      | `DateTimeOffset`       |
 | `string`     | `date-time` | `DateTimeOffset`       |
 | `string`     | `uuid`      | `Guid`                 |
+| `string`     | `guid`      | `Guid`                 |
+| `string`     | `int32`     | `int`                  |
+| `string`     | `int64`     | `long`                 |
 | `string`     | `binary`    | `IFormFile` / `Stream` |
 | `boolean`    |             | `bool`                 |
 | `array`      |             | `T[]`                  |

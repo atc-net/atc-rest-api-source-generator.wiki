@@ -14,20 +14,20 @@ Before you begin, ensure you have:
 
 Some features require additional ATC packages:
 
-| Package           | Required For                       | Install                              |
-|-------------------|------------------------------------|--------------------------------------|
-| `Atc`             | String utilities, extensions       | `dotnet add package Atc`             |
-| `Atc.Rest.Client` | `EndpointPerOperation` client mode | `dotnet add package Atc.Rest.Client` |
+| Package           | Required For                                   | Install                              |
+|-------------------|------------------------------------------------|--------------------------------------|
+| `Atc`             | String utilities, extensions                   | `dotnet add package Atc`             |
+| `Atc.Rest.Client` | `EndpointPerOperation` client mode, file uploads | `dotnet add package Atc.Rest.Client` |
 
 ```xml
-<!-- Add to .csproj if using EndpointPerOperation mode -->
+<!-- Add to .csproj if using EndpointPerOperation mode or file uploads -->
 <ItemGroup>
   <PackageReference Include="Atc" Version="3.*" />
   <PackageReference Include="Atc.Rest.Client" Version="2.*" />
 </ItemGroup>
 ```
 
-> 💡 **Note**: The `TypedClient` mode (default) does **not** require these packages. Only add them if using `EndpointPerOperation` generation mode.
+> 💡 **Note**: The `TypedClient` mode (default) does **not** require these packages unless you're using file uploads (`IFileContent`). Only add them if using `EndpointPerOperation` generation mode or working with file upload operations.
 
 ---
 

@@ -112,7 +112,7 @@ The Blazor app demonstrates a complete client-side implementation:
 
 ### 🎨 UI Framework
 
-- 🎭 **MudBlazor v8** - Material Design components
+- 🎭 **MudBlazor v9** - Material Design components
 - 🌙 **Light/Dark Mode** - Toggle in app bar
 - 📱 **Responsive Layout** - Works on mobile and desktop
 

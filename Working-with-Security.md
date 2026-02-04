@@ -423,7 +423,7 @@ if (result.IsUnauthorized)
 }
 ```
 
-> 💡 **Plain Text Fallback**: When using the default `ProblemDetails` format, for 401 and 403 responses the generated client automatically handles servers that return plain text instead of JSON. The `ProblemDetailsFactory` creates a proper `ProblemDetails` object with the plain text message in the `Detail` property. This ensures `UnauthorizedContent` and `ForbiddenContent` always return a valid `ProblemDetails` object.
+> 💡 **Plain Text & Null Body Fallback**: When using the default `ProblemDetails` format, all `ProblemDetails`-typed error responses (401, 403, 500, etc.) automatically handle servers that return plain text or no body at all. The `ProblemDetailsFactory` creates a proper `ProblemDetails` object with the plain text message in the `Detail` property, or a minimal `ProblemDetails` with just `Status` and `Title` when the response body is empty. This ensures content properties like `UnauthorizedContent` and `InternalServerErrorContent` always return a valid `ProblemDetails` object.
 
 ### ProblemDetails Format
 
