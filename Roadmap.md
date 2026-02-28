@@ -100,6 +100,35 @@ To provide a **production-ready, enterprise-grade** Roslyn source generator that
 | OAuth token management                     | ✅ Done |
 | JsonSerializerOptions with enum converter  | ✅ Done |
 
+### 🟦 TypeScript Client Generation
+
+| Feature                                    | Status      |
+|--------------------------------------------|-------------|
+| TypeScript code generation library         | ✅ Done     |
+| CLI `generate client-typescript` command   | ✅ Done     |
+| Model interfaces from OpenAPI schemas      | ✅ Done     |
+| Enum generation (union types + TS enums)   | ✅ Done     |
+| Per-segment typed client classes           | ✅ Done     |
+| ApiResult discriminated union + type guards| ✅ Done     |
+| ApiError + ValidationError classes         | ✅ Done     |
+| File upload (FormData + octet-stream)      | ✅ Done     |
+| File download (Blob response)             | ✅ Done     |
+| IAsyncEnumerable streaming (AsyncGenerator)| ✅ Done     |
+| Webhook payload models                     | ✅ Done     |
+| React sample app (Showcase.ReactApp)       | ✅ Done     |
+| ApiService root orchestrator               | ✅ Done     |
+| Axios client variant (`--client-type`)     | ✅ Done     |
+| Request/response interceptors              | ✅ Done     |
+| TanStack React Query hooks (`--hooks`)     | ✅ Done     |
+| Naming strategy customization              | ✅ Done     |
+| Date/time handling (`--convert-dates`)     | ✅ Done     |
+| Readonly/mutable models (`--no-readonly`)  | ✅ Done     |
+| Zod schema generation (`--zod`)            | ✅ Done     |
+| npm package scaffolding (`--scaffold`)     | ✅ Done     |
+| `--watch` flag for spec file changes       | ✅ Done     |
+| `--dry-run` flag                           | ✅ Done     |
+| Auto-generated README                      | 📋 Planned  |
+
 ### 🔄 Resilience & Retry
 
 | Feature                                    | Status  |
@@ -227,6 +256,7 @@ public interface IGeneratorPlugin
 |------------------------|-------------|------------|
 | 🖥️ Server features     | 60/60       | 100%       |
 | 📱 Client features     | 27/27       | 100%       |
+| 🟦 TypeScript client   | 24/25       | 96%        |
 | ✅ Validation rules    | 66/66       | 100%       |
 | 🗄️ Caching features    | 20/20       | 100%       |
 | 📜 OpenAPI 3.0 support | ~95%        | ~95%       |
@@ -267,6 +297,11 @@ If migrating from [atc-rest-api-generator CLI](https://github.com/atc-net/atc-re
 - ✅ OAuth Token Management
 - ✅ API Versioning
 - ✅ Server-Side Caching (Output Caching + HybridCache)
+- ✅ TypeScript client generation (`generate client-typescript`)
+- ✅ React sample app (Showcase.ReactApp)
+- ✅ TypeScript: Axios client variant, interceptors, React Query hooks
+- ✅ TypeScript: Zod schemas, date handling, naming strategies, npm scaffolding
+- ✅ TypeScript: `--dry-run` and `--watch` CLI flags
 
 ### 🏷️ Planned: v1.0
 

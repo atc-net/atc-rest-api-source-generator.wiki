@@ -22,6 +22,7 @@ A Roslyn Source Generator that automatically generates REST API server and clien
 | **Data**   | 📁 **File Uploads**              | Full support for binary uploads (single, multiple, with metadata)                |
 |            | 🌊 **Streaming**                 | `IAsyncEnumerable<T>` support for efficient data streaming                       |
 | **CLI**    | 🖥️ **Project Scaffolding**       | `generate server` / `generate client` creates complete project structure         |
+|            | 🟦 **TypeScript Client**         | `generate client-typescript` produces typed fetch client from OpenAPI            |
 |            | 📋 **Spec Validation**           | `spec validate` validates OpenAPI specs with strict/standard modes               |
 |            | 🔗 **Multi-Part Specs**          | `spec merge` / `spec split` for large API specifications                         |
 |            | ⚙️ **Options Management**        | `options create` / `options validate` for configuration files                    |

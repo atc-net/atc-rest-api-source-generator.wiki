@@ -20,7 +20,8 @@ atc-rest-api-gen
 │   └── schema          # ✅ Validate an OpenAPI specification file
 ├── generate
 │   ├── server          # 🖥️ Generate server contracts and domain handler scaffolds
-│   └── client          # 📱 Generate a client project
+│   ├── client          # 📱 Generate a C# client project
+│   └── client-typescript  # 🟦 Generate a TypeScript client
 ├── options
 │   ├── create          # 📝 Create a default ApiGeneratorOptions.json file
 │   └── validate        # ✅ Validate an ApiGeneratorOptions.json file
@@ -236,6 +237,122 @@ atc-rest-api-gen generate client \
   --generation-mode EndpointPerOperation
 ```
 
+### 🟦 generate client-typescript
+
+Generates a TypeScript client from an OpenAPI specification. Supports both native `fetch` (zero dependencies) and `Axios`, with optional React Query hooks, Zod schemas, and npm package scaffolding.
+
+> 💡 See [[Working with TypeScript Client]] for full documentation on the generated output, the `ApiResult` pattern, and framework integration.
+
+```bash
+atc-rest-api-gen generate client-typescript -s <PATH> -o <PATH> [options]
+```
+
+**📌 Required Options:**
+
+| Option                       | Description                                               |
+|------------------------------|-----------------------------------------------------------|
+| `-s, --specification <PATH>` | Path to the OpenAPI specification file (YAML or JSON)     |
+| `-o, --output <PATH>`        | Output directory for the generated TypeScript files       |
+
+**🟦 TypeScript-Specific Options:**
+
+| Option                 | Description                                                             | Default     |
+|------------------------|-------------------------------------------------------------------------|-------------|
+| `--options <PATH>`     | Path to `ApiGeneratorOptions.json` (auto-discovered if not specified)   |             |
+| `--enum-style <STYLE>` | Enum generation style: `Union` or `Enum`                               | `Union`     |
+| `--client-type <TYPE>` | HTTP client library: `Fetch` or `Axios`                                | `Fetch`     |
+| `--hooks <STYLE>`      | Hook generation: `None` or `ReactQuery`                                | `None`      |
+| `--naming-strategy`    | Property casing: `CamelCase`, `Original`, or `PascalCase`              | `CamelCase` |
+| `--convert-dates`      | Map `date`/`date-time` to native `Date` type with auto-serialization   |             |
+| `--no-readonly`        | Omit `readonly` modifier from model properties                         |             |
+| `--zod`                | Generate Zod validation schemas alongside models and enums             |             |
+| `--scaffold`           | Generate `package.json` and `tsconfig.json` for npm package            |             |
+| `--package-name`       | Override package name (default: derived from OpenAPI `info.title`)     |             |
+| `--package-version`    | Override package version                                                | `0.1.0`     |
+| `--no-strict`          | Disable strict validation mode (skip naming convention checks)          |             |
+| `--include-deprecated` | Include deprecated operations and schemas in generated code             |             |
+| `--report`             | Generate a `.generation-report.md` file in the output directory         |             |
+| `--dry-run`            | Preview what would be generated without writing any files               |             |
+| `--watch`              | Watch the spec file for changes and re-generate automatically           |             |
+
+**📝 Examples:**
+
+```bash
+# 🟦 Generate TypeScript client with default settings (fetch, union enums)
+atc-rest-api-gen generate client-typescript \
+  -s api.yaml \
+  -o ./src/api
+
+# ⚛️ Generate with React Query hooks
+atc-rest-api-gen generate client-typescript \
+  -s api.yaml \
+  -o ./src/api \
+  --hooks ReactQuery
+
+# 🔀 Generate Axios client with hooks and Zod
+atc-rest-api-gen generate client-typescript \
+  -s api.yaml \
+  -o ./src/api \
+  --client-type Axios --hooks ReactQuery --zod
+
+# 📦 Generate as a standalone npm package
+atc-rest-api-gen generate client-typescript \
+  -s api.yaml \
+  -o ./my-api-client \
+  --scaffold --package-name @myorg/api-client --package-version 1.0.0
+
+# 📅 Generate with Date conversion and mutable models
+atc-rest-api-gen generate client-typescript \
+  -s api.yaml \
+  -o ./src/api \
+  --convert-dates --no-readonly
+
+# 👀 Dry run — preview counts without writing files
+atc-rest-api-gen generate client-typescript \
+  -s api.yaml \
+  -o ./src/api \
+  --dry-run
+
+# 👁️ Watch mode — re-generate on spec changes (Ctrl+C to stop)
+atc-rest-api-gen generate client-typescript \
+  -s api.yaml \
+  -o ./src/api \
+  --watch
+```
+
+**📂 Generated Output Structure:**
+
+```
+output/
+├── client/                    # Per-segment typed client classes
+│   ├── ApiClient.ts           # Base HTTP client (fetch or Axios, with interceptors)
+│   ├── ApiService.ts          # Root orchestrator aggregating all clients
+│   ├── AccountsClient.ts
+│   ├── UsersClient.ts
+│   └── index.ts
+├── models/                    # Interface per OpenAPI schema
+│   ├── Account.ts
+│   ├── Account.zod.ts         # (with --zod)
+│   ├── User.ts
+│   └── index.ts
+├── enums/                     # Union types or TS enums
+│   ├── UserRole.ts
+│   ├── UserRole.zod.ts        # (with --zod)
+│   └── index.ts
+├── errors/                    # Error classes (ApiError, ValidationError)
+│   └── index.ts
+├── types/                     # ApiResult discriminated union + type guards
+│   └── index.ts
+├── hooks/                     # (with --hooks ReactQuery)
+│   ├── ApiProvider.ts         # React context provider
+│   ├── useApiService.ts       # Hook to access ApiService
+│   ├── useAccounts.ts         # Per-segment hooks with query key factories
+│   └── index.ts
+├── package.json               # (with --scaffold)
+├── tsconfig.json              # (with --scaffold)
+└── index.ts                   # Root barrel export
+```
+
 ---
 
 ## ⚙️ Options Commands
@@ -441,14 +558,16 @@ The `ApiGeneratorOptions.json` file provides centralized configuration for all c
 
 ## 🔄 CLI vs Source Generator
 
-The `atc-rest-api-gen` CLI is a **setup tool**, not a code generator itself. It:
+For **C# projects**, the CLI is a **setup tool** — it creates project scaffolds and marker files that trigger the Roslyn source generator at build time. The actual C# code generation happens when you run `dotnet build`.
+
+For **TypeScript projects**, the CLI is the **code generator itself** — `generate client-typescript` directly produces TypeScript files that you commit to source control and regenerate when the spec changes.
+
+**C# workflow:**
 
 1. ✅ **Validates** your OpenAPI specification
 2. 📁 **Creates** project scaffolds with correct structure
 3. ⚙️ **Configures** marker files that trigger the source generator
 4. 📝 **Generates** `.csproj` files with proper references
-
-The actual code generation happens when you run `dotnet build` on the created projects.
 
 ### 🔄 Workflow
 

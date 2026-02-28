@@ -785,6 +785,18 @@ public record User(
 
 ### 🔀 Polymorphic Types (oneOf/anyOf)
 
+The generator supports three strategies for `oneOf`/`anyOf` schemas, chosen automatically based on the spec:
+
+| Strategy | When used | Generated output |
+|----------|-----------|------------------|
+| **Explicit discriminator** | `discriminator.propertyName` defined in spec | `abstract record` + `[JsonPolymorphic]` / `[JsonDerivedType]` |
+| **Auto-detected discriminator** | All variants share a common `string` property | Same as explicit (detected automatically) |
+| **Union type (no discriminator)** | No common string property across variants | `sealed record` wrapper + `JsonConverter<T>` with try-parse |
+
+#### Explicit Discriminator
+
+When your spec declares a `discriminator` with `propertyName` and optional `mapping`, variants inherit from the base type.
+
 **📄 OpenAPI YAML:**
 
 ```yaml
@@ -813,6 +825,150 @@ public abstract record PaymentMethod;
 public record CreditCard(...) : PaymentMethod;
 public record BankTransfer(...) : PaymentMethod;
 ```
+
+#### Auto-Detected Discriminator
+
+If you omit the `discriminator` block but all variants share a common `string` property (e.g., `kind`), the generator auto-detects it and uses the same strategy as an explicit discriminator.
+
+**📄 OpenAPI YAML:**
+
+```yaml
+components:
+  schemas:
+    Notification:
+      anyOf:
+        - $ref: '#/components/schemas/EmailNotification'
+        - $ref: '#/components/schemas/SmsNotification'
+    # Both variants have a required "kind" string property → auto-detected
+```
+
+**⚙️ Generated Code:**
+
+```csharp
+[JsonPolymorphic(TypeDiscriminatorPropertyName = "kind")]
+[JsonDerivedType(typeof(EmailNotification), "email_notification")]
+[JsonDerivedType(typeof(SmsNotification), "sms_notification")]
+public abstract record Notification;
+```
+
+> 💡 **Tip**: Auto-detection picks the first common required `string` property across all variants. If you want to control which property is used, add an explicit `discriminator` block.
+
+#### Union Type (No Discriminator)
+
+When variants have **no common string property** (e.g., structurally different schemas), the generator produces a sealed wrapper record with a `[JsonConverter]` that tries to deserialize each variant in order.
+
+**📄 OpenAPI YAML:**
+
+```yaml
+components:
+  schemas:
+    Shape:
+      oneOf:
+        - $ref: '#/components/schemas/Circle'
+        - $ref: '#/components/schemas/Square'
+    # No discriminator — Circle has "radius", Square has "sideLength"
+
+    Circle:
+      type: object
+      required: [radius]
+      properties:
+        radius:
+          type: number
+          format: double
+
+    Square:
+      type: object
+      required: [sideLength]
+      properties:
+        sideLength:
+          type: number
+          format: double
+```
+
+**⚙️ Generated Code — Wrapper:**
+
+```csharp
+[JsonConverter(typeof(ShapeJsonConverter))]
+public sealed record Shape(object Value)
+{
+    public static implicit operator Shape(Circle value) => new(value);
+    public static implicit operator Shape(Square value) => new(value);
+}
+```
+
+**⚙️ Generated Code — Converter:**
+
+```csharp
+public sealed class ShapeJsonConverter : JsonConverter<Shape>
+{
+    public override Shape? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        using var document = JsonDocument.ParseValue(ref reader);
+        var rawText = document.RootElement.GetRawText();
+
+        JsonException? lastException = null;
+
+        try
+        {
+            var result = JsonSerializer.Deserialize<Circle>(rawText, options);
+            if (result is not null)
+            {
+                return new Shape(result);
+            }
+        }
+        catch (JsonException ex)
+        {
+            lastException = ex;
+        }
+
+        try
+        {
+            var result = JsonSerializer.Deserialize<Square>(rawText, options);
+            if (result is not null)
+            {
+                return new Shape(result);
+            }
+        }
+        catch (JsonException ex)
+        {
+            lastException = ex;
+        }
+
+        throw new JsonException(
+            $"Unable to deserialize {nameof(Shape)}: no matching variant found.",
+            lastException);
+    }
+
+    public override void Write(Utf8JsonWriter writer, Shape value, JsonSerializerOptions options)
+    {
+        JsonSerializer.Serialize(writer, value.Value, value.Value.GetType(), options);
+    }
+}
+```
+
+**⚙️ Generated Code — Variants (standalone, no inheritance):**
+
+```csharp
+public sealed record Circle([property: Required] double Radius);
+public sealed record Square([property: Required] double SideLength);
+```
+
+**💻 Usage — Pattern matching on the wrapper:**
+
+```csharp
+Shape shape = GetShape();
+
+if (shape.Value is Circle circle)
+{
+    Console.WriteLine($"Circle with radius {circle.Radius}");
+}
+else if (shape.Value is Square square)
+{
+    Console.WriteLine($"Square with side {square.SideLength}");
+}
+```
+
+> ⚠️ **Note**: Try-parse deserialization tests variants in the order they appear in the `oneOf`/`anyOf` list. If two variants have overlapping properties, the first match wins. For best results, place the most specific variant first.
 
 ### ❓ Nullable Object References
 

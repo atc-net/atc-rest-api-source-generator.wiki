@@ -21,13 +21,17 @@
 - 🔢 [[Working with Versioning]]
 - ✅ [[Working with Validations]]
 
+## 🌐 Frontend
+
+- 🟦 [[Working with TypeScript Client]]
+- 🎪 [[Showcase Demo]]
+
 ## 📋 Reference
 
 - 📁 [[Marker Files]]
 - 📊 [[Analyzer Rules]]
 - ❓ [[FAQ and Troubleshooting]]
 - 🗺️ [[Roadmap]]
-- 🎪 [[Showcase Demo]]
 - 🔧 [[Development Notes]]
 
 ---
