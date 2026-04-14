@@ -276,6 +276,14 @@ The `httpClientName` property controls the name used with `IHttpClientFactory`. 
 2. **Simple name** (no `.` or `-`): Strips suffix, replaces dots with dashes, appends `-{configuredName}`
 3. **Full name** (contains `.` or `-`): Uses the configured value as-is
 
+> 💡 **Tip**: In `EndpointPerOperation` mode, the resolved name is generated as a typed constant `Constants.HttpClientName` in the `{namespace}.Generated` namespace. Use it for type-safe DI wiring:
+> ```csharp
+> services.AddHttpClient(NexusSample.ApiClient.Generated.Constants.HttpClientName, client =>
+> {
+>     client.BaseAddress = new Uri("https://api.example.com");
+> });
+> ```
+
 ### 🛠️ Stub Implementation Types
 
 | Value                     | Description                                                                   |

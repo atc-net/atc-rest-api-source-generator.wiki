@@ -107,6 +107,7 @@ The generators follow the **Extractor Pattern**:
 | `HandlerScaffoldExtractor`      | Operations           | Handler stub code              |
 | `HttpClientExtractor`           | Operations           | TypedClient code               |
 | `EndpointPerOperationExtractor` | Operations           | Per-operation endpoint classes |
+| `ConstantsExtractor`            | Project name + config | Constants class (HttpClientName) |
 
 > 💡 **Note**: Only `RoslynSchemaExtractor` remains in SourceGenerator (requires Roslyn for assembly scanning).
 

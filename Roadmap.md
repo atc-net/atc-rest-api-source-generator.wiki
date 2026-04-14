@@ -96,6 +96,7 @@ To provide a **production-ready, enterprise-grade** Roslyn source generator that
 | File upload (IFileContent)                 | ✅ Done |
 | PaginatedResult<T> support                 | ✅ Done |
 | EndpointPerOperation mode                  | ✅ Done |
+| Constants class with HttpClientName        | ✅ Done |
 | BinaryEndpointResponse for downloads       | ✅ Done |
 | OAuth token management                     | ✅ Done |
 | JsonSerializerOptions with enum converter  | ✅ Done |
