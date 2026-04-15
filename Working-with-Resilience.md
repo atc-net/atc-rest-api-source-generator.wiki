@@ -270,3 +270,157 @@ Retry settings inherit: **Operation** overrides **Path** overrides **Document**
 | POST /orders        | (disabled)    | 0            | Operation |
 | DELETE /orders/{id} | orders-delete | 5            | Operation |
 | GET /health         | standard      | 3            | Document  |
+
+---
+
+## 🟦 TypeScript Client Auto-Retry
+
+When your OpenAPI spec includes `x-retry-*` extensions, the TypeScript client generator automatically generates retry support — **no manual wiring needed**.
+
+### 📂 Generated Files
+
+```
+src/api/
+├── helpers/
+│   ├── retryConfig.ts         # Typed policies extracted from the spec
+│   ├── retryInterceptor.ts    # retryWithBackoff() implementation
+│   └── index.ts
+├── client/
+│   ├── ApiClient.ts           # Automatically wraps fetch/axios with retry
+│   └── ...
+```
+
+### 🔄 How It Works
+
+1. The generator reads `x-retry-*` extensions from the OpenAPI spec
+2. Named policies are extracted into `retryConfig.ts` as typed constants
+3. `retryInterceptor.ts` provides the `retryWithBackoff()` function
+4. `ApiClient.ts` automatically wraps every `request()` call with retry using the default policy from the spec
+
+```typescript
+// Generated ApiClient.ts (simplified)
+import { retryWithBackoff } from '../helpers/retryInterceptor';
+import { defaultRetryPolicy } from '../helpers/retryConfig';
+
+export class ApiClient {
+  private readonly retryPolicy: RetryPolicy | false;
+
+  constructor(baseUrl: string, options?: ApiClientOptions) {
+    // Defaults to spec-defined policy — consumer can override or disable
+    this.retryPolicy = options?.retryPolicy !== undefined
+      ? options.retryPolicy
+      : defaultRetryPolicy;
+  }
+
+  async request<T>(method, path, options?): Promise<ApiResult<T>> {
+    // ...build request...
+
+    // Automatic retry with backoff
+    if (this.retryPolicy) {
+      response = await retryWithBackoff(() => fetch(url, init), this.retryPolicy, options?.signal);
+    } else {
+      response = await fetch(url, init);
+    }
+
+    return this.handleResponse<T>(response);
+  }
+}
+```
+
+### ⚙️ Consumer Configuration
+
+The retry policy from the spec is applied **automatically** — consumers don't need to do anything:
+
+```typescript
+// ✅ Retry is enabled by default from the spec
+const api = new ApiService('https://api.example.com');
+```
+
+Override the policy at construction time:
+
+```typescript
+import { retryPolicies } from './api/helpers/retryConfig';
+import type { RetryPolicy } from './api/helpers/retryConfig';
+
+// Use a specific named policy
+const api = new ApiService('https://api.example.com', {
+  retryPolicy: retryPolicies.ordersFast,
+});
+
+// Use a custom policy
+const api = new ApiService('https://api.example.com', {
+  retryPolicy: {
+    maxAttempts: 5,
+    delayMs: 2000,
+    backoff: 'linear',
+    useJitter: true,
+    handle429: true,
+  },
+});
+
+// Disable retry entirely
+const api = new ApiService('https://api.example.com', {
+  retryPolicy: false,
+});
+```
+
+### 🛡️ Retry Interceptor Features
+
+The generated `retryWithBackoff()` function supports:
+
+| Feature | Description |
+|---------|-------------|
+| 📊 **Exponential backoff** | Delay doubles: 1s → 2s → 4s → 8s |
+| 📈 **Linear backoff** | Delay increases linearly: 1s → 2s → 3s |
+| 🔲 **Constant backoff** | Same delay every attempt: 1s → 1s → 1s |
+| 🎲 **Jitter** | Randomizes delays (0.5x–1.5x) to avoid thundering herd |
+| 🔢 **429 Retry-After** | Respects `Retry-After` header (seconds or HTTP-date) |
+| ⏱️ **Per-attempt timeout** | Configurable timeout per individual attempt |
+| ❌ **AbortSignal** | Cancellation support — aborts immediately between retries |
+| 🔁 **Retryable status codes** | Retries on 429 (if enabled) and 500–504 |
+
+### 🔌 Works with Both HTTP Clients
+
+| Client Type | Retry Mechanism |
+|-------------|-----------------|
+| **Fetch** (default) | Wraps `fetch()` call directly with `retryWithBackoff()` |
+| **Axios** | Wraps Axios request via fetch-compatible adapter for `retryWithBackoff()` |
+
+> 💡 Streaming endpoints (`requestStream`) are **not retried** — they use a long-lived connection that doesn't fit the retry model.
+
+### 📋 Generated Policy Example
+
+From a spec with:
+
+```yaml
+x-retry-policy: standard
+x-retry-max-attempts: 3
+x-retry-backoff: exponential
+```
+
+The generator produces:
+
+```typescript
+// helpers/retryConfig.ts
+export const retryPolicies = {
+  standard: {
+    maxAttempts: 3,
+    delayMs: 1000,
+    backoff: 'exponential',
+    useJitter: true,
+    handle429: true,
+  } satisfies RetryPolicy,
+} as const;
+
+export const defaultRetryPolicy: RetryPolicy = retryPolicies.standard;
+```
+
+### 🆚 Comparison: C# vs TypeScript Retry
+
+| Aspect | C# (EndpointPerOperation) | TypeScript |
+|--------|---------------------------|------------|
+| Library | Microsoft.Extensions.Http.Resilience (Polly v8) | Built-in `retryWithBackoff()` — zero dependencies |
+| Wiring | DI via `AddApiResilience()` on `IHttpClientFactory` | Automatic in `ApiClient.request()` |
+| Circuit breaker | ✅ Full Polly circuit breaker | Policy config extracted, not enforced at runtime |
+| Consumer opt-out | Via DI configuration | `{ retryPolicy: false }` |
+| Per-operation policies | Inherited via `IHttpClientFactory` named clients | Default policy applied to all requests (override via `ApiClientOptions`) |
