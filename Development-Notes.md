@@ -26,7 +26,7 @@ flowchart TB
     end
 
     subgraph Generator["📦 Atc.Rest.Api.Generator"]
-        subgraph Extractors["🔧 Extractors (12 total)"]
+        subgraph Extractors["🔧 Extractors (45+)"]
             direction LR
             Schema["SchemaExtractor"]
             Enum["EnumExtractor"]
@@ -68,7 +68,7 @@ atc-rest-api-source-generator/
 │   ├── 📦 Atc.Rest.Api.Generator/                 # Shared library (ALL business logic)
 │   │   ├── 📁 Abstractions/                       # ICodeGenerator, IDiagnosticReporter
 │   │   ├── 📁 Configurations/                     # ServerConfig, ClientConfig, etc.
-│   │   ├── 📁 Extractors/                         # ALL 12 extractors
+│   │   ├── 📁 Extractors/                         # ALL 45+ extractors
 │   │   ├── 📁 Services/                           # CodeGenerationService
 │   │   ├── 📁 Validators/                         # CasingHelper, OpenApiDocumentValidator
 │   │   └── 📁 Helpers/                            # PathSegmentHelper, RuleIdentifiers
@@ -96,20 +96,79 @@ The generators follow the **Extractor Pattern**:
 
 #### 🔧 Extractors (All in Atc.Rest.Api.Generator)
 
+**Core Extractors** — Generate primary code artifacts:
+
 | Extractor                       | Input                | Output                         |
 |---------------------------------|----------------------|--------------------------------|
-| `SchemaExtractor`               | OpenAPI schemas      | `RecordsParameters`            |
+| `SchemaExtractor`               | OpenAPI schemas      | `RecordsParameters` (models)   |
 | `EnumExtractor`                 | OpenAPI string enums | `EnumParameters`               |
+| `InlineEnumExtractor`           | Inline enum schemas  | Enums co-located with models   |
+| `InlineSchemaExtractor`         | Inline object schemas | Inline record types           |
+| `PolymorphicTypeExtractor`      | oneOf/anyOf schemas  | Abstract records + converters  |
+| `TupleExtractor`                | prefixItems (3.1)    | Tuple record types             |
 | `HandlerExtractor`              | OpenAPI operations   | `InterfaceParameters`          |
 | `OperationParameterExtractor`   | Operation params     | `ClassParameters`              |
 | `ResultClassExtractor`          | Operation responses  | Result class code              |
 | `EndpointDefinitionExtractor`   | Operations           | `EndpointDefinitionParameters` |
+| `EndpointRegistrationExtractor` | Operations           | Endpoint route mappings        |
 | `HandlerScaffoldExtractor`      | Operations           | Handler stub code              |
 | `HttpClientExtractor`           | Operations           | TypedClient code               |
 | `EndpointPerOperationExtractor` | Operations           | Per-operation endpoint classes |
 | `ConstantsExtractor`            | Project name + config | Constants class (HttpClientName) |
 
+**DI & Cross-Cutting Extractors** — Generate dependency injection and middleware setup:
+
+| Extractor                              | Input                    | Output                         |
+|----------------------------------------|--------------------------|--------------------------------|
+| `DependencyRegistrationExtractor`      | Handler/validator list   | `ServiceCollectionExtensions`  |
+| `ServerDependencyInjectionExtractor`   | Server config            | Server DI setup code           |
+| `UnifiedServiceCollectionExtractor`    | All DI fragments         | Combined service registration  |
+| `SecurityDependencyInjectionExtractor` | Security schemes         | Auth DI setup code             |
+| `SecurityPoliciesExtractor`            | Security config          | Authorization policy constants |
+| `RateLimitDependencyInjectionExtractor`| x-ratelimit-* extensions | Rate limit DI setup            |
+| `RateLimitPoliciesExtractor`           | x-ratelimit-* extensions | Rate limit policy constants    |
+| `ResilienceDependencyInjectionExtractor`| x-retry-* extensions    | `AddApiResilience()` setup     |
+| `ResiliencePoliciesExtractor`          | x-retry-* extensions    | Resilience policy constants    |
+| `HybridCacheDependencyInjectionExtractor`| x-cache-* extensions  | HybridCache DI setup           |
+| `HybridCachePoliciesExtractor`         | x-cache-* extensions    | Cache policy constants         |
+| `OutputCacheDependencyInjectionExtractor`| x-cache-* extensions   | OutputCache DI setup           |
+| `OutputCachePoliciesExtractor`         | x-cache-* extensions    | Output cache policy constants  |
+| `VersioningDependencyInjectionExtractor`| Versioning config       | API versioning DI setup        |
+| `ValidatorDependencyRegistrationExtractor`| Validator types        | Validator DI registration      |
+
+**OAuth / OpenID Connect Extractors:**
+
+| Extractor                              | Input                    | Output                         |
+|----------------------------------------|--------------------------|--------------------------------|
+| `OAuthConfigExtractor`                 | OAuth2 scheme            | OAuth configuration class      |
+| `OAuthDependencyInjectionExtractor`    | OAuth2 scheme            | OAuth DI setup                 |
+| `OAuthHandlerExtractor`               | OAuth2 scheme            | Token refresh handler          |
+| `OAuthOptionsExtractor`               | OAuth2 scheme            | OAuth options record           |
+| `OAuthTokenProviderExtractor`          | OAuth2 scheme            | Token provider service         |
+| `OpenIdConnectConfigExtractor`         | OIDC scheme              | OpenID Connect configuration   |
+| `OpenIdConnectDependencyInjectionExtractor` | OIDC scheme          | OIDC DI setup                  |
+
+**Webhook Extractors** (OpenAPI 3.1):
+
+| Extractor                       | Input                | Output                         |
+|---------------------------------|----------------------|--------------------------------|
+| `WebhookHandlerExtractor`       | Webhook operations   | Webhook handler interfaces     |
+| `WebhookEndpointExtractor`      | Webhook operations   | Webhook endpoint registrations |
+| `WebhookParameterExtractor`     | Webhook parameters   | Webhook parameter records      |
+| `WebhookResultExtractor`        | Webhook responses    | Webhook result types           |
+| `WebhookDependencyInjectionExtractor` | Webhook config  | Webhook DI setup               |
+
+**Shared Utilities:**
+
+| Extractor                       | Input                | Output                         |
+|---------------------------------|----------------------|--------------------------------|
+| `CustomErrorResponseExtractor`  | Error config         | Custom error response class    |
+| `ApiOptionsExtractor`           | Generation config    | Api options record             |
+| `WebApplicationExtensionsExtractor` | All endpoints    | `app.Map{Project}Api()` method |
+| `ClassSchemaExtractor`          | Complex schemas      | Class-based models             |
+
 > 💡 **Note**: Only `RoslynSchemaExtractor` remains in SourceGenerator (requires Roslyn for assembly scanning).
+> The CLI project has an additional ~22 TypeScript extractors in `Extractors/TypeScript/`.
 
 ---
 
@@ -409,7 +468,7 @@ For a complete reference of all diagnostic rules, see [[Analyzer Rules]].
 |------------------------|----------------------------------------------|
 | 📦 Shared Library      | `src/Atc.Rest.Api.Generator/`                |
 | 🔮 Source Generators   | `src/Atc.Rest.Api.SourceGenerator/`          |
-| 🔧 Extractors (ALL 12) | `src/Atc.Rest.Api.Generator/Extractors/`     |
+| 🔧 Extractors (ALL 45+) | `src/Atc.Rest.Api.Generator/Extractors/`     |
 | ⚙️ Services            | `src/Atc.Rest.Api.Generator/Services/`       |
 | ✅ Validators          | `src/Atc.Rest.Api.Generator/Validators/`     |
 | ⚙️ Configurations      | `src/Atc.Rest.Api.Generator/Configurations/` |

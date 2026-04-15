@@ -11,6 +11,7 @@ This guide shows how to write OpenAPI YAML specifications that work well with th
 - [Response Patterns](#response-patterns)
 - [File Operations](#file-operations)
 - [Advanced Types](#advanced-types)
+- [Property Behaviors](#property-behaviors)
 - [Type-Safe Result Pattern](#type-safe-result-pattern)
 - [Standard vs Strict Mode](#standard-vs-strict-mode)
 - [Quick Reference](#quick-reference)
@@ -1032,6 +1033,251 @@ components:
 public record AdminSettings(
     Dictionary<string, bool>? Features);
 ```
+
+---
+
+## 🏷️ Property Behaviors
+
+This section explains how OpenAPI schema property modifiers affect the generated C# code.
+
+### ✅ Required vs Optional Properties
+
+The `required` array in a schema determines which properties must always be present. **Non-required** properties become nullable in C# records and are placed after required properties (C# language requirement: parameters with defaults must come last).
+
+**📄 OpenAPI YAML:**
+
+```yaml
+Pet:
+  type: object
+  required:
+    - id
+    - name
+  properties:
+    id:
+      type: integer
+      format: int64
+    name:
+      type: string
+    tag:
+      type: string          # not in required array
+```
+
+**⚙️ Generated Code:**
+
+```csharp
+public sealed record Pet(
+    [property: Required] long Id,
+    [property: Required] string Name,
+    string? Tag);                       // nullable — not in required array
+```
+
+> 💡 **Note**: For value types (`int`, `bool`, `Guid`, etc.), non-required properties become nullable (`int?`, `bool?`, `Guid?`). Reference types (`string`, custom objects) are always nullable when not required.
+
+### 🔒 Nullable vs Non-Nullable
+
+The `nullable: true` property explicitly marks a type as nullable **regardless of whether it's required**.
+
+**📄 OpenAPI YAML:**
+
+```yaml
+User:
+  type: object
+  required:
+    - name
+    - bio        # required BUT nullable
+  properties:
+    name:
+      type: string
+    bio:
+      type: string
+      nullable: true         # required + nullable: must be present, but can be null
+```
+
+**⚙️ Generated Code:**
+
+```csharp
+public sealed record User(
+    [property: Required] string Name,
+    [property: Required] string? Bio);   // required (has [Required]) but nullable (string?)
+```
+
+| Combination | C# Type | Behavior |
+|------------|---------|----------|
+| `required` + not `nullable` | `string` / `int` | Must be present, cannot be null |
+| `required` + `nullable: true` | `string?` / `int?` | Must be present, but can be null |
+| Not `required` + not `nullable` | `string?` / `int?` | Can be omitted (defaults to null) |
+| Not `required` + `nullable: true` | `string?` / `int?` | Can be omitted or be null |
+
+### 📋 Default Values
+
+The `default` property sets the C# default value, making the property omittable in record constructors.
+
+**📄 OpenAPI YAML:**
+
+```yaml
+Settings:
+  type: object
+  required:
+    - name
+    - isActive
+    - maxRetries
+  properties:
+    name:
+      type: string
+    isActive:
+      type: boolean
+      default: true
+    maxRetries:
+      type: integer
+      default: 3
+    region:
+      type: string
+      default: "eu-west-1"
+```
+
+**⚙️ Generated Code:**
+
+```csharp
+public sealed record Settings(
+    [property: Required] string Name,
+    bool IsActive = true,           // default from spec
+    int MaxRetries = 3,             // default from spec
+    string Region = "eu-west-1");   // default from spec
+```
+
+> 💡 **Note**: Properties with default values are always placed at the end of the record (C# requirement). The `[Required]` attribute is omitted when a default exists since the property always has a value.
+
+### 👁️ ReadOnly Properties
+
+`readOnly: true` marks properties that are **set by the server** and should never be sent by the client (e.g., `id`, `createdAt`, `age` calculated from date of birth).
+
+The generator makes `readOnly` properties **optional with `null` default**, so the same record type works in both directions:
+- **Response context** (GET): Server includes the value — property is populated
+- **Request context** (POST/PUT): Client omits the field — property defaults to `null`
+
+**📄 OpenAPI YAML:**
+
+```yaml
+User:
+  type: object
+  required:
+    - id
+    - name
+    - createdAt
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+    createdAt:
+      type: string
+      format: date-time
+      readOnly: true          # server-set: always in responses, never in requests
+    age:
+      type: integer
+      readOnly: true          # calculated by server from date of birth
+```
+
+**⚙️ Generated Code:**
+
+```csharp
+public sealed record User(
+    [property: Required] Guid Id,
+    [property: Required] string Name,
+    DateTimeOffset? CreatedAt = null,   // readOnly: optional despite being in required
+    int? Age = null);                    // readOnly: optional
+```
+
+| Without `readOnly` | With `readOnly: true` |
+|--------------------|-----------------------|
+| `[property: Required] DateTimeOffset CreatedAt` | `DateTimeOffset? CreatedAt = null` |
+| Client MUST provide value | Client can omit (defaults to `null`) |
+
+### ✏️ WriteOnly Properties
+
+`writeOnly: true` marks properties that the **client sends but the server never returns** (e.g., `password`, `secret`, `confirmPassword`).
+
+Same behavior as `readOnly` — the property becomes optional so the response-side record doesn't need to include it.
+
+**📄 OpenAPI YAML:**
+
+```yaml
+CreateUserRequest:
+  type: object
+  required:
+    - email
+    - password
+  properties:
+    email:
+      type: string
+    password:
+      type: string
+      writeOnly: true         # sent by client, never in responses
+```
+
+**⚙️ Generated Code:**
+
+```csharp
+public sealed record CreateUserRequest(
+    [property: Required] string Email,
+    string? Password = null);           // writeOnly: optional despite being in required
+```
+
+> 💡 **Tip**: Both `readOnly` and `writeOnly` produce the same C# pattern (nullable + null default). The difference is semantic — it communicates intent to API consumers about which direction the property flows.
+
+### 🔀 Combined Example
+
+A complete model using all property behaviors:
+
+**📄 OpenAPI YAML:**
+
+```yaml
+Account:
+  type: object
+  required:
+    - id
+    - email
+    - name
+    - password
+  properties:
+    id:
+      type: string
+      format: uuid
+      readOnly: true              # server-generated
+    email:
+      type: string
+    name:
+      type: string
+    password:
+      type: string
+      writeOnly: true             # never returned
+    bio:
+      type: string
+      nullable: true              # optional + explicitly nullable
+    isVerified:
+      type: boolean
+      default: false              # has default value
+    createdAt:
+      type: string
+      format: date-time
+      readOnly: true              # server-set timestamp
+```
+
+**⚙️ Generated Code:**
+
+```csharp
+public sealed record Account(
+    [property: Required] string Email,          // required, not readOnly/writeOnly
+    [property: Required] string Name,           // required, not readOnly/writeOnly
+    string? Bio,                                 // not required, nullable
+    Guid? Id = null,                             // readOnly -> optional
+    string? Password = null,                     // writeOnly -> optional
+    bool IsVerified = false,                     // has default value
+    DateTimeOffset? CreatedAt = null);           // readOnly -> optional
+```
+
+> 💡 **Parameter ordering**: Required parameters without defaults come first, followed by all parameters with defaults (nullable readOnly/writeOnly fields, explicit defaults). This is a C# language requirement for record constructors.
 
 ---
 

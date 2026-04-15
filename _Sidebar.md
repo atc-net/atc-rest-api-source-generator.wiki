@@ -20,6 +20,10 @@
 - 🗄️ [[Working with Caching]]
 - 🔢 [[Working with Versioning]]
 - ✅ [[Working with Validations]]
+- 🔔 [[Working with Webhooks]]
+- ☁️ [[Working with Aspire]]
+- 🛣️ [[Working with Endpoint Definitions]]
+- 📄 [[Working with Multi-Part Specs]]
 
 ## 🌐 Frontend
 

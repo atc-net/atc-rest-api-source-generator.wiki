@@ -183,8 +183,11 @@ type ApiResult<T> =
   | { status: 'noContent'; response: Response }
   | { status: 'badRequest'; error: ValidationError; response: Response }
   | { status: 'unauthorized'; error: ApiError; response: Response }
+  | { status: 'forbidden'; error: ApiError; response: Response }
   | { status: 'notFound'; error: ApiError; response: Response }
   | { status: 'conflict'; error: ApiError; response: Response }
+  | { status: 'unprocessableEntity'; error: ApiError; response: Response }
+  | { status: 'tooManyRequests'; error: ApiError; response: Response }
   | { status: 'serverError'; error: ApiError; response: Response };
 ```
 
@@ -359,6 +362,154 @@ queryClient.invalidateQueries({ queryKey: accountsKeys.all });
 
 // Invalidate a specific account
 queryClient.invalidateQueries({ queryKey: accountsKeys.detail('abc-123') });
+```
+
+## 🚨 Error Handling Patterns
+
+### Exhaustive Status Checking
+
+Handle all possible outcomes of an API call:
+
+```tsx
+const result = await api.orders.createOrder({ items, shippingAddress });
+
+switch (result.status) {
+  case 'ok':
+  case 'created':
+    toast.success(`Order ${result.data.id} created!`);
+    router.push(`/orders/${result.data.id}`);
+    break;
+
+  case 'badRequest':
+    // Validation errors with per-field details
+    setFormErrors(result.error.errors);
+    break;
+
+  case 'unauthorized':
+    // Token expired — redirect to login
+    router.push('/login');
+    break;
+
+  case 'forbidden':
+    toast.error('You do not have permission to create orders.');
+    break;
+
+  case 'conflict':
+    toast.error('This order already exists.');
+    break;
+
+  case 'tooManyRequests':
+    toast.warning('Too many requests — please wait and try again.');
+    break;
+
+  case 'unprocessableEntity':
+    toast.error(result.error.message);
+    break;
+
+  case 'serverError':
+    toast.error('Something went wrong. Please try again later.');
+    console.error(result.error);
+    break;
+}
+```
+
+### With React Query Mutations
+
+```tsx
+const createOrder = useCreateOrder({
+  onSuccess: (result) => {
+    if (result.status === 'ok' || result.status === 'created') {
+      queryClient.invalidateQueries({ queryKey: ordersKeys.all });
+      toast.success('Order created!');
+    } else if (result.status === 'badRequest') {
+      setFormErrors(result.error.errors);
+    } else {
+      toast.error(result.error?.message ?? 'Failed to create order');
+    }
+  },
+});
+```
+
+### Global Error Handling
+
+Centralize error handling with a helper:
+
+```typescript
+// api/helpers/handleApiError.ts
+import type { ApiResult } from '../types/ApiResult';
+import type { ApiError } from '../errors/ApiError';
+
+export function handleApiError<T>(
+  result: ApiResult<T>,
+  options?: {
+    onUnauthorized?: () => void;
+    onForbidden?: () => void;
+  }
+): ApiError | null {
+  switch (result.status) {
+    case 'ok':
+    case 'created':
+    case 'noContent':
+      return null; // Success — no error
+
+    case 'unauthorized':
+      options?.onUnauthorized?.();
+      return result.error;
+
+    case 'forbidden':
+      options?.onForbidden?.();
+      return result.error;
+
+    default:
+      return 'error' in result ? result.error : null;
+  }
+}
+```
+
+## 📝 Form Integration
+
+### With React Hook Form
+
+```tsx
+import { useForm } from 'react-hook-form';
+import { useCreateUser } from './api/hooks/useUsers';
+import { isBadRequest } from './api/types/ApiResult';
+import type { CreateUserRequest } from './api/models/CreateUserRequest';
+
+function CreateUserForm() {
+  const { register, handleSubmit, setError, formState: { errors } } = useForm<CreateUserRequest>();
+  const createUser = useCreateUser();
+
+  const onSubmit = async (data: CreateUserRequest) => {
+    const result = await createUser.mutateAsync(data);
+
+    if (isBadRequest(result)) {
+      // Map API validation errors to form fields
+      for (const [field, messages] of Object.entries(result.error.errors)) {
+        // API returns "Request.FirstName" — extract the field name
+        const fieldName = field.split('.').pop()!.charAt(0).toLowerCase() + field.split('.').pop()!.slice(1);
+        setError(fieldName as keyof CreateUserRequest, {
+          type: 'server',
+          message: messages[0],
+        });
+      }
+    }
+  };
+
+  return (
+    <form onSubmit={handleSubmit(onSubmit)}>
+      <input {...register('firstName')} />
+      {errors.firstName && <span>{errors.firstName.message}</span>}
+
+      <input {...register('email')} />
+      {errors.email && <span>{errors.email.message}</span>}
+
+      <button type="submit" disabled={createUser.isPending}>
+        {createUser.isPending ? 'Creating...' : 'Create User'}
+      </button>
+    </form>
+  );
+}
 ```
 
 ## 📁 File Uploads
