@@ -17,14 +17,20 @@ The old CLI tool (`atc-rest-api-generator`) required running scripts to generate
 | **Configuration**    | `*GeneratorOptions.json`                   | Marker files (`.atc-rest-api-*`)       |
 | **Target Framework** | .NET 8+                                    | .NET 10+                               |
 
-## ✅ Prerequisites
+## ✅ Pre-Migration Checklist
 
-Before migrating, ensure:
+Before starting, verify all items:
 
-- Your project is using the old `atc-rest-api-generator` CLI tool
-- You have a valid OpenAPI 3.x specification file
-- Your project is under git version control (for easy rollback)
-- You're ready to upgrade to .NET 10 with C# 14
+- [ ] Project uses the old `atc-rest-api-generator` CLI tool
+- [ ] Valid OpenAPI 3.x specification file exists and passes validation
+- [ ] Project is under **git version control** with a clean working tree
+- [ ] All current tests pass (`dotnet test`)
+- [ ] CI/CD pipeline is green (no pre-existing failures)
+- [ ] Team is aware of the migration (generated code will change significantly)
+- [ ] You have **read this entire guide** before executing any commands
+- [ ] Ready to upgrade to **.NET 10** with **C# 14**
+
+> ⚠️ **Important**: The migration modifies project structure, renames projects, and changes namespaces. Always work on a dedicated branch and have a rollback plan ready.
 
 ## 🚀 Migration Steps
 
@@ -242,6 +248,65 @@ atc-rest-api-gen migrate execute -s <solution-path> -p <spec-path> [options]
 | `-p, --spec <PATH>`     | Path to OpenAPI specification file (required)      |
 | `--dry-run`             | Preview changes without executing                  |
 | `--force`               | Skip confirmation prompts                          |
+
+## 🔙 Rollback Procedures
+
+If the migration fails or produces unexpected results, you can roll back at any point.
+
+### Full Rollback (recommended)
+
+If you committed before migration (Step 4), simply reset to that commit:
+
+```bash
+# Discard all migration changes
+git reset --hard HEAD~1
+
+# Or if multiple commits were made during migration
+git log --oneline -5    # Find the pre-migration commit
+git reset --hard <commit-hash>
+```
+
+### Partial Rollback
+
+If the migration partially succeeded and you want to keep some changes:
+
+```bash
+# See what changed
+git diff --stat
+
+# Selectively discard files
+git checkout -- src/MyProject.Api.Generated/   # Restore old generated project
+git checkout -- MyProject.slnx                  # Restore old solution file
+```
+
+### Post-Rollback Verification
+
+After rolling back, verify everything works:
+
+```bash
+# Restore packages
+dotnet restore
+
+# Build
+dotnet build
+
+# Run tests
+dotnet test
+
+# Verify the old CLI generation still works
+atc-rest-api-generator generate server -s api.yaml -o src/MyProject.Api.Generated
+```
+
+### When NOT to Roll Back
+
+If the migration succeeded but you see build errors:
+1. Check the **Troubleshooting** section below first — most errors are namespace mismatches
+2. Run `dotnet clean && dotnet build` to clear stale caches
+3. Check that all `AdditionalFiles` entries in `.csproj` are correct
+
+> 💡 **Tip**: Always migrate on a dedicated branch (`git checkout -b migration/source-generator`). This makes rollback trivial — just switch back to your main branch.
+
+---
 
 ## 🔧 Troubleshooting
 

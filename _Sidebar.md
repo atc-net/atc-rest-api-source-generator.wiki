@@ -35,6 +35,7 @@
 
 - ⚙️ [[Working with Configuration]]
 - 📁 [[Marker Files]]
+- 📖 [[API Reference]]
 - 📊 [[Analyzer Rules]]
 - ❓ [[FAQ and Troubleshooting]]
 - 🗺️ [[Roadmap]]
