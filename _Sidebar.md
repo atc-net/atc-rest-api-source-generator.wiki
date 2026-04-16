@@ -11,6 +11,7 @@
 - 🔄 [[Migration Guide]]
 - 📝 [[Working with OpenAPI]]
 - 🛠️ [[Working with CLI]]
+- 📋 [[How-To Guides|Working-with-How-To-Guides]]
 
 ## ⚙️ Features
 

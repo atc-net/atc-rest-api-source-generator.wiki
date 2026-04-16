@@ -1,4 +1,41 @@
-# 🎪 Showcase Demo
+# 🎪 Showcase & Sample Projects
+
+## 🗺️ Which Sample Should I Use?
+
+The `sample/` directory contains several projects demonstrating different use cases. Pick the one that matches your scenario:
+
+| Sample | Best For | Client Mode | Key Features |
+|--------|----------|-------------|--------------|
+| 🐕 **PetStoreSimple** | Getting started | EndpointPerOperation | 3 endpoints, Aspire, minimal setup — start here |
+| 🐕 **PetStoreFull** | Extended server generation | TypedClient | Aspire, full CRUD, typed HTTP client |
+| 🎪 **Showcase** | Full-featured reference | Both (Blazor=EPO, React=Typed) | Blazor UI, React app, streaming, file upload/download, security, caching, rate limiting, webhooks |
+| 📄 **MultipartDemo** | Multi-part spec workflows | TypedClient | Spec splitting into multiple YAML files, file uploads |
+| 🌐 **NexusSample** | IoT / Edge patterns | EndpointPerOperation | Custom namespace (`Nexus.Edge`), device management API |
+| 🔌 **MontaClient** | External API client (no server) | EndpointPerOperation | OAuth, custom error model, partial models, no server generation |
+| 🍕 **PizzaPlanet** | *(empty — placeholder)* | — | Directory exists but is unused |
+
+### 🎯 Quick Decision Guide
+
+- **"I'm new to the generator"** → Start with **PetStoreSimple**
+- **"I need to generate a client for an external API"** → Look at **MontaClient**
+- **"I want to see everything the generator can do"** → Explore **Showcase**
+- **"My API spec is split across files"** → Check **MultipartDemo**
+- **"I need custom namespaces or IoT patterns"** → See **NexusSample**
+- **"I want TypedClient mode"** → Look at **PetStoreFull**
+
+### ▶️ Running Any Sample
+
+```bash
+# With Aspire (if the sample has an Aspire project)
+dotnet run --project sample/{SampleName}/{SampleName}.Aspire/{SampleName}.Aspire.csproj
+
+# Without Aspire
+dotnet run --project sample/{SampleName}/{SampleName}.Api/{SampleName}.Api.csproj
+```
+
+---
+
+## 🎪 Showcase Demo Details
 
 The Showcase sample is a comprehensive demonstration of all features provided by the Atc.Rest.Api.SourceGenerator. It includes a full-featured API, a Blazor WebAssembly client, a React SPA, and Aspire orchestration.
 
