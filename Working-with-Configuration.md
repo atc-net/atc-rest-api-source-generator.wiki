@@ -90,23 +90,23 @@ atc-rest-api-gen options validate -o ./config/ApiGeneratorOptions.json
 ✓ Validation passed - options file is valid
 
 Configuration summary:
-┌─────────────────┬──────────────────────────────────┬────────────────────┐
-│ Section         │ Setting                          │ Value              │
-├─────────────────┼──────────────────────────────────┼────────────────────┤
-│ general         │ validateSpecificationStrategy     │ Standard           │
-│ general         │ includeDeprecated                │ False              │
-│ server          │ namespace                        │ (auto-detect)      │
-│ server          │ subFolderStrategy                │ BySegment          │
-│ server          │ versioningStrategy               │ None               │
-│ server          │ defaultApiVersion                │ 1.0                │
-│ server.domain   │ generateHandlersOutput           │ Handlers           │
-│ server.domain   │ handlerSuffix                    │ Handler            │
-│ server.domain   │ stubImplementation               │ NotImplementedException │
-│ client          │ namespace                        │ (auto-detect)      │
-│ client          │ generationMode                   │ EndpointPerOperation │
-│ client          │ clientSuffix                     │ Endpoint           │
-│ client          │ generateOAuthTokenManagement     │ False              │
-└─────────────────┴──────────────────────────────────┴────────────────────┘
+┌─────────────────┬──────────────────────────────────┬───────────────────────────┐
+│ Section        │ Setting                        │ Value                   │
+├─────────────────┼──────────────────────────────────┼───────────────────────────┤
+│ general        │ validateSpecificationStrategy  │ Standard                │
+│ general        │ includeDeprecated              │ False                   │
+│ server         │ namespace                      │ (auto-detect)           │
+│ server         │ subFolderStrategy              │ BySegment               │
+│ server         │ versioningStrategy             │ None                    │
+│ server         │ defaultApiVersion              │ 1.0                     │
+│ server.domain  │ generateHandlersOutput         │ Handlers                │
+│ server.domain  │ handlerSuffix                  │ Handler                 │
+│ server.domain  │ stubImplementation             │ NotImplementedException │
+│ client         │ namespace                      │ (auto-detect)           │
+│ client         │ generationMode                 │ EndpointPerOperation    │
+│ client         │ clientSuffix                   │ Endpoint                │
+│ client         │ generateOAuthTokenManagement   │ False                   │
+└─────────────────┴──────────────────────────────────┴───────────────────────────┘
 ```
 
 ---

@@ -237,6 +237,68 @@ public partial record Pet
 
 ---
 
+## 📝 Injecting ILogger into Handlers
+
+By default, handler scaffolds have no constructor. Enable `injectLogger` to get structured logging out of the box.
+
+### Enable in Marker File
+
+In your `.atc-rest-api-server-handlers` marker file:
+
+```json
+{
+    "injectLogger": true
+}
+```
+
+### Generated Output
+
+With `injectLogger: true`, every handler scaffold gets:
+
+```csharp
+public sealed class GetPetByIdHandler : IGetPetByIdHandler
+{
+    private readonly ILogger<GetPetByIdHandler> logger;
+
+    public GetPetByIdHandler(ILogger<GetPetByIdHandler> logger)
+    {
+        this.logger = logger;
+    }
+
+    public Task<GetPetByIdResult> ExecuteAsync(
+        GetPetByIdParameters parameters,
+        CancellationToken cancellationToken = default)
+    {
+        // TODO: Implement getPetById logic
+        throw new NotImplementedException("getPetById not implemented");
+    }
+}
+```
+
+You can then use `logger` directly in your implementation:
+
+```csharp
+public async Task<GetPetByIdResult> ExecuteAsync(
+    GetPetByIdParameters parameters,
+    CancellationToken cancellationToken = default)
+{
+    logger.LogInformation("Getting pet {PetId}", parameters.PetId);
+
+    var pet = await repository.GetByIdAsync(parameters.PetId, cancellationToken);
+    if (pet is null)
+    {
+        logger.LogWarning("Pet {PetId} not found", parameters.PetId);
+        return GetPetByIdResult.NotFound();
+    }
+
+    return GetPetByIdResult.Ok(pet);
+}
+```
+
+> 💡 **Note**: `injectLogger` only affects **new** handler files. Existing handlers are never overwritten — the Domain Generator skips files that already exist on disk.
+
+---
+
 ## 🔗 Related Guides
 
 - [[Working with OpenAPI]] — OpenAPI specification patterns
