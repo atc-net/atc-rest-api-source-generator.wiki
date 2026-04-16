@@ -134,6 +134,22 @@ Configuration summary:
 | `useGlobalErrorHandler` | enum | `Auto` | `Auto`, `Enabled`, `Disabled` — GlobalErrorHandlingMiddleware |
 | `useMinimalApiPackage` | enum | `Auto` | `Auto`, `Enabled`, `Disabled` — Atc.Rest.MinimalApi package |
 
+### 🏥 Health Check Section
+
+| Setting | Type | Default | Description |
+|---------|------|---------|-------------|
+| `healthChecks.enabled` | bool | `false` | Generate health check endpoints |
+| `healthChecks.path` | string | `"/health"` | Base path for health endpoints |
+| `healthChecks.includeLiveness` | bool | `true` | Generate `/health/live` liveness probe |
+| `healthChecks.includeReadiness` | bool | `true` | Generate `/health/ready` readiness probe |
+| `healthChecks.security` | string | `"none"` | `"none"` or `"apiKey"` (query param + header) |
+| `healthChecks.apiKeyQueryParameterName` | string | `"api-key"` | Query parameter name for API key |
+| `healthChecks.apiKeyHeaderName` | string | `"X-Health-Api-Key"` | Header name for API key |
+
+> 💡 When `security: "apiKey"`, the API key is read from `IConfiguration["HealthChecks:ApiKey"]` at runtime. If the config value is empty, the filter passes through (no security).
+
+> ⚠️ If your OpenAPI spec already defines paths under the health check base path (e.g., `/health`), the generator emits a `ATC_API_DEP009` warning about duplicate endpoint registration.
+
 ### 🖥️ Server Domain Section
 
 | Setting | Type | Default | Description |

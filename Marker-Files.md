@@ -62,6 +62,20 @@ Configuration for server-side code generation including models, parameters, resu
 | `webhookBasePath`        | `string`  | `"/webhooks"` | Base path for webhook endpoint registration                                                                             |
 | `multiPartConfiguration` | `object?` | `null`        | Configuration for multi-part OpenAPI specification support (auto-discovery with `ErrorOnDuplicate` strategy by default) |
 
+### 🏥 Health Check Options
+
+| Property | Type | Default | Description |
+|----------|------|---------|-------------|
+| `healthChecks.enabled` | `bool` | `false` | Generate health check endpoints (`/health`, `/health/live`, `/health/ready`) |
+| `healthChecks.path` | `string` | `"/health"` | Base path for health check endpoints |
+| `healthChecks.includeLiveness` | `bool` | `true` | Generate `/health/live` liveness probe endpoint |
+| `healthChecks.includeReadiness` | `bool` | `true` | Generate `/health/ready` readiness probe endpoint |
+| `healthChecks.security` | `string` | `"none"` | `"none"` = open, `"apiKey"` = require API key via query or header |
+| `healthChecks.apiKeyQueryParameterName` | `string` | `"api-key"` | Query parameter name for API key (when security = `"apiKey"`) |
+| `healthChecks.apiKeyHeaderName` | `string` | `"X-Health-Api-Key"` | Header name for API key (when security = `"apiKey"`) |
+
+> 💡 When security is `"apiKey"`, the API key value is read from `IConfiguration["HealthChecks:ApiKey"]` at runtime. If empty, the filter passes through (no security — easy local dev).
+
 ### 📝 Example
 
 ```json
