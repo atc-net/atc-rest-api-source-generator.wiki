@@ -107,6 +107,7 @@ Configuration for server domain handler scaffold generation. Creates stub implem
 | `subFolderStrategy`      | `enum`   | `"None"`                  | Strategy for organizing handlers into sub-folders (see [Sub-Folder Strategies](#-sub-folder-strategies)) |
 | `handlerSuffix`          | `string` | `"Handler"`               | Suffix for handler class names (e.g., `ListPets` + `Handler` = `ListPetsHandler`)                        |
 | `stubImplementation`     | `enum`   | `"throw-not-implemented"` | Type of stub implementation to generate (see [Stub Implementation Types](#-stub-implementation-types))   |
+| `injectLogger`           | `bool`   | `false`                   | When `true`, generated handlers include an `ILogger<T>` constructor parameter and private readonly field |
 
 ### 📝 Example
 
@@ -117,7 +118,8 @@ Configuration for server domain handler scaffold generation. Creates stub implem
   "generateHandlersOutput": "Handlers",
   "subFolderStrategy": "FirstPathSegment",
   "handlerSuffix": "Handler",
-  "stubImplementation": "throw-not-implemented"
+  "stubImplementation": "throw-not-implemented",
+  "injectLogger": true
 }
 ```
 

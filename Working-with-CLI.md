@@ -492,7 +492,8 @@ The `ApiGeneratorOptions.json` file provides centralized configuration for all c
       "generateHandlersOutput": "ApiHandlers",
       "subFolderStrategy": "None",
       "handlerSuffix": "Handler",
-      "stubImplementation": "throw-not-implemented"
+      "stubImplementation": "throw-not-implemented",
+      "injectLogger": false
     }
   },
   "client": {
@@ -544,6 +545,7 @@ The `ApiGeneratorOptions.json` file provides centralized configuration for all c
 | `subFolderStrategy`      | enum   | `"None"`                  | `None`, `FirstPathSegment`, `OpenApiTag`              |
 | `handlerSuffix`          | string | `"Handler"`               | Handler class name suffix                             |
 | `stubImplementation`     | string | `"throw-not-implemented"` | `throw-not-implemented`, `error-501`, `default-value` |
+| `injectLogger`           | bool   | `false`                   | Inject `ILogger<T>` into handler constructors         |
 
 #### 📱 Client Options
 

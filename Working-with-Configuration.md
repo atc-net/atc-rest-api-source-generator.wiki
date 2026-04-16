@@ -141,6 +141,7 @@ Configuration summary:
 | `generateHandlersOutput` | string | `"Handlers"` | Directory for generated handler scaffolds |
 | `handlerSuffix` | string | `"Handler"` | Suffix for handler class names |
 | `stubImplementation` | string | `"NotImplementedException"` | Default stub: `NotImplementedException` or `TodoComment` |
+| `injectLogger` | bool | `false` | Inject `ILogger<T>` constructor parameter into handler scaffolds |
 
 ### 🔌 Client Section
 
