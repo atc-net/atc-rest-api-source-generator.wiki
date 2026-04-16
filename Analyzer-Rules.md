@@ -57,6 +57,22 @@ Rules related to required package and assembly references.
 | ATC_API_DEP005 | ⚠️ Warning | Resilience extensions detected                          | `Microsoft.Extensions.Http.Resilience`          |
 | ATC_API_DEP006 | ⚠️ Warning | JWT Bearer security scheme detected                     | `Microsoft.AspNetCore.Authentication.JwtBearer` |
 | ATC_API_DEP007 | ❌ Error   | useMinimalApiPackage enabled but package not referenced | `Atc.Rest.MinimalApi`                           |
+| ATC_API_DEP008 | ⚠️ Warning | injectLogger enabled but logging abstractions not available | `Microsoft.Extensions.Logging.Abstractions` or `Microsoft.AspNetCore.App` |
+| ATC_API_DEP009 | ⚠️ Warning | healthChecks config conflicts with health paths in OpenAPI spec | Remove health paths from spec or disable healthChecks |
+| ATC_API_DEP010 | ℹ️ Info    | healthChecks enabled — structured JSON responses available | `Atc.Rest.HealthChecks` (recommended)           |
+
+---
+
+## 🔔 Unsupported Feature Rules (FEAT)
+
+Informational diagnostics emitted when the OpenAPI spec uses features that are partially supported or silently ignored.
+
+| Rule ID         | Severity  | Description                                              | Notes |
+|-----------------|-----------|----------------------------------------------------------|-------|
+| ATCAPI_FEAT001  | ℹ️ Info   | Spec uses `readOnly`/`writeOnly` properties              | Properties are made optional with null default |
+| ATCAPI_FEAT002  | ℹ️ Info   | Spec uses OpenAPI 3.0 `callbacks`                        | Callbacks are not processed; use 3.1 `webhooks` instead |
+| ATCAPI_FEAT003  | ℹ️ Info   | Spec uses `links` in responses                           | Link information is silently dropped |
+| ATCAPI_FEAT004  | ℹ️ Info   | Spec defines multiple `servers` entries                  | Only the first server URL is used |
 
 ---
 
