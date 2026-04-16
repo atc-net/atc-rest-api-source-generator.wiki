@@ -546,6 +546,7 @@ The `ApiGeneratorOptions.json` file provides centralized configuration for all c
 | `handlerSuffix`          | string | `"Handler"`               | Handler class name suffix                             |
 | `stubImplementation`     | string | `"throw-not-implemented"` | `throw-not-implemented`, `error-501`, `default-value` |
 | `injectLogger`           | bool   | `false`                   | Inject `ILogger<T>` into handler constructors         |
+| `injectTracing`          | bool   | `false`                   | Inject `ActivitySource` for distributed tracing       |
 | `maxLineLength`          | int    | `80`                      | Max line length for formatting (match ATC201 setting) |
 
 #### 📱 Client Options

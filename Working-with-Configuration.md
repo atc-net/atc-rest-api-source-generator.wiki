@@ -158,6 +158,7 @@ Configuration summary:
 | `handlerSuffix` | string | `"Handler"` | Suffix for handler class names |
 | `stubImplementation` | string | `"NotImplementedException"` | Default stub: `NotImplementedException` or `TodoComment` |
 | `injectLogger` | bool | `false` | Inject `ILogger<T>` constructor parameter into handler scaffolds |
+| `injectTracing` | bool | `false` | Inject `ActivitySource` for OpenTelemetry distributed tracing |
 | `maxLineLength` | int | `80` | Max line length for code formatting. Match `dotnet_diagnostic.ATC201.max_line_length` in `.editorconfig` |
 
 ### 🔌 Client Section

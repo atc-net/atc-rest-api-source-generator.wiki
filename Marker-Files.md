@@ -123,6 +123,7 @@ Configuration for server domain handler scaffold generation. Creates stub implem
 | `stubImplementation`     | `enum`   | `"throw-not-implemented"` | Type of stub implementation to generate (see [Stub Implementation Types](#-stub-implementation-types))   |
 | `injectLogger`           | `bool`   | `false`                   | When `true`, generated handlers include an `ILogger<T>` constructor parameter and private readonly field |
 | `maxLineLength`          | `int`    | `80`                      | Max line length for formatting. Match `dotnet_diagnostic.ATC201.max_line_length` in `.editorconfig` |
+| `injectTracing`          | `bool`   | `false`                   | When `true`, handlers include `ActivitySource` for OpenTelemetry-compatible distributed tracing |
 
 ### 📝 Example
 
