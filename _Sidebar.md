@@ -33,6 +33,7 @@
 
 ## 📋 Reference
 
+- ⚙️ [[Working with Configuration]]
 - 📁 [[Marker Files]]
 - 📊 [[Analyzer Rules]]
 - ❓ [[FAQ and Troubleshooting]]
