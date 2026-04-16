@@ -1369,6 +1369,52 @@ Pet:
 
 ---
 
+## 🔌 Custom Extensions
+
+The generator supports custom `x-*` OpenAPI extensions for fine-grained control:
+
+| Extension | Level | Type | Description |
+|-----------|-------|------|-------------|
+| `x-pagination` | Schema | `boolean` | Explicitly marks a schema as pagination (`true`) or not (`false`). Overrides heuristic detection. Absent = heuristic fallback |
+| `x-implements` | Schema | `string` or `string[]` | Adds interface implementations to generated records (e.g., `x-implements: ISerializable`) |
+| `x-retry-*` | Document, Path, Operation | various | Configures retry/resilience policies (see [[Working with Resilience]]) |
+| `x-ratelimit-*` | Document, Path, Operation | various | Configures rate limiting policies (see [[Working with Rate Limiting]]) |
+| `x-cache-*` | Path | various | Configures caching policies (see [[Working with Caching]]) |
+
+### 📄 x-pagination Example
+
+```yaml
+components:
+  schemas:
+    # Explicit: this IS a pagination schema (even with non-standard property names)
+    CustomPagedResponse:
+      type: object
+      x-pagination: true
+      properties:
+        entries:            # Not a standard name — heuristic would miss this
+          type: array
+          items:
+            $ref: '#/components/schemas/Account'
+        nextToken:
+          type: string
+
+    # Explicit: this is NOT pagination (despite having "results" array)
+    SearchResults:
+      type: object
+      x-pagination: false
+      properties:
+        results:            # Heuristic would falsely detect this as pagination
+          type: array
+          items:
+            $ref: '#/components/schemas/SearchHit'
+        totalHits:
+          type: integer
+```
+
+> 💡 When `x-pagination` is absent, the generator falls back to naming heuristics: checking for properties named `items`, `results`, `data`, `records`, or `values` that are arrays, or schema names starting with `PaginatedResult` / `PagedResult`.
+
+---
+
 ## 📚 Quick Reference
 
 ### 🗺️ Schema Type Mapping
