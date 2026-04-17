@@ -30,6 +30,7 @@
 
 - 🟦 [[Working with TypeScript Client]]
 - 🎪 [[Showcase Demo]]
+- 🧪 [[Working with E2E Testing]]
 
 ## 📋 Reference
 

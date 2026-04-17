@@ -21,7 +21,8 @@ atc-rest-api-gen generate client-typescript -s api.yaml -o ./src/api
 | `--options`             | Path to `ApiGeneratorOptions.json` (auto-discovered if omitted)  |             |
 | `--enum-style`          | Enum generation style: `Union` or `Enum`                         | `Union`     |
 | `--client-type`         | HTTP client library: `Fetch` or `Axios`                          | `Fetch`     |
-| `--hooks`               | Hook generation: `None` or `ReactQuery`                          | `None`      |
+| `--hooks`               | Hook generation: `None`, `ReactQuery`, or `Swr`                 | `None`      |
+| `--msw`                 | Generate Mock Service Worker handlers for testing                |             |
 | `--naming-strategy`     | Property casing: `CamelCase`, `Original`, or `PascalCase`        | `CamelCase` |
 | `--convert-dates`       | Map `date`/`date-time` to native `Date` type                     |             |
 | `--no-readonly`         | Omit `readonly` modifier from model properties                   |             |
@@ -111,11 +112,16 @@ src/api/
 ├── types/
 │   ├── ApiResult.ts          # Discriminated union for all responses
 │   └── index.ts
-├── hooks/                    # (with --hooks ReactQuery)
+├── hooks/                    # (with --hooks ReactQuery or Swr)
 │   ├── ApiProvider.ts        # React context provider
 │   ├── useApiService.ts      # Hook to access ApiService from context
 │   ├── useAccounts.ts        # Per-segment hooks with query key factories
 │   ├── useUsers.ts
+│   └── index.ts
+├── mocks/                    # (with --msw)
+│   ├── accountsHandlers.ts   # Per-segment MSW handlers
+│   ├── usersHandlers.ts
+│   ├── handlers.ts           # Combined handler index
 │   └── index.ts
 ├── package.json              # (with --scaffold)
 ├── tsconfig.json             # (with --scaffold)
@@ -363,6 +369,139 @@ queryClient.invalidateQueries({ queryKey: accountsKeys.all });
 // Invalidate a specific account
 queryClient.invalidateQueries({ queryKey: accountsKeys.detail('abc-123') });
 ```
+
+## 🔄 SWR Hooks
+
+The `--hooks Swr` flag generates [SWR](https://swr.vercel.app/) hooks as an alternative to React Query.
+
+```bash
+atc-rest-api-gen generate client-typescript -s api.yaml -o ./src/api --hooks Swr
+```
+
+### Generated Hook Structure
+
+Each API segment gets a hook file with:
+- **`useSWR` hooks** for GET operations
+- **`useSWRMutation` hooks** for POST/PUT/PATCH/DELETE
+- Streaming operations are skipped with a comment
+
+### Setup — Wrap Your App
+
+```tsx
+import { SWRConfig } from 'swr';
+import { ApiProvider } from './api/hooks/ApiProvider';
+
+function App() {
+  return (
+    <SWRConfig value={{ revalidateOnFocus: false }}>
+      <ApiProvider baseUrl="https://localhost:7100/api/v1">
+        <YourApp />
+      </ApiProvider>
+    </SWRConfig>
+  );
+}
+```
+
+### Using Generated Hooks
+
+```tsx
+import { useListAccounts, useCreateAccount } from './api/hooks/useAccounts';
+
+function AccountsPage() {
+  const { data: accounts, isLoading } = useListAccounts();
+  const { trigger: createAccount } = useCreateAccount();
+
+  if (isLoading) return <p>Loading...</p>;
+
+  return (
+    <div>
+      {accounts?.map((a) => <div key={a.id}>{a.name}</div>)}
+      <button onClick={() => createAccount({ id: 0, name: 'New' })}>
+        Add Account
+      </button>
+    </div>
+  );
+}
+```
+
+> 💡 SWR uses `swr` as a peer dependency. Install it alongside React: `npm install swr`.
+
+## 🧪 MSW Mock Handlers
+
+The `--msw` flag generates [Mock Service Worker](https://mswjs.io/) handlers from your OpenAPI spec, enabling realistic API mocking in tests and development.
+
+```bash
+atc-rest-api-gen generate client-typescript -s api.yaml -o ./src/api --msw
+```
+
+### Generated Structure
+
+Each path segment produces a handler file with mock responses derived from OpenAPI schemas:
+
+```
+mocks/
+├── accountsHandlers.ts     # GET /accounts → mock array, POST → mock 201, etc.
+├── usersHandlers.ts
+├── handlers.ts             # Combined: export all segment handlers as one array
+└── index.ts
+```
+
+### Usage in Tests
+
+```typescript
+import { setupServer } from 'msw/node';
+import { handlers } from './api/mocks/handlers';
+
+const server = setupServer(...handlers);
+
+beforeAll(() => server.listen());
+afterEach(() => server.resetHandlers());
+afterAll(() => server.close());
+```
+
+### Usage in Development
+
+```typescript
+import { setupWorker } from 'msw/browser';
+import { handlers } from './api/mocks/handlers';
+
+const worker = setupWorker(...handlers);
+worker.start();
+```
+
+> 💡 `--msw` can be combined with `--hooks` to get both hooks and mocks in a single generation pass.
+
+## 🔁 Retry with Exponential Backoff
+
+The generator automatically produces retry infrastructure when it detects `x-retry-*` extensions in the OpenAPI spec (see [[Working with Resilience]] for extension syntax).
+
+### Generated Files
+
+| File | Purpose |
+|------|---------|
+| `helpers/retryConfig.ts` | `RetryPolicy` interface and per-operation policy constants |
+| `helpers/retryInterceptor.ts` | `retryWithBackoff()` function wired into every request |
+
+### RetryPolicy Configuration
+
+```typescript
+interface RetryPolicy {
+  readonly maxAttempts: number;
+  readonly delayMs: number;
+  readonly backoff: 'constant' | 'linear' | 'exponential';
+  readonly useJitter: boolean;
+  readonly timeoutMs?: number;
+}
+```
+
+### Behavior
+
+- Retries are automatic for `429 Too Many Requests` (respects `Retry-After` header) and `5xx` errors
+- Supports `AbortSignal` for cancellation during retry delays
+- Exponential backoff with optional jitter prevents thundering herd
+- Each operation maps to its own policy via the generated `operationPolicies` map
+
+> 💡 No `x-retry-*` extensions? No retry files are generated — the client stays minimal.
 
 ## 🚨 Error Handling Patterns
 
