@@ -179,7 +179,7 @@ Rules validating operation definitions in OpenAPI specifications.
 | ATC_API_OPR006 | ⚠️ Warning | PATCH operationId should start with 'Patch' or 'Update'          |
 | ATC_API_OPR007 | ⚠️ Warning | DELETE operationId should start with 'Delete' or 'Remove'        |
 | ATC_API_OPR008 | ⚠️ Warning | Pluralized operationId but response is single item (see note)    |
-| ATC_API_OPR009 | ⚠️ Warning | Singular operationId but response is array                       |
+| ATC_API_OPR009 | ⚠️ Warning | Singular operationId but response is array (see note)            |
 | ATC_API_OPR010 | ⚠️ Warning | Has BadRequest response but no parameters                        |
 | ATC_API_OPR011 | ❌ Error   | Global path parameter not present in route                       |
 | ATC_API_OPR012 | ❌ Error   | Operation missing path parameter defined in route                |
@@ -196,6 +196,10 @@ Rules validating operation definitions in OpenAPI specifications.
 | ATC_API_OPR025 | ⚠️ Warning | 429 TooManyRequests response but no rate limiting configured     |
 
 > 💡 **OPR008 Note**: Operations ending with single-item suffixes like `Details`, `Status`, `Settings`, `Statistics`, `Contents`, `Metrics`, `News`, or `Progress` are excluded from this rule, as they return properties of a single entity.
+
+> 💡 **OPR008 / OPR009 — subject-noun detection**: Inference looks at every PascalCase word after a query verb prefix (`get`, `list`, `find`, `search`, `fetch`, `retrieve`), so `getJobsForDevice`, `listPathsByRepositoryName`, and similar `<subject>By…`/`<subject>For…` shapes correctly read as plural via the subject noun. Collection-intent prefixes `list` / `search` / `find` always signal plural regardless of trailing qualifier, and wrapper responses (an object whose property is an array, e.g. `NugetSearchResult { data[] }`) don't trigger OPR009 because the top-level response is still an object.
+
+> 💡 **OPR008 / OPR009 — opt-in override**: For genuinely ambiguous operationIds (e.g. aggregates like `getTotalDownloads` where the trailing word is plural but the response is a scalar summary), add `x-operation-response-cardinality: single` or `array` on the operation to override the heuristic. See [[Working with OpenAPI#x-operation-response-cardinality-example|x-operation-response-cardinality]].
 
 > 💡 **OPR023 Note**: POST operations with path parameters (e.g., `/devices/{deviceId}/scan`) are excluded from this rule, as the referenced resource might not exist.
 

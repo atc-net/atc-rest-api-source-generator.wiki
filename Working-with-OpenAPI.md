@@ -1376,6 +1376,7 @@ The generator supports custom `x-*` OpenAPI extensions for fine-grained control:
 | Extension | Level | Type | Description |
 |-----------|-------|------|-------------|
 | `x-pagination` | Schema | `boolean` | Explicitly marks a schema as pagination (`true`) or not (`false`). Overrides heuristic detection. Absent = heuristic fallback |
+| `x-operation-response-cardinality` | Operation | `single` \| `array` | Asserts response cardinality for [[ATC_API_OPR008 / OPR009\|Analyzer Rules]]. Overrides the name-based heuristic when the operationId is ambiguous (e.g. `getTotalDownloads` — plural-looking but aggregate). Absent = heuristic fallback |
 | `x-implements` | Schema | `string` or `string[]` | Adds interface implementations to generated records (e.g., `x-implements: ISerializable`) |
 | `x-retry-*` | Document, Path, Operation | various | Configures retry/resilience policies (see [[Working with Resilience]]) |
 | `x-ratelimit-*` | Document, Path, Operation | various | Configures rate limiting policies (see [[Working with Rate Limiting]]) |
@@ -1412,6 +1413,34 @@ components:
 ```
 
 > 💡 When `x-pagination` is absent, the generator falls back to naming heuristics: checking for properties named `items`, `results`, `data`, `records`, or `values` that are arrays, or schema names starting with `PaginatedResult` / `PagedResult`.
+
+### 📄 x-operation-response-cardinality Example
+
+OPR008/OPR009 infer whether an operationId is plural or singular from its words, then cross-check against the response shape. For inherently ambiguous operationIds — typically aggregates whose trailing noun looks plural but the response is a single summary object — the annotation lets the spec author declare intent explicitly.
+
+```yaml
+paths:
+  /nuget-search/total-downloads:
+    get:
+      # `getTotalDownloads` looks plural (trailing `Downloads`) but the response is a scalar
+      # summary object. The annotation asserts the intended cardinality, overriding the heuristic.
+      operationId: getTotalDownloads
+      x-operation-response-cardinality: single
+      responses:
+        '200':
+          description: Aggregate download totals
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  totalDownloads: { type: integer, format: int64 }
+                  packageCount:   { type: integer, format: int32 }
+```
+
+Accepted values are `single` and `array` (case-insensitive). The annotation overrides the name-based inference, but the response-shape cross-check still runs — if the annotation disagrees with the actual response type, OPR008/OPR009 will still fire to surface the inconsistency.
+
+> 💡 Prefer fixing the operationId (rename with a single-item suffix like `Details`, `Summary`, or `Statistics` where possible) over adding the annotation. Use `x-operation-response-cardinality` when the spec is hand-maintained and renaming would break downstream consumers.
 
 ---
 
