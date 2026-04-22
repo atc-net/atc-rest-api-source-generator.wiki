@@ -393,6 +393,73 @@ public interface IListAccountsAsAsyncEnumerableHandler
 }
 ```
 
+### 📝 Return 200 - Plain Text / CSV / XML
+
+For responses that carry a `text/plain`, `text/csv`, or `application/xml` body with a `type: string` schema, the generator treats the body as a raw `string` on both server and client — no JSON serialization is involved.
+
+**📄 OpenAPI YAML:**
+
+```yaml
+paths:
+  /reports/text:
+    get:
+      operationId: getTextReport      # -> IGetTextReportHandler
+      summary: Get a plain text report
+      responses:
+        '200':
+          description: Plain text report
+          content:
+            text/plain:               # also: text/csv, application/xml
+              schema:
+                type: string
+```
+
+**⚙️ Generated Server Code:**
+
+```csharp
+// Handler returns a string-shaped result
+public interface IGetTextReportHandler
+{
+    Task<GetTextReportResult> ExecuteAsync(CancellationToken cancellationToken = default);
+}
+
+// Result class: Ok(string) emits TypedResults.Text with the declared media type
+public sealed class GetTextReportResult : IResult
+{
+    public static GetTextReportResult Ok(string response)
+        => new(TypedResults.Text(response, "text/plain"));
+
+    // Implicit operator — `return "hello";` works from the handler
+    public static implicit operator GetTextReportResult(string response)
+        => Ok(response);
+}
+
+// Endpoint mapping declares the content type so OpenAPI/Swagger reflects it
+reports
+    .MapGet("text", GetTextReport)
+    .Produces<string>(StatusCodes.Status200OK, contentType: "text/plain");
+```
+
+**📱 Generated C# Client (EndpointPerOperation):**
+
+```csharp
+// Uses AddSuccessTextResponse from Atc.Rest.Client — the body is read as a string,
+// not parsed as JSON.
+responseBuilder.AddSuccessTextResponse(HttpStatusCode.OK);
+```
+
+**🌐 Generated TypeScript Client:**
+
+```typescript
+async getTextReport(): Promise<ApiResult<string>> {
+  return this.api.request<string>('GET', '/reports/text', {
+    responseType: 'text',
+  });
+}
+```
+
+> 💡 **Tip**: This applies to any `text/*` media type plus `application/xml`. Binary payloads (`application/octet-stream`, `image/*`, …) still go through the file-download path and are delivered as `Blob`. See [File Downloads](#️-file-downloads) below.
+
 ### ➕ POST with Request Body
 
 **📄 OpenAPI YAML:**

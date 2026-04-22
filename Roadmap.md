@@ -98,6 +98,7 @@ To provide a **production-ready, enterprise-grade** Roslyn source generator that
 | EndpointPerOperation mode                  | ✅ Done |
 | Constants class with HttpClientName        | ✅ Done |
 | BinaryEndpointResponse for downloads       | ✅ Done |
+| Text response body (text/plain, text/csv, application/xml) | ✅ Done |
 | OAuth token management                     | ✅ Done |
 | JsonSerializerOptions with enum converter  | ✅ Done |
 
@@ -114,6 +115,7 @@ To provide a **production-ready, enterprise-grade** Roslyn source generator that
 | ApiError + ValidationError classes         | ✅ Done     |
 | File upload (FormData + octet-stream)      | ✅ Done     |
 | File download (Blob response)             | ✅ Done     |
+| Text response body (string via responseType: 'text') | ✅ Done     |
 | IAsyncEnumerable streaming (AsyncGenerator)| ✅ Done     |
 | Webhook payload models                     | ✅ Done     |
 | React sample app (Showcase.ReactApp)       | ✅ Done     |

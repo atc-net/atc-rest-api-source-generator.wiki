@@ -698,6 +698,39 @@ if (isOk(result)) {
 }
 ```
 
+## 📝 Text Responses
+
+Endpoints that declare a `text/plain`, `text/csv`, or `application/xml` response body with `type: string` are generated as methods that return the raw body as a `string`:
+
+```typescript
+async getTextReport(): Promise<ApiResult<string>> {
+  return this.api.request<string>('GET', '/reports/text', {
+    responseType: 'text',
+  });
+}
+```
+
+Usage:
+
+```typescript
+const result = await api.reports.getTextReport();
+
+if (isOk(result)) {
+  // result.data is typed as string — no JSON parsing performed
+  console.log(result.data);
+}
+```
+
+The client's `responseType` union is `'json' | 'blob' | 'text'`. The branch is picked per-operation based on the OpenAPI response media type:
+
+| OpenAPI response media type             | Generated `responseType` | `result.data` type |
+|-----------------------------------------|--------------------------|--------------------|
+| `application/json` (default)            | `'json'`                 | the model          |
+| `application/octet-stream`, `image/*`, … | `'blob'`                 | `Blob`             |
+| `text/plain`, `text/csv`, `application/xml` (+ `type: string`) | `'text'` | `string`           |
+
+> 💡 **Tip**: The underlying transport branches accordingly — the fetch variant calls `await response.text()`; the axios variant sets `responseType: 'text'`. Both strip the JSON code path so content types like `text/csv` round-trip without being mangled by a JSON parser.
+
 ## 🌊 Streaming
 
 Endpoints backed by `IAsyncEnumerable<T>` on the server are generated as `AsyncGenerator` methods:
