@@ -8,6 +8,16 @@ Reference for all generated extension methods, classes, and types produced by th
 
 These extension methods are generated on `IServiceCollection` for dependency injection setup in `Program.cs`.
 
+> 📝 **About the `{Project}` placeholder**: `{Project}` is the **last dot-segment** of the project/assembly name (e.g. `MyCompany.Product.PetStore` → `PetStore`, producing `AddPetStoreApi()` / `MapPetStoreApi()`). A trailing `Api` suffix on that segment is stripped (case-insensitive) so the generated names never double up:
+>
+> | Project name | `{Project}` | Generated method |
+> |--------------|-------------|------------------|
+> | `MyCompany.Product.PetStore` | `PetStore` | `MapPetStoreApi()` |
+> | `MyCompany.Product.Api`      | *(empty)*   | `MapApi()` (not `MapApiApi()`) |
+> | `MyCompany.Product.WebApi`   | `Web`       | `MapWebApi()` (not `MapWebApiApi()`) |
+>
+> The same rule applies to `Add{Project}Api()`, `Use{Project}Api()`, and `Add{Project}ApiVersioning()`.
+
 ### Core Registration
 
 | Method | Generated When | Description |

@@ -153,7 +153,7 @@ X-Api-Version: 1.0
 
 ### 💉 Versioning Dependency Injection
 
-When versioning is enabled, the generator creates a versioning DI extension:
+When versioning is enabled, the generator creates a versioning DI extension. The method name is `Add{Project}ApiVersioning()`, where `{Project}` is the last dot-segment of the project name with any trailing `Api` suffix stripped (e.g. `PetStore` → `AddPetStoreApiVersioning()`, `MyCompany.Product.Api` → `AddApiVersioning()`). See the [[API Reference]] for the full naming convention.
 
 ```csharp
 // PetStore.Versioning.DependencyInjection.g.cs

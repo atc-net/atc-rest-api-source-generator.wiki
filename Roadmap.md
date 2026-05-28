@@ -104,33 +104,105 @@ To provide a **production-ready, enterprise-grade** Roslyn source generator that
 
 ### 🟦 TypeScript Client Generation
 
-| Feature                                    | Status      |
-|--------------------------------------------|-------------|
-| TypeScript code generation library         | ✅ Done     |
-| CLI `generate client-typescript` command   | ✅ Done     |
-| Model interfaces from OpenAPI schemas      | ✅ Done     |
-| Enum generation (union types + TS enums)   | ✅ Done     |
-| Per-segment typed client classes           | ✅ Done     |
-| ApiResult discriminated union + type guards| ✅ Done     |
-| ApiError + ValidationError classes         | ✅ Done     |
-| File upload (FormData + octet-stream)      | ✅ Done     |
-| File download (Blob response)             | ✅ Done     |
-| Text response body (string via responseType: 'text') | ✅ Done     |
-| IAsyncEnumerable streaming (AsyncGenerator)| ✅ Done     |
-| Webhook payload models                     | ✅ Done     |
-| React sample app (Showcase.ReactApp)       | ✅ Done     |
-| ApiService root orchestrator               | ✅ Done     |
-| Axios client variant (`--client-type`)     | ✅ Done     |
-| Request/response interceptors              | ✅ Done     |
-| TanStack React Query hooks (`--hooks`)     | ✅ Done     |
-| Naming strategy customization              | ✅ Done     |
-| Date/time handling (`--convert-dates`)     | ✅ Done     |
-| Readonly/mutable models (`--no-readonly`)  | ✅ Done     |
-| Zod schema generation (`--zod`)            | ✅ Done     |
-| npm package scaffolding (`--scaffold`)     | ✅ Done     |
-| `--watch` flag for spec file changes       | ✅ Done     |
-| `--dry-run` flag                           | ✅ Done     |
-| Auto-generated README                      | 📋 Planned  |
+**Core:**
+
+| Feature                                              | Status  |
+|------------------------------------------------------|---------|
+| TypeScript code generation library                   | ✅ Done |
+| CLI `generate client-typescript` command             | ✅ Done |
+| Model interfaces from OpenAPI schemas                | ✅ Done |
+| Enum generation (union types + TS enums)             | ✅ Done |
+| Per-segment typed client classes                     | ✅ Done |
+| `ApiService` root orchestrator                       | ✅ Done |
+| `ApiError` + `ValidationError` classes               | ✅ Done |
+| File upload (FormData + octet-stream)                | ✅ Done |
+| File download (Blob response)                        | ✅ Done |
+| Text response body (text/plain, text/csv, application/xml) | ✅ Done |
+| IAsyncEnumerable streaming (AsyncGenerator)          | ✅ Done |
+| `--watch` flag for spec file changes                 | ✅ Done |
+| `--dry-run` flag                                     | ✅ Done |
+| `--report` (`.generation-report.md`)                 | ✅ Done |
+
+**HTTP client variants:**
+
+| Feature                                              | Status  |
+|------------------------------------------------------|---------|
+| Fetch client (`--client-type Fetch`, default)        | ✅ Done |
+| Axios client (`--client-type Axios`)                 | ✅ Done |
+| Request/response interceptors (Fetch + Axios)        | ✅ Done |
+| `JSON.parse` safety + `parseError` `ApiResult` arm   | ✅ Done |
+| Multi-status per-operation result types              | ✅ Done |
+| Retry with exponential backoff (`x-retry-*`)         | ✅ Done |
+| Retry signal hygiene (timeout + abort chaining)      | ✅ Done |
+
+**Schemas & models:**
+
+| Feature                                              | Status  |
+|------------------------------------------------------|---------|
+| Discriminated `oneOf` / `anyOf` unions               | ✅ Done |
+| `readOnly` / `writeOnly` schema split (`<Name>Writable`) | ✅ Done |
+| OpenAPI 3.1 `prefixItems` → tuple types              | ✅ Done |
+| `default:` values surfaced into TS defaults          | ✅ Done |
+| Reserved-word / hyphen / numeric-leading op-id escaping | ✅ Done |
+| Recursive + mutually-recursive schemas (Zod `z.lazy()`) | ✅ Done |
+| Branded ID types (`--branded-ids`)                   | ✅ Done |
+| Date/time handling (`--convert-dates`, params + body) | ✅ Done |
+| Readonly/mutable models (`--no-readonly`)            | ✅ Done |
+| Naming strategy customization (`--naming-strategy`)  | ✅ Done |
+
+**Hooks:**
+
+| Feature                                              | Status  |
+|------------------------------------------------------|---------|
+| TanStack React Query hooks (`--hooks ReactQuery`)    | ✅ Done |
+| SWR hooks (`--hooks Swr`)                            | ✅ Done |
+| Streaming hooks (`useXxxStream`, 4-state machine)    | ✅ Done |
+| `useInfiniteQuery` for paginated streaming           | ✅ Done |
+| `useSuspenseQuery` mode (`--hooks-mode`)             | ✅ Done |
+| Per-op hook options pass-through                     | ✅ Done |
+| Query params + path params in `queryKey`             | ✅ Done |
+| SignalR hub hooks (`x-signalr-hubs` extension)       | ✅ Done |
+
+**Runtime & validation:**
+
+| Feature                                              | Status  |
+|------------------------------------------------------|---------|
+| Zod schema generation (`--zod`)                      | ✅ Done |
+| Runtime Zod validation (`--zod-runtime-validate`)    | ✅ Done |
+| `schemaMismatch` `ApiResult` arm + `setStrictMode()` | ✅ Done |
+| MSW handlers (`--msw`)                               | ✅ Done |
+| Cookie parameter warning (silent drop → CLI warning) | ✅ Done |
+
+**Spec coverage:**
+
+| Feature                                              | Status  |
+|------------------------------------------------------|---------|
+| Multiple servers (`servers/Servers.ts` const)        | ✅ Done |
+| Webhook callback payload aliases (operation `callbacks:`) | ✅ Done |
+| Webhook payload models (OpenAPI 3.1 `webhooks:` root) | ✅ Done |
+
+**DX polish:**
+
+| Feature                                              | Status  |
+|------------------------------------------------------|---------|
+| JSDoc emission (models, enums, methods, hooks)       | ✅ Done |
+| `@deprecated` JSDoc tag                              | ✅ Done |
+| `--include-deprecated` flag                          | ✅ Done |
+| Auto-generated README (with `ApiProvider` quick-start) | ✅ Done |
+| npm package scaffolding (`--scaffold`)               | ✅ Done |
+| Dual ESM/CJS scaffold (`exports` map + `tsconfig.cjs.json`) | ✅ Done |
+| Stricter scaffolded `tsconfig` (explicit `lib`, JSONC docs) | ✅ Done |
+| Barrel exports for every subdirectory                | ✅ Done |
+| React sample apps (Showcase.ReactApp.Fetch + .Axios) | ✅ Done |
+
+**Strategic differentiators in flight:**
+
+| Feature                                              | Status      |
+|------------------------------------------------------|-------------|
+| Vue 3 composables (`--hooks VueQuery`)               | ⬜ Not started |
+| Angular HttpClient + RxJS services                   | ⬜ Not started |
+| Solid / Svelte / Qwik hooks                          | ⬜ Not started |
+| Spec-merge `--watch` mode                            | ⬜ Not started |
 
 ### 🔄 Resilience & Retry
 
@@ -172,8 +244,9 @@ To provide a **production-ready, enterprise-grade** Roslyn source generator that
 
 - Nullable type arrays (`type: [string, null]`)
 - `$ref` with sibling properties
-- Webhooks
 - JSON Schema 2020-12
+
+OpenAPI 3.1 `webhooks:` root element and operation-level `callbacks:` are supported (the latter emits typed TypeScript payload aliases under `webhooks/Webhooks.ts`).
 
 ---
 
@@ -187,10 +260,11 @@ To provide a **production-ready, enterprise-grade** Roslyn source generator that
 
 ### 📄 Model Generation
 
-| Feature           | Priority        | Notes             |
-|-------------------|-----------------|-------------------|
-| Recursive schemas | 💭 Nice-to-have | Three structures  |
-| `not` schemas     | 🔽 Low          | Negation patterns |
+| Feature       | Priority | Notes             |
+|---------------|----------|-------------------|
+| `not` schemas | 🔽 Low   | Negation patterns |
+
+> Recursive and mutually-recursive schemas are supported in both the C# server output (via standard `$ref`) and in the TypeScript Zod schemas (via `z.lazy()` + `z.ZodType<Name>` annotation, with SCC detection for mutual recursion).
 
 ### 📱 Client Generation
 
@@ -259,11 +333,11 @@ public interface IGeneratorPlugin
 |------------------------|-------------|------------|
 | 🖥️ Server features     | 60/60       | 100%       |
 | 📱 Client features     | 27/27       | 100%       |
-| 🟦 TypeScript client   | 24/25       | 96%        |
+| 🟦 TypeScript client (core + variants + hooks + DX) | 60/60 | 100%       |
 | ✅ Validation rules    | 66/66       | 100%       |
 | 🗄️ Caching features    | 20/20       | 100%       |
 | 📜 OpenAPI 3.0 support | ~95%        | ~95%       |
-| 📜 OpenAPI 3.1 support | ~70%        | ~70%       |
+| 📜 OpenAPI 3.1 support | ~80%        | ~80%       |
 
 ---
 
@@ -286,6 +360,8 @@ If migrating from [atc-rest-api-generator CLI](https://github.com/atc-net/atc-re
 
 ### 🏷️ Current: Preview
 
+**Server & C# client:**
+
 - ✅ Server Minimal API generation
 - ✅ Client TypedClient + EndpointPerOperation modes
 - ✅ Handler scaffolding
@@ -300,11 +376,36 @@ If migrating from [atc-rest-api-generator CLI](https://github.com/atc-net/atc-re
 - ✅ OAuth Token Management
 - ✅ API Versioning
 - ✅ Server-Side Caching (Output Caching + HybridCache)
-- ✅ TypeScript client generation (`generate client-typescript`)
-- ✅ React sample app (Showcase.ReactApp)
-- ✅ TypeScript: Axios client variant, interceptors, React Query hooks
-- ✅ TypeScript: Zod schemas, date handling, naming strategies, npm scaffolding
-- ✅ TypeScript: `--dry-run` and `--watch` CLI flags
+
+**TypeScript client — foundational:**
+
+- ✅ `generate client-typescript` command
+- ✅ React sample apps (Showcase.ReactApp.Fetch + .Axios)
+- ✅ Axios client variant, interceptors, React Query + SWR hooks
+- ✅ Zod schemas, date handling, naming strategies, npm scaffolding
+- ✅ `--dry-run` and `--watch` CLI flags
+
+**TypeScript client — recent shipped features:**
+
+- ✅ Discriminated `oneOf`/`anyOf` unions + `prefixItems` tuples
+- ✅ `readOnly`/`writeOnly` schema split (`<Name>` + `<Name>Writable`)
+- ✅ Multi-status per-op result types + `parseError` + `schemaMismatch` arms
+- ✅ Streaming React Query + SWR hooks (`useXxxStream`, 4-state machine)
+- ✅ `useInfiniteQuery` for paginated streaming
+- ✅ `--hooks-mode Standard|Suspense|Both`
+- ✅ Per-op hook options pass-through (`UseQueryOptions` / `UseMutationOptions`)
+- ✅ `--branded-ids` (nominal types for `string + format: uuid` Id properties)
+- ✅ `--zod-runtime-validate` (response validation + `setStrictMode()`)
+- ✅ `--msw` Mock Service Worker handlers
+- ✅ Multiple servers (`servers/Servers.ts` const)
+- ✅ Webhook callback payload aliases (operation `callbacks:`)
+- ✅ SignalR hub hooks (`x-signalr-hubs` vendor extension)
+- ✅ JSDoc emission + `@deprecated` tags
+- ✅ Auto-generated README + dual ESM/CJS scaffold + stricter `tsconfig`
+- ✅ Recursive + mutually-recursive zod schemas (`z.lazy()` + SCC)
+- ✅ Retry signal hygiene (timeout + abort chaining)
+- ✅ Path-helper fix (preserves user-typed `src/<segment>/` instead of stripping them)
+- ✅ Strict-tsc compliance (`mocks/index.ts` barrel emitted; recursive Zod schemas use `z.lazy()`)
 
 ### 🏷️ Planned: v1.0
 
@@ -331,6 +432,7 @@ Want to help implement a feature?
 - Add array URL encoding support in TypedClient mode
 - Implement OpenAPI 3.1 nullable type arrays
 - Add request/response logging support
+- Vue 3 composables (`--hooks VueQuery`) — mirror the React Query hook extractor against `@tanstack/vue-query`
 
 ### 📝 How to Contribute
 

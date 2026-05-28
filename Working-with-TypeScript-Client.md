@@ -19,22 +19,25 @@ atc-rest-api-gen generate client-typescript -s api.yaml -o ./src/api
 | `-s`, `--specification` | Path to the OpenAPI specification file (YAML or JSON)            | Required    |
 | `-o`, `--output`        | Output directory for generated TypeScript files                  | Required    |
 | `--options`             | Path to `ApiGeneratorOptions.json` (auto-discovered if omitted)  |             |
-| `--enum-style`          | Enum generation style: `Union` or `Enum`                         | `Union`     |
-| `--client-type`         | HTTP client library: `Fetch` or `Axios`                          | `Fetch`     |
-| `--hooks`               | Hook generation: `None`, `ReactQuery`, or `Swr`                 | `None`      |
-| `--msw`                 | Generate Mock Service Worker handlers for testing                |             |
-| `--naming-strategy`     | Property casing: `CamelCase`, `Original`, or `PascalCase`        | `CamelCase` |
-| `--convert-dates`       | Map `date`/`date-time` to native `Date` type                     |             |
-| `--no-readonly`         | Omit `readonly` modifier from model properties                   |             |
-| `--zod`                 | Generate Zod validation schemas alongside models                 |             |
-| `--scaffold`            | Generate `package.json` and `tsconfig.json`                      |             |
-| `--package-name`        | Override package name (default: derived from OpenAPI title)       |             |
-| `--package-version`     | Override package version                                          | `0.1.0`     |
-| `--no-strict`           | Disable strict validation (skip naming convention checks)        |             |
-| `--include-deprecated`  | Include deprecated operations and schemas                        |             |
-| `--report`              | Generate a `.generation-report.md` file in the output directory  |             |
-| `--dry-run`             | Preview what would be generated without writing any files        |             |
-| `--watch`               | Watch the spec file for changes and re-generate automatically    |             |
+| `--enum-style`           | Enum generation style: `Union` or `Enum`                         | `Union`     |
+| `--client-type`          | HTTP client library: `Fetch` or `Axios`                          | `Fetch`     |
+| `--hooks`                | Hook generation: `None`, `ReactQuery`, or `Swr`                  | `None`      |
+| `--hooks-mode`           | React Query variant: `Standard`, `Suspense`, or `Both`           | `Standard`  |
+| `--msw`                  | Generate Mock Service Worker handlers for testing                |             |
+| `--naming-strategy`      | Property casing: `CamelCase`, `Original`, or `PascalCase`        | `CamelCase` |
+| `--convert-dates`        | Map `date`/`date-time` to native `Date` type                     |             |
+| `--no-readonly`          | Omit `readonly` modifier from model properties                   |             |
+| `--zod`                  | Generate Zod validation schemas alongside models                 |             |
+| `--zod-runtime-validate` | Validate responses against Zod at runtime; adds `schemaMismatch` arm. Implies `--zod` |             |
+| `--branded-ids`          | Emit nominal types for `string + format: uuid` properties ending in `Id` |             |
+| `--scaffold`             | Generate `package.json` and `tsconfig.json` (dual ESM/CJS)       |             |
+| `--package-name`         | Override package name (default: derived from OpenAPI title)      |             |
+| `--package-version`      | Override package version                                          | `0.1.0`     |
+| `--no-strict`            | Disable strict validation (skip naming convention checks)        |             |
+| `--include-deprecated`   | Include deprecated operations and schemas                        |             |
+| `--report`               | Generate a `.generation-report.md` file in the output directory  |             |
+| `--dry-run`              | Preview what would be generated without writing any files        |             |
+| `--watch`                | Watch the spec file for changes and re-generate automatically    |             |
 
 ### Examples
 
@@ -53,6 +56,18 @@ atc-rest-api-gen generate client-typescript -s api.yaml -o ./src/api \
 # Ready-to-publish npm package
 atc-rest-api-gen generate client-typescript -s api.yaml -o ./my-api-client \
   --scaffold --package-name @myorg/api-client --package-version 1.0.0
+
+# Suspense-boundary friendly — useSuspenseQuery only
+atc-rest-api-gen generate client-typescript -s api.yaml -o ./src/api \
+  --hooks ReactQuery --hooks-mode Suspense
+
+# Branded IDs + runtime Zod validation — catch caller mistakes and spec drift
+atc-rest-api-gen generate client-typescript -s api.yaml -o ./src/api \
+  --branded-ids --zod-runtime-validate --hooks ReactQuery
+
+# MSW handlers for tests and storybook
+atc-rest-api-gen generate client-typescript -s api.yaml -o ./src/api \
+  --msw --hooks ReactQuery
 
 # Dry run — preview generation counts without writing files
 atc-rest-api-gen generate client-typescript -s api.yaml -o ./src/api --dry-run
@@ -99,6 +114,7 @@ src/api/
 │   ├── Account.ts            # Interface per OpenAPI schema
 │   ├── Account.zod.ts        # Zod schema (with --zod)
 │   ├── User.ts
+│   ├── UserWritable.ts       # Request-side variant (with readOnly/writeOnly split)
 │   ├── User.zod.ts
 │   └── index.ts
 ├── enums/
@@ -111,20 +127,35 @@ src/api/
 │   └── index.ts
 ├── types/
 │   ├── ApiResult.ts          # Discriminated union for all responses
+│   ├── BrandedIds.ts         # (with --branded-ids) Nominal ID types
 │   └── index.ts
+├── helpers/
+│   ├── retryConfig.ts        # (when x-retry-* present) Per-op retry policies
+│   └── retryInterceptor.ts
 ├── hooks/                    # (with --hooks ReactQuery or Swr)
 │   ├── ApiProvider.ts        # React context provider
 │   ├── useApiService.ts      # Hook to access ApiService from context
 │   ├── useAccounts.ts        # Per-segment hooks with query key factories
 │   ├── useUsers.ts
 │   └── index.ts
-├── mocks/                    # (with --msw)
-│   ├── accountsHandlers.ts   # Per-segment MSW handlers
-│   ├── usersHandlers.ts
-│   ├── handlers.ts           # Combined handler index
+├── hubs/                     # (when x-signalr-hubs vendor extension present)
+│   ├── useNotificationsHub.ts # Typed SignalR hub hook per declared hub
 │   └── index.ts
-├── package.json              # (with --scaffold)
+├── servers/                  # (when 2+ servers declared)
+│   ├── Servers.ts            # Typed const + ServerName keyof union
+│   └── index.ts
+├── webhooks/                 # (when operation callbacks: present)
+│   ├── Webhooks.ts           # Typed callback payload aliases
+│   └── index.ts
+├── mocks/                    # (with --msw)
+│   ├── accounts.ts           # Per-segment MSW handlers
+│   ├── users.ts
+│   ├── handlers.ts           # Combined handler array — `import { handlers }`
+│   └── index.ts              # Barrel — `import * from './mocks'` resolves here
+├── README.md                 # (with --scaffold) Auto-generated quick-start
+├── package.json              # (with --scaffold) Dual ESM/CJS exports map
 ├── tsconfig.json             # (with --scaffold)
+├── tsconfig.cjs.json         # (with --scaffold) CJS build profile
 └── index.ts                  # Root barrel export
 ```
 
@@ -180,22 +211,32 @@ Every method returns `Promise<ApiResult<T>>` — a discriminated union that make
 
 ## 🎯 ApiResult Pattern
 
-All client methods return `ApiResult<T>`, a discriminated union where each variant maps to an HTTP status code:
+Each client method returns a **per-operation discriminated union** whose arms match the response codes the OpenAPI spec actually declares. The generic `ApiResult<T>` exists too (used by `request()` internally) and carries every standard arm; the per-op alias narrows it down to only what's reachable.
+
+A typical per-op result type:
 
 ```typescript
-type ApiResult<T> =
-  | { status: 'ok'; data: T; response: Response }
-  | { status: 'created'; data: T; response: Response }
-  | { status: 'noContent'; response: Response }
-  | { status: 'badRequest'; error: ValidationError; response: Response }
-  | { status: 'unauthorized'; error: ApiError; response: Response }
-  | { status: 'forbidden'; error: ApiError; response: Response }
+// client/PetsClient.ts (auto-generated)
+export type GetPetResult =
+  | { status: 'ok'; data: Pet; response: Response }
   | { status: 'notFound'; error: ApiError; response: Response }
-  | { status: 'conflict'; error: ApiError; response: Response }
-  | { status: 'unprocessableEntity'; error: ApiError; response: Response }
-  | { status: 'tooManyRequests'; error: ApiError; response: Response }
-  | { status: 'serverError'; error: ApiError; response: Response };
+  | { status: 'parseError'; error: Error; response: Response };
 ```
+
+The full set of arms used by the generator:
+
+| Arm                  | When emitted                                              | Payload          |
+|----------------------|-----------------------------------------------------------|------------------|
+| `ok`                 | 200 declared                                              | `data: TModel`   |
+| `created`            | 201 declared                                              | `data: TModel`   |
+| `accepted`           | 202 declared                                              | `data: TModel`   |
+| `noContent`          | 204 declared                                              | (none)           |
+| `badRequest`         | 400 declared                                              | `error: ValidationError` |
+| `unauthorized` / `forbidden` / `notFound` / `conflict` / `unprocessableEntity` / `tooManyRequests` / `serverError` / `gatewayTimeout` | 401/403/404/409/422/429/5xx declared | `error: ApiError` |
+| `parseError`         | Always (synthetic) — body parsed but JSON malformed       | `error: Error`   |
+| `schemaMismatch`     | `--zod-runtime-validate` + response failed Zod parse      | `issues: ZodIssue[]`, `data: unknown` |
+
+`default:` responses in the spec fan out to the common 4xx/5xx arms so a generic PetStore-style `default: { $ref: '#/components/schemas/Error' }` still narrows correctly without listing every status code.
 
 ### Type Guards
 
@@ -307,10 +348,12 @@ atc-rest-api-gen generate client-typescript -s api.yaml -o ./src/api --hooks Rea
 ### Generated Hook Structure
 
 Each API segment gets a hook file with:
-- **Query key factory** for cache management
-- **`useQuery` hooks** for GET operations
+- **Query key factory** for cache management — includes path **and** query params so cached entries fan out per filter combination
+- **`useQuery` hooks** for GET operations (or `useSuspenseQuery` under `--hooks-mode Suspense`)
 - **`useMutation` hooks** for POST/PUT/PATCH/DELETE with automatic cache invalidation
-- Streaming operations are skipped (they don't fit the request/response model)
+- **`useXxxStream` hooks** for `x-return-async-enumerable` operations (see [Streaming hooks](#-streaming-hooks))
+- **`useXxxInfinite` hooks** for paginated streaming (see [`useInfiniteQuery`](#-useinfinitequery-for-paginated-streaming))
+- **Per-op `options?` pass-through** — every hook accepts `options?: Omit<UseQueryOptions<TData, ApiError>, 'queryKey' | 'queryFn'>` (or `UseMutationOptions<TData, ApiError, TVariables>` for mutations) so callers can override `staleTime`, `enabled`, `select`, `onSuccess`, etc. without wrapping the hook. For mutations, the generator wraps `onSuccess` with `queryClient.invalidateQueries({ queryKey: <segment>Keys.all })` and then forwards to the caller's `onSuccess` — the cache invalidation always runs alongside whatever the caller passes.
 
 ### Setup — Wrap Your App
 
@@ -383,7 +426,7 @@ atc-rest-api-gen generate client-typescript -s api.yaml -o ./src/api --hooks Swr
 Each API segment gets a hook file with:
 - **`useSWR` hooks** for GET operations
 - **`useSWRMutation` hooks** for POST/PUT/PATCH/DELETE
-- Streaming operations are skipped with a comment
+- **`useXxxStream` hooks** for `x-return-async-enumerable` operations — same `useState`/`useEffect`/`useRef`/`AbortController` shape as the React Query variant (the streaming hook is framework-agnostic React code)
 
 ### Setup — Wrap Your App
 
@@ -440,11 +483,13 @@ Each path segment produces a handler file with mock responses derived from OpenA
 
 ```
 mocks/
-├── accountsHandlers.ts     # GET /accounts → mock array, POST → mock 201, etc.
-├── usersHandlers.ts
+├── accounts.ts             # GET /accounts → mock array, POST → mock 201, etc.
+├── users.ts
 ├── handlers.ts             # Combined: export all segment handlers as one array
-└── index.ts
+└── index.ts                # Barrel — re-exports './handlers' so api/index.ts resolves
 ```
+
+> 💡 The `mocks/index.ts` barrel exists specifically so the root `api/index.ts` can `export * from './mocks'` under strict `tsc -b` without a `TS2307: Cannot find module` error.
 
 ### Usage in Tests
 
@@ -733,7 +778,9 @@ The client's `responseType` union is `'json' | 'blob' | 'text'`. The branch is p
 
 ## 🌊 Streaming
 
-Endpoints backed by `IAsyncEnumerable<T>` on the server are generated as `AsyncGenerator` methods:
+### Client method: `AsyncGenerator`
+
+Endpoints marked `x-return-async-enumerable: true` (or backed by `IAsyncEnumerable<T>` on the server) are generated as `AsyncGenerator` methods:
 
 ```typescript
 // Stream items one-by-one as the server yields them
@@ -747,13 +794,64 @@ You can cancel a stream by passing an `AbortSignal`:
 ```typescript
 const controller = new AbortController();
 
-for await (const item of api.accounts.listAsyncEnumerableAccounts(controller.signal)) {
+for await (const item of api.accounts.listAsyncEnumerableAccounts(undefined, controller.signal)) {
   items.push(item);
   if (items.length >= 50) {
     controller.abort(); // Stop streaming early
     break;
   }
 }
+```
+
+### 🪝 Streaming hooks (`useXxxStream`)
+
+With `--hooks ReactQuery` (or `Swr`), each streaming operation also gets a dedicated hook backed by `useState` + `useEffect` + `useRef` + `AbortController`:
+
+```typescript
+const { items, status, error, cancel, reset } = useListItemsStream(
+  { filter: 'active' },
+  { enabled: shouldFetch },
+);
+```
+
+**Returned shape:**
+
+| Field    | Type                                            | Notes                                           |
+|----------|-------------------------------------------------|-------------------------------------------------|
+| `items`  | `readonly T[]`                                  | Accumulates as the server yields                |
+| `status` | `'idle' \| 'streaming' \| 'success' \| 'error'` | 4-state machine, progressive-render friendly    |
+| `error`  | `Error \| null`                                 | Surfaced if the stream throws (excluding aborts) |
+| `cancel` | `() => void`                                    | Aborts the in-flight stream                     |
+| `reset`  | `() => void`                                    | Cancels + clears `items` and `error`            |
+
+The hook re-streams whenever the query args change (keyed via `JSON.stringify({ query })`). Unmount aborts cleanly via the cleanup function; `AbortError` is swallowed so consumers don't see noise on cancel.
+
+> 💡 SWR streaming hooks have an **identical** shape — the streaming hook body is framework-agnostic React code with no React Query / SWR coupling.
+
+### ♾️ `useInfiniteQuery` for paginated streaming
+
+When an operation declares **both** `x-return-async-enumerable: true` **and** a response schema that is an `allOf` referencing a pagination wrapper (`PaginationResult` / `PaginatedResult` / `PagedResult`), the generator emits two extra artifacts alongside the streaming method:
+
+1. **Non-streaming client companion** `<methodName>Page` — same path/query params plus a synthesized `headers?: { 'x-continuation'?: string }` parameter. Returns `Promise<<MethodName>PageResult>` whose `ok` arm carries `data: PaginationResult<Item>`.
+2. **`useXxxInfinite` hook** — calls `useInfiniteQuery`, threads the previous page's `continuationToken` back through the `x-continuation` header on `fetchNextPage`, and reads `getNextPageParam: (lastPage) => lastPage.continuationToken ?? undefined`.
+
+```typescript
+const {
+  data,
+  hasNextPage,
+  fetchNextPage,
+  isFetchingNextPage,
+} = useListItemPagesInfinite({ pageSize: 50 });
+
+// data.pages is PaginationResult<Item>[]
+const items = data?.pages.flatMap((p) => p.items) ?? [];
+```
+
+The query-key factory gains a `<methodName>Infinite` entry so its cache lives under the segment's `all` prefix:
+
+```typescript
+itemsKeys.listItemPagesInfinite({ pageSize: 50 })
+// → ['items', 'listItemPagesInfinite', { pageSize: 50 }]
 ```
 
 ## 🔢 Enum Styles
@@ -873,7 +971,7 @@ if (!parsed.success) {
 
 ## 📦 NPM Package Scaffolding
 
-The `--scaffold` flag generates `package.json` and `tsconfig.json`, making the output a ready-to-use npm package:
+The `--scaffold` flag generates `package.json`, `tsconfig.json`, and an auto-generated `README.md`, making the output a ready-to-use npm package:
 
 ```bash
 atc-rest-api-gen generate client-typescript -s api.yaml -o ./my-api-client \
@@ -882,9 +980,53 @@ atc-rest-api-gen generate client-typescript -s api.yaml -o ./my-api-client \
 
 Dependencies are added conditionally:
 - `axios` (if `--client-type Axios`)
-- `zod` (if `--zod`)
+- `zod` (if `--zod` or `--zod-runtime-validate`)
 - `@tanstack/react-query` + `react` as peer deps (if `--hooks ReactQuery`)
+- `swr` + `react` as peer deps (if `--hooks Swr`)
+- `@microsoft/signalr` (if the spec declares `x-signalr-hubs`)
+- `msw` as dev dependency (if `--msw`)
 - `@types/react` as dev dependency (if hooks enabled)
+
+### Auto-generated `README.md`
+
+A consumer-facing `README.md` ships alongside the package with:
+- Quick-start (including the `ApiProvider` wrap when hooks are on)
+- Auth configuration snippet (`getAccessToken`)
+- List of generated clients + sample call sites
+- The exact regen command (echoed back from the CLI invocation)
+
+### Dual ESM / CJS output
+
+The scaffolded `package.json` ships with both module systems:
+
+- `main` → CJS bundle (`dist/cjs/index.js`)
+- `module` → ESM bundle (`dist/index.js`)
+- `types` → shared `.d.ts` (`dist/index.d.ts`)
+- `exports` map with `import` / `require` / `types` / `default` conditions
+
+The scaffold writes a sibling `tsconfig.cjs.json` (extends the base) plus a post-build step that drops `dist/cjs/package.json` with `"type": "commonjs"` so Node resolves CJS correctly under the root's `"type": "module"`.
+
+```jsonc
+// package.json — abridged
+{
+  "type": "module",
+  "main": "./dist/cjs/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/cjs/index.js",
+      "default": "./dist/index.js"
+    }
+  }
+}
+```
+
+### Stricter scaffolded `tsconfig`
+
+The generated `tsconfig.json` ships with explicit `"lib": ["ES2020", "DOM"]`, every strictness flag enabled, and a JSONC comment documenting why `skipLibCheck` is set the way it is. Known strict-mode failure modes — `TS2307` (missing `mocks/index.ts` barrel) and `TS7022` / `TS2448` (self-referencing Zod schemas) — have dedicated unit and scenario coverage.
 
 ## 🔒 Readonly vs. Mutable Models
 
@@ -905,6 +1047,283 @@ export interface User {
   id: string;
   firstName: string;
   lastName: string;
+}
+```
+
+## 🔁 `readOnly` / `writeOnly` Schema Split
+
+OpenAPI lets schemas mark individual properties as `readOnly: true` (server-set, omitted from requests) or `writeOnly: true` (request-only, never returned). The generator honors this by emitting **two** TypeScript interfaces per affected schema:
+
+- `<Name>` — response shape, drops `writeOnly` props
+- `<Name>Writable` — request shape, drops `readOnly` props (used in body parameters)
+
+```yaml
+# User schema with markers
+User:
+  type: object
+  properties:
+    id: { type: string, format: uuid, readOnly: true }
+    email: { type: string }
+    password: { type: string, writeOnly: true }
+```
+
+Generated:
+
+```typescript
+export interface User {
+  readonly email: string;
+  // No `id` for write side; no `password` for read side
+}
+
+export interface UserWritable {
+  readonly email: string;
+  readonly password: string;
+}
+```
+
+Client method signatures route request bodies to `<Name>Writable` automatically; per-op result types keep the canonical `<Name>` for response data. React Query mutation hooks mirror the client behavior for body types.
+
+> 💡 The `Writable` suffix is intentional — it avoids colliding with explicit `*Request` schemas that real specs commonly declare side-by-side with the model.
+
+## 🪪 Branded ID Types (`--branded-ids`)
+
+The `--branded-ids` flag emits nominal types for `string + format: uuid` properties whose name ends in `Id`:
+
+```bash
+atc-rest-api-gen generate client-typescript -s api.yaml -o ./src/api --branded-ids
+```
+
+Generated `types/BrandedIds.ts`:
+
+```typescript
+export type PetId = string & { readonly __brand: 'PetId' };
+export type UserId = string & { readonly __brand: 'UserId' };
+```
+
+Brands flow through:
+- **Model interfaces** — `interface Pet { readonly id: PetId; ... }`
+- **Client path params** — `getPet(petId: PetId)`
+- **Hook signatures** — `useGetPet(petId: PetId)` (React Query) and `useGetPetSwr(petId)` (SWR streaming)
+- **Query key factories** — keys carry the branded type
+
+Result: `getPet(userId)` becomes a **compile-time** error, not a runtime mystery.
+
+```typescript
+const petId = 'abc-123' as PetId;          // explicit cast at boundaries
+const userId = 'def-456' as UserId;
+
+api.pets.getPet(petId);   // ✅ ok
+api.pets.getPet(userId);  // ❌ TS2345: Argument of type 'UserId' is not assignable to 'PetId'
+```
+
+> 💡 Use `crypto.randomUUID() as PetId` (or a constructor helper) at the boundary where strings enter your application. Inside the app, the brand catches mistakes for free.
+
+## 🔍 Runtime Zod Validation (`--zod-runtime-validate`)
+
+The `--zod-runtime-validate` flag wires emitted Zod schemas into the response parse path. When the server payload diverges from the spec, the client surfaces a `schemaMismatch` arm instead of silently passing bad data downstream:
+
+```bash
+atc-rest-api-gen generate client-typescript -s api.yaml -o ./src/api --zod-runtime-validate
+```
+
+(Implies `--zod` — schemas are required for runtime validation.)
+
+```typescript
+const result = await api.pets.getPet(petId);
+
+switch (result.status) {
+  case 'ok':
+    // result.data: Pet (already validated against PetSchema)
+    break;
+  case 'schemaMismatch':
+    // result.issues: ZodIssue[]
+    // result.data: unknown (the raw payload)
+    console.error('Spec drift detected:', result.issues);
+    break;
+  case 'notFound':
+    // ...
+}
+```
+
+### Strict mode toggle
+
+`ApiClient` exposes `setStrictMode(true)` so dev and staging builds throw on mismatch (immediate developer feedback), while prod logs to console and continues:
+
+```typescript
+if (import.meta.env.DEV) {
+  apiClient.setStrictMode(true);
+}
+```
+
+> 💡 This is unique to this generator — neither orval nor hey-api/openapi-ts nor kubb wires Zod into the response path automatically. Spec-drift detection comes for free as soon as the flag is on.
+
+## 🎭 `useSuspenseQuery` Mode (`--hooks-mode`)
+
+By default, `--hooks ReactQuery` emits `useQuery` calls. The `--hooks-mode` flag controls which React Query primitive is used:
+
+```bash
+# Default — Standard useQuery
+atc-rest-api-gen generate client-typescript -s api.yaml -o ./src/api --hooks ReactQuery
+
+# useSuspenseQuery only — Suspense-boundary friendly
+atc-rest-api-gen generate client-typescript -s api.yaml -o ./src/api \
+  --hooks ReactQuery --hooks-mode Suspense
+
+# Both — canonical hook + `*Suspense` sibling for every query op
+atc-rest-api-gen generate client-typescript -s api.yaml -o ./src/api \
+  --hooks ReactQuery --hooks-mode Both
+```
+
+| Mode       | useQuery import     | Options type             | `enabled` guard | Hook names                       |
+|------------|---------------------|--------------------------|-----------------|----------------------------------|
+| `Standard` | `useQuery`          | `UseQueryOptions`        | Yes             | `useGetPet`                      |
+| `Suspense` | `useSuspenseQuery`  | `UseSuspenseQueryOptions`| No (incompatible) | `useGetPet`                    |
+| `Both`     | both                | both                     | only on standard | `useGetPet` + `useGetPetSuspense` |
+
+Mutations (`useMutation`) are unchanged regardless of mode — suspense doesn't apply to writes. Streaming hooks (`useXxxStream`) keep their custom state machine.
+
+## 🌐 Multiple Servers
+
+When the OpenAPI spec declares two or more `servers:` entries, the generator emits `servers/Servers.ts` with a typed const and a `ServerName` keyof union:
+
+```yaml
+servers:
+  - url: https://api.example.com/v1
+    description: production
+  - url: https://staging.api.example.com/v1
+    description: staging
+```
+
+Generated:
+
+```typescript
+// servers/Servers.ts
+export const Servers = {
+  production: 'https://api.example.com/v1',
+  staging: 'https://staging.api.example.com/v1',
+} as const;
+
+export type ServerName = keyof typeof Servers;
+```
+
+Consumer usage:
+
+```typescript
+const api = new ApiService(Servers.production, { /* options */ });
+// new ApiService(Servers.staging, ...)
+//                ^^^^^^^^^^^^^^^^ typo here → TS error
+```
+
+Server-URL `{variable}` placeholders resolve to their declared `default`. Keys come from `description` via camelCase (with collision suffixing) or fall back to `server1`, `server2`, … when missing. **Single-server specs skip this emission entirely** — the existing single-`baseUrl` ctor argument pattern stays intact.
+
+## 📨 Webhook Callbacks (Operation `callbacks:`)
+
+OpenAPI's operation-level `callbacks:` blocks describe API → consumer push notifications. When present, the generator emits typed payload aliases under `webhooks/Webhooks.ts`:
+
+```yaml
+paths:
+  /subscriptions:
+    post:
+      operationId: createSubscription
+      callbacks:
+        onEvent:
+          '{$request.body#/callbackUrl}':
+            post:
+              requestBody:
+                content:
+                  application/json:
+                    schema:
+                      $ref: '#/components/schemas/EventPayload'
+              responses: { '200': { description: ok } }
+```
+
+Generated:
+
+```typescript
+// webhooks/Webhooks.ts
+import type { EventPayload } from '../models';
+
+export type CreateSubscriptionOnEventPayload = EventPayload;
+```
+
+Consumers writing a webhook handler get a typed `req.body as CreateSubscriptionOnEventPayload` shape without redeclaring it. Inline (non-`$ref`) callback bodies are skipped — they have no canonical name to alias.
+
+> 💡 This is distinct from the OpenAPI 3.1 `webhooks:` root element. See [[Working with Webhooks]] for that (server-side) flavor.
+
+## 🔌 SignalR Hub Hooks (`x-signalr-hubs`)
+
+The doc-level vendor extension `x-signalr-hubs` declares typed SignalR hubs. When present, the generator emits one `use<HubKey>Hub.ts` per declared hub under `hubs/`, plus a `hubs/index.ts` barrel that's wired into the root `api/index.ts`.
+
+```yaml
+# OpenAPI doc root
+x-signalr-hubs:
+  notifications:
+    url: /hubs/notifications
+    events:
+      - name: SystemNotification
+        payload: '#/components/schemas/SystemNotification'
+      - name: UserActivity
+        payload: '#/components/schemas/UserActivityEvent'
+```
+
+> ⚠️ `payload` is a **plain string** containing the schema ref path (`#/components/schemas/<Name>`), not a `$ref:` object. The generator extracts the last path segment as the TypeScript type name. Events without a `payload` get an `unknown` parameter type.
+
+Generated hook:
+
+```typescript
+const { connectionState, isConnected, connect, disconnect } = useNotificationsHub({
+  onSystemNotification: (event) => {
+    // event is fully typed as SystemNotification
+    toast.info(event.message);
+  },
+  onUserActivity: (event) => {
+    // event is fully typed as UserActivityEvent
+    console.log(event.actorId, event.action);
+  },
+});
+```
+
+- Uses `@microsoft/signalr`'s `HubConnectionBuilder` with `withAutomaticReconnect()`
+- StrictMode-safe (only mutates state when the active connection ref hasn't been replaced)
+- URL composes with `ApiClient.baseUrl` from the `ApiProvider` context — same environment wiring as the rest of the generated client
+- Events without a `payload` ref type as `unknown`
+- Tears down in `useEffect` cleanup
+
+> 💡 No other OpenAPI TypeScript generator emits this. The Showcase app uses a hand-written `useNotificationHub.ts` today — migrating it to the generated equivalent is on the follow-up list.
+
+## 🎭 Discriminated `oneOf` / `anyOf` Unions
+
+When a schema uses `oneOf` or `anyOf` (with or without `discriminator`), the generator emits a parent union type so TypeScript narrows correctly:
+
+```yaml
+Payment:
+  oneOf:
+    - $ref: '#/components/schemas/CreditCard'
+    - $ref: '#/components/schemas/BankTransfer'
+    - $ref: '#/components/schemas/PayPal'
+  discriminator:
+    propertyName: type
+```
+
+Generated:
+
+```typescript
+export interface CreditCard { type: 'credit_card'; /* ... */ }
+export interface BankTransfer { type: 'bank_transfer'; /* ... */ }
+export interface PayPal { type: 'paypal'; /* ... */ }
+
+export type Payment = CreditCard | BankTransfer | PayPal;
+```
+
+Each leaf gets its discriminator key narrowed to a literal type so consumers can write:
+
+```typescript
+function describe(payment: Payment): string {
+  switch (payment.type) {
+    case 'credit_card': return `Card ending in ${payment.last4}`;
+    case 'bank_transfer': return `Bank ${payment.routingNumber}`;
+    case 'paypal': return `PayPal ${payment.accountEmail}`;
+  }
 }
 ```
 
@@ -951,6 +1370,8 @@ await connection.start();
 ```
 
 > 💡 See the [[Showcase Demo]] React app for a complete SignalR integration example with connect/disconnect lifecycle management and topic-based subscriptions.
+>
+> ✨ **New:** if your spec declares the `x-signalr-hubs` vendor extension, the generator now emits typed `useNotificationsHub` / `useXxxHub` hooks automatically — see [SignalR Hub Hooks (`x-signalr-hubs`)](#-signalr-hub-hooks-x-signalr-hubs) above.
 
 ## 🔄 npm Script for Re-generation
 

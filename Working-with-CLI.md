@@ -261,11 +261,15 @@ atc-rest-api-gen generate client-typescript -s <PATH> -o <PATH> [options]
 | `--options <PATH>`     | Path to `ApiGeneratorOptions.json` (auto-discovered if not specified)   |             |
 | `--enum-style <STYLE>` | Enum generation style: `Union` or `Enum`                               | `Union`     |
 | `--client-type <TYPE>` | HTTP client library: `Fetch` or `Axios`                                | `Fetch`     |
-| `--hooks <STYLE>`      | Hook generation: `None` or `ReactQuery`                                | `None`      |
+| `--hooks <STYLE>`      | Hook generation: `None`, `ReactQuery`, or `Swr`                        | `None`      |
+| `--hooks-mode <MODE>`  | React Query variant: `Standard`, `Suspense`, or `Both`                 | `Standard`  |
 | `--naming-strategy`    | Property casing: `CamelCase`, `Original`, or `PascalCase`              | `CamelCase` |
 | `--convert-dates`      | Map `date`/`date-time` to native `Date` type with auto-serialization   |             |
 | `--no-readonly`        | Omit `readonly` modifier from model properties                         |             |
 | `--zod`                | Generate Zod validation schemas alongside models and enums             |             |
+| `--zod-runtime-validate` | Validate response payloads against Zod at runtime; adds `schemaMismatch` arm. Implies `--zod` |             |
+| `--branded-ids`        | Emit nominal types for `string + format: uuid` properties ending in `Id` |             |
+| `--msw`                | Generate Mock Service Worker handlers for frontend testing             |             |
 | `--scaffold`           | Generate `package.json` and `tsconfig.json` for npm package            |             |
 | `--package-name`       | Override package name (default: derived from OpenAPI `info.title`)     |             |
 | `--package-version`    | Override package version                                                | `0.1.0`     |
@@ -306,6 +310,24 @@ atc-rest-api-gen generate client-typescript \
   -s api.yaml \
   -o ./src/api \
   --convert-dates --no-readonly
+
+# 🪪 Branded IDs + runtime Zod validation — compile-time + runtime safety
+atc-rest-api-gen generate client-typescript \
+  -s api.yaml \
+  -o ./src/api \
+  --branded-ids --zod-runtime-validate --hooks ReactQuery
+
+# 🎭 Suspense-boundary friendly — useSuspenseQuery only
+atc-rest-api-gen generate client-typescript \
+  -s api.yaml \
+  -o ./src/api \
+  --hooks ReactQuery --hooks-mode Suspense
+
+# 🧪 MSW handlers + hooks — for tests and storybook
+atc-rest-api-gen generate client-typescript \
+  -s api.yaml \
+  -o ./src/api \
+  --msw --hooks ReactQuery
 
 # 👀 Dry run — preview counts without writing files
 atc-rest-api-gen generate client-typescript \
