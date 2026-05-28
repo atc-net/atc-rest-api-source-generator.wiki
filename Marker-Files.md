@@ -110,7 +110,7 @@ Configuration for server domain handler scaffold generation. Creates stub implem
 | `validateSpecificationStrategy` | `enum`    | `"Strict"` | OpenAPI specification validation level (see [Validation Strategies](#-validation-strategies)) |
 | `includeDeprecated`             | `boolean` | `false`    | Include deprecated operations in generated handlers                                           |
 | `namespace`                     | `string?` | `null`     | Custom namespace prefix for handler implementations (`null` = auto-detect from project name)  |
-| `contractsNamespace`            | `string?` | `null`     | Explicit namespace of the contracts project containing generated handlers/parameters/results. Auto-discovered from sibling `.atc-rest-api-server` marker if not specified |
+| `contractsNamespace`            | `string?` | `null`     | Explicit namespace of the contracts project containing generated handlers/parameters/results. Default `null` auto-discovers the contracts namespace by matching the Domain project's directory name to its `<Name>.Contracts` sibling (e.g. `Foo.Api.Domain` → `Foo.Api.Contracts`). Required in monorepos with multiple `Api.Contracts` siblings when the directory-name convention isn't followed — otherwise the generator emits `ATC_API_GEN011` and refuses to generate. |
 | `removeNamespaceGroupSeparatorInGlobalUsings` | `boolean` | `false` | Remove blank lines between namespace groups in generated GlobalUsings.cs              |
 
 ### 📁 Handler Options
@@ -139,7 +139,7 @@ Configuration for server domain handler scaffold generation. Creates stub implem
 }
 ```
 
-> 💡 **Tip**: When your Domain and Contracts projects have different namespaces (e.g., Domain is `MyApp.Api.Domain` but Contracts is `Contoso.IoT.Api.Contracts`), the generator auto-discovers the contracts namespace from the sibling `.atc-rest-api-server` marker file. If auto-discovery fails, use `contractsNamespace` to explicitly specify it:
+> 💡 **Tip**: When your Domain and Contracts projects have different namespaces (e.g., Domain is `MyApp.Api.Domain` but Contracts is `Contoso.IoT.Api.Contracts`), the generator auto-discovers the contracts namespace by looking for a sibling whose directory name matches the Domain's name with `.Domain` replaced by `.Contracts`. If your projects don't follow that convention — or if your monorepo has multiple `Api.Contracts` siblings — set `contractsNamespace` explicitly:
 >
 > ```json
 > {
@@ -148,6 +148,8 @@ Configuration for server domain handler scaffold generation. Creates stub implem
 >   "subFolderStrategy": "FirstPathSegment"
 > }
 > ```
+>
+> In monorepos with two or more `*.Api.Contracts` projects side-by-side (e.g. `Foo.Api.Contracts` + `Bar.Api.Contracts`), make sure each Domain project's directory name pairs with its Contracts sibling (`Foo.Api.Domain` ↔ `Foo.Api.Contracts`, `Bar.Api.Domain` ↔ `Bar.Api.Contracts`). If the convention can't be followed, set `contractsNamespace` explicitly — otherwise the generator emits `ATC_API_GEN011` and refuses to generate rather than silently picking the wrong sibling.
 
 ---
 

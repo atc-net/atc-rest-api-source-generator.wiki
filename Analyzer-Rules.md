@@ -41,6 +41,8 @@ Rules related to code generation errors and warnings.
 | ATC_API_GEN007 | ⚠️ Warning | Output directory not specified            |
 | ATC_API_GEN008 | ❌ Error   | Endpoint injection generation error       |
 | ATC_API_GEN009 | ⚠️ Warning | No endpoints found for endpoint injection |
+| ATC_API_GEN010 | ℹ️ Info     | Generation summary                        |
+| ATC_API_GEN011 | ❌ Error   | Contracts namespace cannot be auto-detected — multiple sibling `.atc-rest-api-server` markers exist and none match the `<X>.Domain ↔ <X>.Contracts` directory-name convention. Set `contractsNamespace` explicitly in `.atc-rest-api-server-handlers`. |
 
 ---
 

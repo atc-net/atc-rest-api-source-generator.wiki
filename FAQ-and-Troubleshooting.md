@@ -307,6 +307,26 @@ public partial record MyModel
 }
 ```
 
+#### ❔ Why does my Domain project compile against the wrong contracts namespace in a monorepo? (CS0234)
+
+If you have **multiple** `*.Api.Contracts` projects side-by-side in the same `src/` directory (e.g. `Foo.Api.Contracts` + `Bar.Api.Contracts`), the auto-detection used by the Domain generator depends on the directory-name convention `<X>.Domain ↔ <X>.Contracts`. So `Foo.Api.Domain` looks for a sibling named `Foo.Api.Contracts`, and `Bar.Api.Domain` looks for `Bar.Api.Contracts`.
+
+If the directory names don't follow this convention — or if you see a build error like
+`CS0234: The type or namespace name 'Generated' does not exist in the namespace '<wrong namespace>'`
+— set `contractsNamespace` explicitly in `.atc-rest-api-server-handlers`:
+
+```json
+{
+  "namespace": "MyApp.GithubGateway.Api.Domain",
+  "contractsNamespace": "MyApp.GithubGateway.Api.Contracts",
+  "subFolderStrategy": "FirstPathSegment"
+}
+```
+
+The generator emits `ATC_API_GEN011` when it sees multiple sibling markers and can't disambiguate via the convention — that diagnostic is your signal to set `contractsNamespace`.
+
+> **Note on upgrade**: if a previous (buggy) generator version wrote stale `global using OtherProject.Generated.*;` lines into your project's `GlobalUsings.cs`, the first build after upgrading will still fail (the compiler sees the old file before the helper rewrites it); the second build succeeds because the helper now prunes those stale entries on each run.
+
 ---
 
 ## 🆘 Getting Help
