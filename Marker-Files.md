@@ -26,6 +26,8 @@ Configuration for server-side code generation including models, parameters, resu
 | `namespace`                                   | `string?` | `null`     | Custom namespace prefix (`null` = auto-detect from project name)                                 |
 | `useServersBasePath`                          | `boolean` | `true`     | Extract base path from OpenAPI `servers[0].url` and prepend to routes (e.g., `/api/v1/accounts`) |
 | `removeNamespaceGroupSeparatorInGlobalUsings` | `boolean` | `false`    | Remove blank lines between namespace groups in generated GlobalUsings.cs                         |
+| `includePaths`                                | `string[]?` | `null`   | Glob patterns for paths to include. When set, only operations whose path matches at least one pattern are generated (e.g., `["/pets/**", "/users/**"]`) |
+| `excludePaths`                                | `string[]?` | `null`   | Glob patterns for paths to exclude. Applied after `includePaths`; operations matching any pattern are removed (e.g., `["/internal/**"]`)               |
 
 ### 📁 Organization Options
 
@@ -61,6 +63,7 @@ Configuration for server-side code generation including models, parameters, resu
 | `generateWebhooks`       | `boolean` | `true`        | Generate webhook handlers, parameters, results, and endpoints when OpenAPI spec contains webhooks                       |
 | `webhookBasePath`        | `string`  | `"/webhooks"` | Base path for webhook endpoint registration                                                                             |
 | `multiPartConfiguration` | `object?` | `null`        | Configuration for multi-part OpenAPI specification support (auto-discovery with `ErrorOnDuplicate` strategy by default) |
+| `inlineParameterEnums`   | `enum`    | `"Enum"`      | How to generate an inline `enum` declared directly on a path/query/header parameter (see [Inline Parameter Enum Modes](#-inline-parameter-enum-modes)) |
 
 ### 🏥 Health Check Options
 
@@ -167,6 +170,8 @@ Configuration for client-side code generation including HTTP client and models.
 | `namespace`                                   | `string?` | `null`     | Custom namespace prefix (`null` = auto-detect from project name)                                            |
 | `useServersBasePath`                          | `boolean` | `true`     | Extract base path from OpenAPI `servers[0].url` and prepend to HTTP request URLs (e.g., `/api/v1/accounts`) |
 | `removeNamespaceGroupSeparatorInGlobalUsings` | `boolean` | `false`    | Remove blank lines between namespace groups in generated GlobalUsings.cs                                    |
+| `includePaths`                                | `string[]?` | `null`   | Glob patterns for paths to include. When set, only operations whose path matches at least one pattern are generated (e.g., `["/pets/**", "/users/**"]`)     |
+| `excludePaths`                                | `string[]?` | `null`   | Glob patterns for paths to exclude. Applied after `includePaths`; operations matching any pattern are removed (e.g., `["/internal/**"]`)                     |
 
 ### 📱 Client Options
 
@@ -215,6 +220,17 @@ Configuration for client-side code generation including HTTP client and models.
 | `"None"`             | No sub-folders - all types in root folder                                                         |
 | `"FirstPathSegment"` | **(Default for server contracts)** Group by first URL path segment (e.g., `/pets/{id}` → `Pets/`) |
 | `"OpenApiTag"`       | Group by OpenAPI operation tag                                                                    |
+
+### 🔢 Inline Parameter Enum Modes
+
+Controls how an inline `enum` declared directly on a path/query/header parameter (i.e. `type: string, enum: [...]` with no `$ref`) is generated. Server contracts only.
+
+| Value      | Description                                                                                                                              |
+|------------|------------------------------------------------------------------------------------------------------------------------------------------|
+| `"Enum"`   | **(Default)** Generate a named C# enum type for the parameter (type-safe contract)                                                       |
+| `"String"` | Generate the parameter as a plain `string` (pre-`1.0.252` behavior). Use this to keep existing handlers/services written against the old string shape compiling |
+
+> 💡 **Tip**: `inlineParameterEnums: "String"` is an escape hatch for the source-breaking change introduced in `1.0.252`. New projects should keep the default `"Enum"` for stronger typing.
 
 ### 📦 Package Modes
 
@@ -321,3 +337,4 @@ The `httpClientName` property controls the name used with `IHttpClientFactory`. 
 - Use `subFolderStrategy: "FirstPathSegment"` for REST APIs organized by resource, or `"OpenApiTag"` for APIs organized by domain
 - Enable `generatePartialModels` when you need to add interfaces via `x-implements` or extend models
 - Set `removeNamespaceGroupSeparatorInGlobalUsings: true` if your code style prefers compact GlobalUsings.cs without blank lines between namespace groups (System, Microsoft, etc.)
+- Use `includePaths` / `excludePaths` to generate a subset of a large spec — e.g. split one OpenAPI document across several client projects, each generating only the paths it owns. `excludePaths` is applied after `includePaths`
