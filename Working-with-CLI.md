@@ -260,6 +260,7 @@ atc-rest-api-gen generate client-typescript -s <PATH> -o <PATH> [options]
 |------------------------|-------------------------------------------------------------------------|-------------|
 | `--options <PATH>`     | Path to `ApiGeneratorOptions.json` (auto-discovered if not specified)   |             |
 | `--enum-style <STYLE>` | Enum generation style: `Union` or `Enum`                               | `Union`     |
+| `--enum-runtime-values` | For Union enums, also emit a runtime `{EnumName}Values` const array (`as const`) | |
 | `--client-type <TYPE>` | HTTP client library: `Fetch` or `Axios`                                | `Fetch`     |
 | `--hooks <STYLE>`      | Hook generation: `None`, `ReactQuery`, or `Swr`                        | `None`      |
 | `--hooks-mode <MODE>`  | React Query variant: `Standard`, `Suspense`, or `Both`                 | `Standard`  |

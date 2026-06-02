@@ -20,6 +20,7 @@ atc-rest-api-gen generate client-typescript -s api.yaml -o ./src/api
 | `-o`, `--output`        | Output directory for generated TypeScript files                  | Required    |
 | `--options`             | Path to `ApiGeneratorOptions.json` (auto-discovered if omitted)  |             |
 | `--enum-style`           | Enum generation style: `Union` or `Enum`                         | `Union`     |
+| `--enum-runtime-values`  | For Union enums, also emit a runtime `{EnumName}Values` const array (`as const`) | |
 | `--client-type`          | HTTP client library: `Fetch` or `Axios`                          | `Fetch`     |
 | `--hooks`                | Hook generation: `None`, `ReactQuery`, or `Swr`                  | `None`      |
 | `--hooks-mode`           | React Query variant: `Standard`, `Suspense`, or `Both`           | `Standard`  |
@@ -880,6 +881,33 @@ export enum UserRole {
 ```
 
 Use this style if you prefer `UserRole.Admin` syntax or need reverse lookups.
+
+### Runtime values for Union enums (`--enum-runtime-values`)
+
+A Union type is erased at compile time, so there is no runtime list to iterate — populating a `<select>` from the enum means hand-maintaining a parallel array (which drifts). Add `--enum-runtime-values` to emit a tree-shakeable `{EnumName}Values` const array beside the type:
+
+```bash
+atc-rest-api-gen generate client-typescript -s api.yaml -o ./src/api --enum-runtime-values
+```
+
+```typescript
+/** User's role in the system */
+export type UserRole = 'Admin' | 'Manager' | 'Employee' | 'Guest';
+
+export const UserRoleValues = ['Admin', 'Manager', 'Employee', 'Guest'] as const;
+```
+
+The type declaration is unchanged (so IDE hover and existing imports are unaffected); the const is purely additive and re-exported from `enums/index.ts`. Use it to drive UI lists:
+
+```tsx
+<select>
+  {UserRoleValues.map((role) => (
+    <option key={role} value={role}>{role}</option>
+  ))}
+</select>
+```
+
+The flag only affects `--enum-style Union`. With `--enum-style Enum` it has no effect — TypeScript enums already expose `Object.values(UserRole)`. If you use `--zod`, the generated `UserRoleSchema.options` provides the same runtime list (plus validation), so `--enum-runtime-values` is mainly for consumers who want runtime values without a Zod dependency.
 
 ## 📛 Naming Strategies
 
