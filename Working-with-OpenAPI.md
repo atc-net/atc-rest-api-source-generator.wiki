@@ -914,12 +914,14 @@ components:
 
 ```csharp
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "kind")]
-[JsonDerivedType(typeof(EmailNotification), "email_notification")]
-[JsonDerivedType(typeof(SmsNotification), "sms_notification")]
+[JsonDerivedType(typeof(EmailNotification), "EmailNotification")]
+[JsonDerivedType(typeof(SmsNotification), "SmsNotification")]
 public abstract record Notification;
 ```
 
 > 💡 **Tip**: Auto-detection picks the first common required `string` property across all variants. If you want to control which property is used, add an explicit `discriminator` block.
+
+> 💡 **Discriminator values**: Without an explicit `discriminator.mapping`, the discriminator value for each variant is the **verbatim schema name** (e.g. `EmailNotification`), following the OpenAPI implicit-mapping convention and System.Text.Json's default. Add a `mapping` block if your API uses different wire values.
 
 #### Union Type (No Discriminator)
 

@@ -43,6 +43,8 @@ Rules related to code generation errors and warnings.
 | ATC_API_GEN009 | ⚠️ Warning | No endpoints found for endpoint injection |
 | ATC_API_GEN010 | ℹ️ Info     | Generation summary                        |
 | ATC_API_GEN011 | ❌ Error   | Contracts namespace cannot be auto-detected — multiple sibling `.atc-rest-api-server` markers exist and none match the `<X>.Domain ↔ <X>.Contracts` directory-name convention. Set `contractsNamespace` explicitly in `.atc-rest-api-server-handlers`. |
+| ATC_API_GEN012 | ⚠️ Warning | A hand-written handler shadows a leftover scaffolded stub of the same name; the user handler is registered — delete the stub |
+| ATC_API_GEN013 | ⚠️ Warning | Marker file could not be parsed; default configuration was used — fix the JSON to apply your settings |
 
 ---
 
@@ -154,6 +156,7 @@ Rules validating schema definitions in OpenAPI specifications.
 | ATC_API_SCH011 | ❌ Error   | Array property missing items specification                       |
 | ATC_API_SCH012 | ❌ Error   | Missing key/name for object property                             |
 | ATC_API_SCH013 | ❌ Error   | Schema reference does not exist in components.schemas            |
+| ATC_API_SCH018 | ❌ Error   | Two or more distinct schema names sanitize to the same C# identifier (would produce duplicate types) |
 
 ---
 
