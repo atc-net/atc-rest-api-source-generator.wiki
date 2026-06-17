@@ -186,6 +186,39 @@ requestBody:
               format: binary
 ```
 
+#### 🚨 Cookie Parameters Cause CS0246 or Are Always Null
+
+**Symptoms:**
+- Compilation error: `CS0246: The type or namespace name 'FromCookieAttribute' could not be found`
+- OR cookie parameters appear in the generated `Parameters` record but their values are always `null` at runtime
+
+**Root Cause:**
+
+ASP.NET Core has no `[FromCookie]` attribute. Cookie values cannot be bound via `[AsParameters]` on Minimal API endpoints.
+
+**What the generator does:**
+
+Cookie parameters (`in: cookie`) are included in the generated `Parameters` record as plain properties — no binding attribute is emitted. The `[AsParameters]` model binder will not populate them automatically.
+
+**Solution:**
+
+Read cookie values explicitly in your handler implementation:
+
+```csharp
+public Task<IResult> ExecuteAsync(
+    MyParameters parameters,
+    HttpContext httpContext,
+    CancellationToken cancellationToken)
+{
+    var sessionId = httpContext.Request.Cookies["sessionId"];
+    // use sessionId...
+}
+```
+
+> 💡 The TypeScript client forwards `in: cookie` parameters via the `Cookie` HTTP request header (Node.js environments only — browser `fetch` does not allow setting `Cookie` directly).
+
+---
+
 #### 🚨 IFormFileCollection Cannot Be Assigned to List<IFormFile>
 
 **Symptoms:**

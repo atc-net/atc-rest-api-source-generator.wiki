@@ -12,17 +12,18 @@ All rule IDs follow the pattern: `ATC_API_[CAT][NNN]`
 
 ## 📑 Categories
 
-| Category        | Code | Description                                  |
-|-----------------|------|----------------------------------------------|
-| ⚙️ Generation   | GEN  | Code generation errors and warnings          |
-| 📦 Dependencies | DEP  | Package/assembly dependency requirements     |
-| ✅ Validation   | VAL  | OpenAPI specification parsing and validation |
-| 📝 Naming       | NAM  | Naming convention rules                      |
-| 🔒 Security     | SEC  | Security configuration validation            |
-| 🖥️ Server       | SRV  | Server URL validation                        |
-| 📄 Schema       | SCH  | Schema definition validation                 |
-| 🛤️ Path         | PTH  | Path definition validation                   |
-| 🎯 Operation    | OPR  | Operation definition validation              |
+| Category        | Code   | Description                                  |
+|-----------------|--------|----------------------------------------------|
+| ⚙️ Generation   | GEN    | Code generation errors and warnings          |
+| 📦 Dependencies | DEP    | Package/assembly dependency requirements     |
+| ✅ Validation   | VAL    | OpenAPI specification parsing and validation |
+| 📝 Naming       | NAM    | Naming convention rules                      |
+| 🔒 Security     | SEC    | Security configuration validation            |
+| 🖥️ Server       | SRV    | Server URL validation                        |
+| 📄 Schema       | SCH    | Schema definition validation                 |
+| 🛤️ Path         | PTH    | Path definition validation                   |
+| 🎯 Operation    | OPR    | Operation definition validation              |
+| 📡 Streaming    | STREAM | Streaming feature support diagnostics        |
 
 ---
 
@@ -124,6 +125,7 @@ Rules validating security configuration in OpenAPI specifications.
 | ATC_API_SEC008 | ⚠️ Warning | Path authorize role has incorrect casing vs global section       |
 | ATC_API_SEC009 | ⚠️ Warning | Path authentication scheme has incorrect casing vs global        |
 | ATC_API_SEC010 | ⚠️ Warning | Path has authenticationRequired=false but has roles/schemes      |
+| ATC_API_SEC011 | ℹ️ Info    | `mutualTLS` security scheme declared — generator emits a policy constant; no HTTP client certificate is injected automatically |
 
 ---
 
@@ -156,7 +158,13 @@ Rules validating schema definitions in OpenAPI specifications.
 | ATC_API_SCH011 | ❌ Error   | Array property missing items specification                       |
 | ATC_API_SCH012 | ❌ Error   | Missing key/name for object property                             |
 | ATC_API_SCH013 | ❌ Error   | Schema reference does not exist in components.schemas            |
+| ATC_API_SCH014 | ⚠️ Warning | Multiple non-null types in type array (OpenAPI 3.1)              |
+| ATC_API_SCH015 | ⚠️ Warning | `$ref` with sibling properties detected (OpenAPI 3.1)            |
+| ATC_API_SCH016 | ℹ️ Info    | Schema uses `const` value (JSON Schema 2020-12) — value is noted but not enforced at runtime |
+| ATC_API_SCH017 | ℹ️ Info    | Schema uses `unevaluatedProperties: false` (JSON Schema 2020-12) — silently ignored |
 | ATC_API_SCH018 | ❌ Error   | Two or more distinct schema names sanitize to the same C# identifier (would produce duplicate types) |
+| ATC_API_SCH019 | ⚠️ Warning | `components.mediaTypes` entry wraps an anonymous inline schema — use a named `$ref` instead |
+| ATC_API_SCH020 | ⚠️ Warning | Polymorphic schema has a `discriminator:` block but `propertyName` is absent |
 
 ---
 
@@ -199,6 +207,7 @@ Rules validating operation definitions in OpenAPI specifications.
 | ATC_API_OPR023 | ⚠️ Warning | 404 NotFound response on POST operation is unusual (see note)    |
 | ATC_API_OPR024 | ⚠️ Warning | 409 Conflict response on non-mutating operation (GET/DELETE)     |
 | ATC_API_OPR025 | ⚠️ Warning | 429 TooManyRequests response but no rate limiting configured     |
+| ATC_API_OPR026 | ⚠️ Warning | Parameter declares an unsupported `style`/`explode` combination — falls back to default serialization |
 
 > 💡 **OPR008 Note**: Operations ending with single-item suffixes like `Details`, `Status`, `Settings`, `Statistics`, `Contents`, `Metrics`, `News`, or `Progress` are excluded from this rule, as they return properties of a single entity.
 
@@ -207,6 +216,16 @@ Rules validating operation definitions in OpenAPI specifications.
 > 💡 **OPR008 / OPR009 — opt-in override**: For genuinely ambiguous operationIds (e.g. aggregates like `getTotalDownloads` where the trailing word is plural but the response is a scalar summary), add `x-operation-response-cardinality: single` or `array` on the operation to override the heuristic. See [[Working with OpenAPI#x-operation-response-cardinality-example|x-operation-response-cardinality]].
 
 > 💡 **OPR023 Note**: POST operations with path parameters (e.g., `/devices/{deviceId}/scan`) are excluded from this rule, as the referenced resource might not exist.
+
+---
+
+## 📡 Streaming Rules (STREAM)
+
+Informational diagnostics emitted for streaming-specific OpenAPI features that are partially supported or silently ignored.
+
+| Rule ID              | Severity | Description                                                                              |
+|----------------------|----------|------------------------------------------------------------------------------------------|
+| ATC_API_STREAM001    | ℹ️ Info  | Streaming media type declares `prefixEncoding` — not yet implemented, currently ignored  |
 
 ---
 
