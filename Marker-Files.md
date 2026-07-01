@@ -28,6 +28,7 @@ Configuration for server-side code generation including models, parameters, resu
 | `removeNamespaceGroupSeparatorInGlobalUsings` | `boolean` | `false`    | Remove blank lines between namespace groups in generated GlobalUsings.cs                         |
 | `includePaths`                                | `string[]?` | `null`   | Glob patterns for paths to include. When set, only operations whose path matches at least one pattern are generated (e.g., `["/pets/**", "/users/**"]`) |
 | `excludePaths`                                | `string[]?` | `null`   | Glob patterns for paths to exclude. Applied after `includePaths`; operations matching any pattern are removed (e.g., `["/internal/**"]`)               |
+| `excludeFromCodeCoverage`                     | `boolean` | `false`    | Add `[ExcludeFromCodeCoverage]` alongside `[GeneratedCode]` on every generated type (see [[Working with Code Coverage]])                        |
 
 ### 📁 Organization Options
 
@@ -99,6 +100,8 @@ Configuration for server-side code generation including models, parameters, resu
 
 > 💡 **Tip**: When `useServersBasePath` is `true` and your OpenAPI spec has `servers: [{url: "/api/v1"}]`, endpoints will be registered at `/api/v1/pets` instead of `/pets`.
 
+> 🧪 **Tip**: Set `excludeFromCodeCoverage: true` to keep generated models, endpoints, and DI extensions out of your coverage reports. See [[Working with Code Coverage]].
+
 ---
 
 ## 🛠️ Server Handlers (`.atc-rest-api-server-handlers`)
@@ -115,6 +118,7 @@ Configuration for server domain handler scaffold generation. Creates stub implem
 | `namespace`                     | `string?` | `null`     | Custom namespace prefix for handler implementations (`null` = auto-detect from project name)  |
 | `contractsNamespace`            | `string?` | `null`     | Explicit namespace of the contracts project containing generated handlers/parameters/results. Default `null` auto-discovers the contracts namespace by matching the Domain project's directory name to its `<Name>.Contracts` sibling (e.g. `Foo.Api.Domain` → `Foo.Api.Contracts`). Required in monorepos with multiple `Api.Contracts` siblings when the directory-name convention isn't followed — otherwise the generator emits `ATC_API_GEN011` and refuses to generate. |
 | `removeNamespaceGroupSeparatorInGlobalUsings` | `boolean` | `false` | Remove blank lines between namespace groups in generated GlobalUsings.cs              |
+| `excludeFromCodeCoverage`       | `boolean` | `false`    | Add `[ExcludeFromCodeCoverage]` alongside `[GeneratedCode]` on the generated DI registration (handler scaffolds are never attributed, see [[Working with Code Coverage]]) |
 
 ### 📁 Handler Options
 
@@ -154,6 +158,8 @@ Configuration for server domain handler scaffold generation. Creates stub implem
 >
 > In monorepos with two or more `*.Api.Contracts` projects side-by-side (e.g. `Foo.Api.Contracts` + `Bar.Api.Contracts`), make sure each Domain project's directory name pairs with its Contracts sibling (`Foo.Api.Domain` ↔ `Foo.Api.Contracts`, `Bar.Api.Domain` ↔ `Bar.Api.Contracts`). If the convention can't be followed, set `contractsNamespace` explicitly — otherwise the generator emits `ATC_API_GEN011` and refuses to generate rather than silently picking the wrong sibling.
 
+> 🧪 **Tip**: Set `excludeFromCodeCoverage: true` to keep the generated DI registration out of your coverage reports. Handler scaffolds are never attributed either way — they're your code to test. See [[Working with Code Coverage]].
+
 ---
 
 ## 📱 Client Contracts (`.atc-rest-api-client`)
@@ -172,6 +178,7 @@ Configuration for client-side code generation including HTTP client and models.
 | `removeNamespaceGroupSeparatorInGlobalUsings` | `boolean` | `false`    | Remove blank lines between namespace groups in generated GlobalUsings.cs                                    |
 | `includePaths`                                | `string[]?` | `null`   | Glob patterns for paths to include. When set, only operations whose path matches at least one pattern are generated (e.g., `["/pets/**", "/users/**"]`)     |
 | `excludePaths`                                | `string[]?` | `null`   | Glob patterns for paths to exclude. Applied after `includePaths`; operations matching any pattern are removed (e.g., `["/internal/**"]`)                     |
+| `excludeFromCodeCoverage`                     | `boolean` | `false`    | Add `[ExcludeFromCodeCoverage]` alongside `[GeneratedCode]` on every generated type (see [[Working with Code Coverage]])                        |
 
 ### 📱 Client Options
 
@@ -200,6 +207,8 @@ Configuration for client-side code generation including HTTP client and models.
 ```
 
 > 💡 **Tip**: When `useServersBasePath` is `true`, the generated HTTP client will use URLs like `/api/v1/pets` (matching the server). Set to `false` if your HTTP client base address already includes the path prefix.
+
+> 🧪 **Tip**: Set `excludeFromCodeCoverage: true` to keep the generated client, models, and DI extensions out of your coverage reports. See [[Working with Code Coverage]].
 
 ---
 

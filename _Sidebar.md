@@ -25,6 +25,7 @@
 - ☁️ [[Working with Aspire]]
 - 🛣️ [[Working with Endpoint Definitions]]
 - 📄 [[Working with Multi-Part Specs]]
+- 🧪 [[Working with Code Coverage]]
 
 ## 🌐 Frontend
 
