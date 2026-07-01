@@ -277,7 +277,29 @@ private async Task OnFilesSelected(IReadOnlyList<IBrowserFile> files)
 
 ### 📦 Dependencies & Configuration
 
-*No issues documented yet. Have one to add? [Open an issue](https://github.com/atc-net/atc-rest-api-source-generator/issues)!*
+#### 🚨 NU1903: Microsoft.OpenApi has a known high severity vulnerability
+
+**Symptoms:**
+- NuGet Audit warning on projects referencing `Microsoft.AspNetCore.OpenApi`:
+  > `NU1903: Package 'Microsoft.OpenApi' 2.0.0 has a known high severity vulnerability, https://github.com/advisories/GHSA-v5pm-xwqc-g5wc`
+
+**Root Cause:**
+
+`Microsoft.AspNetCore.OpenApi` (ASP.NET Core's built-in OpenAPI document generator — what `builder.Services.AddOpenApi()` pulls in, typically alongside Scalar or Swagger UI) transitively depends on `Microsoft.OpenApi` 2.0.0. That version is affected by [GHSA-v5pm-xwqc-g5wc](https://github.com/advisories/GHSA-v5pm-xwqc-g5wc) — a stack-overflow denial-of-service triggered by a small OpenAPI document containing a circular schema reference. Fixed in `2.7.5+` (2.x line) or `3.5.4+` (3.x line).
+
+**Fix:**
+
+Pin `Microsoft.OpenApi` to the latest **2.x** release explicitly in the affected project (or in a shared `Directory.Build.props` if several projects are affected):
+
+```xml
+<ItemGroup>
+  <PackageReference Include="Microsoft.OpenApi" Version="2.*" />
+</ItemGroup>
+```
+
+> ⚠️ **Don't jump to 3.x to "fully" fix it.** `Microsoft.OpenApi` 3.0 made `IOpenApiMediaType.Example` (and similar properties) read-only — a breaking API change. `Microsoft.AspNetCore.OpenApi`'s built-in `XmlCommentGenerator` source generator assumes the 2.x (settable) shape and fails to compile with `CS0200: Property or indexer 'IOpenApiMediaType.Example' cannot be assigned to` against 3.x. Stay on the patched 2.x line until `Microsoft.AspNetCore.OpenApi` itself moves to 3.x.
+
+> 💡 Newer projects scaffolded by `atc-rest-api-gen generate server` with a host UI (`Scalar` or `Swagger`) include this pin automatically. If you're on an older scaffold, or added `Microsoft.AspNetCore.OpenApi` yourself, add the pin manually as shown above.
 
 ---
 

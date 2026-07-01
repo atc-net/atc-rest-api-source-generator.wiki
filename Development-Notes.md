@@ -424,6 +424,11 @@ For a complete reference of all diagnostic rules, see [[Analyzer Rules]].
   - `schemaRef.Reference.Id` instead of `schemaRef.Id`
   - `JsonSchemaType` enum instead of string types
 
+- **`sample/` projects are deliberately pinned to `Microsoft.OpenApi` 2.x (2.9.0), not 3.x.** This is separate from — and independent of — the `src/` generator's own `Microsoft.OpenApi` 3.x usage above. `Microsoft.AspNetCore.OpenApi` (ASP.NET Core's built-in OpenAPI generator, used by any sample with a Scalar/Swagger host UI) depends on `Microsoft.OpenApi` 2.0.0, which is vulnerable to [GHSA-v5pm-xwqc-g5wc](https://github.com/advisories/GHSA-v5pm-xwqc-g5wc) (NU1903). The pin lives in `sample/Directory.Build.props` so every sample project resolves to a patched version.
+  - **Do not bump this pin to 3.x** to "match `src/`" — `Microsoft.AspNetCore.OpenApi`'s built-in `XmlCommentGenerator` source generator assumes the 2.x API shape (`IOpenApiMediaType.Example` is settable there; 3.x made it read-only), and fails with `CS0200` against 3.x. See [[FAQ and Troubleshooting#-nu1903-microsoftopenapi-has-a-known-high-severity-vulnerability]] for the consumer-facing version of this.
+  - **If you add a new sample project** that references `Microsoft.AspNetCore.OpenApi` directly, it inherits the pin automatically via `sample/Directory.Build.props` — no per-project action needed. The CLI's project scaffolding (`ProjectScaffoldingService.GenerateHostProjectContent`) applies the equivalent pin to freshly generated consumer projects.
+  - This pin has been silently lost from the working tree before (an uncommitted edit got dropped). If NU1903 warnings reappear across all sample projects, check `sample/Directory.Build.props` first.
+
 ---
 
 ## 📝 Code Style
