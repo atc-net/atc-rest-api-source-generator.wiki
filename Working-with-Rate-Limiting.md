@@ -30,6 +30,19 @@ The generator supports hierarchical rate limiting configuration:
 | `x-ratelimit-partition`        | string  | `global` (default), `ip`, `user`                             |
 | `x-ratelimit-partition-claim`  | string  | Claim used when `partition: user` (default: `sub`)           |
 
+### ✅ Value rules the generator checks for you
+
+Rate limit misconfiguration is easy to write and hard to notice, so the generator reports it at build time rather than letting it surface as a startup crash or a silently missing header. See [[Analyzer Rules]] for the full list.
+
+| Constraint | Why it matters | Rule |
+|------------|----------------|------|
+| `permit-limit` > 0, `window-seconds` > 0, `queue-limit` ≥ 0 | The .NET limiter constructors validate these inside `AddApiRateLimiting`, so a bad value throws at startup and the app never serves a request | `ATC_API_RL005` |
+| Policy names must not collide after sanitization | `logs-read` and `logs_read` both become the constant `LogsRead`, emitting duplicate members that fail to compile | `ATC_API_RL004` |
+| `x-ratelimit-enabled` belongs on an operation | It is the one extension that is *not* inherited — on a path or the document it is ignored | `ATC_API_RL006` |
+| `window-seconds` is meaningless for `concurrency` | That limiter caps simultaneous requests and has no time component | `ATC_API_RL008` |
+
+> **💡 To turn rate limiting off, use `x-ratelimit-enabled: false` — not `x-ratelimit-permit-limit: 0`.** A permit limit of `0` is rejected by the limiter and crashes the app at startup.
+
 ---
 
 ## ⚙️ Rate Limiting Algorithms
@@ -314,6 +327,10 @@ paths:
 
 ## ⏸️ Disabling Rate Limiting
 
+> **⚠️ `x-ratelimit-enabled` is operation-only and is *not* inherited.**
+>
+> Every other `x-ratelimit-*` extension follows the operation → path → document chain. This one does not: only an operation-level declaration produces `.DisableRateLimiting()`. Putting `x-ratelimit-enabled: false` on a path or on the document looks like it exempts everything beneath it, but changes nothing — those endpoints stay rate limited. The generator reports **`ATC_API_RL006`** (Warning) when it sees that. Repeat the extension on each operation that should be exempt.
+
 Disable rate limiting for specific operations:
 
 ```yaml
@@ -487,6 +504,8 @@ ASP.NET Core's rate limiter does **not** add a `Retry-After` header automaticall
 > **⚠️ `sliding` and `concurrency` cannot emit `Retry-After`.** This is a .NET runtime behavior, not a generator limitation — the `SlidingWindowRateLimiter` does not attach a value to its rejection lease. The lease's `MetadataNames` **still lists `"RETRY_AFTER"`**, so it looks available in a debugger — but `TryGetMetadata(MetadataName.RetryAfter, out _)` returns **`false`**, the generated handler's `if` is skipped, and the response is a `429` with **no `Retry-After` header** — silently, even though `x-ratelimit-emit-retry-after` defaults to `true`.
 >
 > **If clients rely on `Retry-After`, use `fixed` or `token-bucket`.** If you need sliding-window smoothing *and* a `Retry-After`, supply a fallback in a [`configure`](#-customizing-the-options-configure-callback) callback (e.g. use the window length when `TryGetMetadata` returns `false`) — but treat it as an approximation, since sliding window does not expose the true time-to-free.
+>
+> You do not have to remember this per policy: the generator reports **`ATC_API_RL007`** (Info) for every policy whose algorithm cannot supply the value while `x-ratelimit-emit-retry-after` is enabled. It is evaluated against the same first-wins policy set that becomes the limiter registrations, so it always names the algorithm actually emitted.
 
 The generator emits that `OnRejected` for you by default:
 

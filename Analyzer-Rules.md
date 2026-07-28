@@ -222,19 +222,32 @@ Rules validating operation definitions in OpenAPI specifications.
 
 ## 🚦 Rate Limiting Rules (RL)
 
-Diagnostics for `x-ratelimit-*` configuration that parses successfully but does not do what the author intended. All three exist because the generator falls back silently, and in each case the silent fallback is the *less* safe behaviour.
+Diagnostics for `x-ratelimit-*` configuration that parses successfully but does not do what the author intended — because the generator, or the runtime underneath it, falls back silently.
 
 | Rule ID       | Severity   | Description                                                                                             |
 |---------------|------------|---------------------------------------------------------------------------------------------------------|
 | ATC_API_RL001 | ⚠️ Warning | Unrecognized `x-ratelimit-partition` value — falls back to `global`, i.e. one shared bucket for all callers |
 | ATC_API_RL002 | ⚠️ Warning | `x-ratelimit-partition-claim` declared where the effective `x-ratelimit-partition` is not `user` — the claim is ignored |
 | ATC_API_RL003 | ⚠️ Warning | One policy name declared with conflicting settings at several sites — the first declaration wins, the rest are ignored |
+| ATC_API_RL004 | ⛔ Error    | Two or more policy names sanitize to the same C# identifier — emits duplicate constants and breaks compilation |
+| ATC_API_RL005 | ⚠️ Warning | A value the limiter rejects (`permit-limit ≤ 0`, `window-seconds ≤ 0`, `queue-limit < 0`) — the app fails to start |
+| ATC_API_RL006 | ⚠️ Warning | `x-ratelimit-enabled` declared at document/path level — only honoured on an operation, so endpoints stay limited |
+| ATC_API_RL007 | ℹ️ Info    | Policy uses `sliding`/`concurrency`, which carry no `Retry-After` value — no header is sent despite the flag |
+| ATC_API_RL008 | ℹ️ Info    | `x-ratelimit-window-seconds` on a `concurrency` policy — the limiter has no time component, so it is ignored |
 
 > ⚠️ **RL001 Note**: a typo such as `x-ratelimit-partition: users` (plural) or `per-user` parses fine and silently degrades to a single global bucket, which is exactly the failure mode partitioning is meant to prevent. Accepted values are `global`, `ip` and `user`, matched case-insensitively.
 
 > 💡 **RL002 Note**: the claim is resolved through the same operation → path → document inheritance as the partition itself, so a document-level claim paired with a path-level `x-ratelimit-partition: user` is valid and does **not** warn. The rule only fires when no operation in the declaration's scope can reach the claim.
 
 > ⚠️ **RL003 Note**: a policy name is the unit of limiter registration in `RateLimiterOptions`, so one name maps to exactly one limiter — it cannot hold two permit limits or two partition strategies. Only settings **explicitly declared** at a site are compared, so re-declaring a policy name on a sub-path without repeating every setting (the idiomatic `# Inherit accounts policy` style) contradicts nothing and does not warn. Fix a real conflict either by using identical values at every site or by splitting into separate policy names — see [[Working with Rate Limiting]].
+
+> ⛔ **RL004 Note**: policy names are converted to constants by splitting on `-`, `_`, `:` and space, then PascalCasing each part — so `logs-read`, `logs_read`, `logs read` and `LogsRead` all become `LogsRead`. Two of them in one spec emit duplicate `const` members in `RateLimitPolicies` and the generated code fails to compile with `CS0102`. This is the same class of problem as `ATC_API_SCH018` for schema names, and it is an Error for the same reason: code generation cannot succeed.
+
+> ⚠️ **RL005 Note**: these values are validated by the .NET limiter constructors, which run inside `AddApiRateLimiting` during DI setup — so an out-of-range value is not a degraded limit, it is an `ArgumentException` at startup and an app that never serves a request. `x-ratelimit-permit-limit: 0` is the common case; to switch rate limiting off use `x-ratelimit-enabled: false` on the operation instead. A non-positive `x-ratelimit-window-seconds` on a `concurrency` policy reports RL008 rather than RL005, because that limiter never reads the window and therefore cannot fail on it.
+
+> ⚠️ **RL006 Note**: unlike every other `x-ratelimit-*` extension, `x-ratelimit-enabled` is **not** inherited — only an operation-level declaration produces `.DisableRateLimiting()`. Putting `x-ratelimit-enabled: false` on a path (or the document) looks like it exempts everything beneath it but changes nothing. Repeat it on each operation that should be exempt.
+
+> ℹ️ **RL007 Note**: only `fixed` and `token-bucket` attach a `Retry-After` value to a rejected lease. `sliding` advertises the `RETRY_AFTER` metadata *name* but never a value, and `concurrency` has no time component at all — so for those two the generated `OnRejected` runs, finds nothing, and returns a `429` with no header even though `x-ratelimit-emit-retry-after` defaults to `true`. This is a .NET runtime behaviour, not a generator limitation. The rule is Info because the flag defaults on, so it reports a trade-off rather than a mistake. It is evaluated against the same first-wins policy set the generator turns into limiter registrations, so it always describes the algorithm actually emitted. See [[Working with Rate Limiting]] for the per-algorithm table and the `configure` fallback.
 
 ---
 
