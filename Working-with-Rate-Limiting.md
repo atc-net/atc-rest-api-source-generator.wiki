@@ -406,7 +406,7 @@ public static IServiceCollection AddApiRateLimiting(
 }
 ```
 
-> `OnRejected` is emitted by default (opt out with `x-ratelimit-emit-retry-after: false`) and `configure` is invoked last — see the 🎛️ Customizing the options and ⏱️ Retry-After sections below for details.
+> `OnRejected` is emitted by default (opt out with `x-ratelimit-emit-retry-after: false`) and `configure` is invoked last — see the 🎛️ Customizing the options and ⏱️ Retry-After sections below for details. Note the handler only produces a `Retry-After` header for `fixed` and `token-bucket` policies; `sliding` and `concurrency` do not carry the value (see ⏱️ Retry-After).
 
 ### 📝 Program.cs Usage
 
@@ -473,7 +473,20 @@ builder.Services.AddApiRateLimiting(options =>
 
 ## ⏱️ Retry-After
 
-ASP.NET Core's rate limiter does **not** add a `Retry-After` header automatically. The fixed-window, sliding-window, and token-bucket limiters attach a `MetadataName.RetryAfter` value to the rejection `Lease`, but nothing turns that metadata into a response header unless `options.OnRejected` reads it and writes it out.
+ASP.NET Core's rate limiter does **not** add a `Retry-After` header automatically, and — just as importantly — **not every algorithm provides a value to emit.** A limiter can only surface `Retry-After` if its rejection `Lease` carries an actual `MetadataName.RetryAfter` *value*; `options.OnRejected` then reads that value and writes the header.
+
+### Which algorithms populate `Retry-After`
+
+| Algorithm      | `MetadataName.RetryAfter` on a rejected lease                                 |
+|----------------|------------------------------------------------------------------------------|
+| `fixed`        | ✅ Value — the window length (a constant "retry after up to N seconds" hint) |
+| `token-bucket` | ✅ Value — the replenishment period until enough tokens are available        |
+| `sliding`      | ❌ `null` — advertises the metadata *name* but never a value                 |
+| `concurrency`  | ❌ None — no time component, so there is nothing to wait for                 |
+
+> **⚠️ `sliding` and `concurrency` cannot emit `Retry-After`.** This is a .NET runtime behavior, not a generator limitation — the `SlidingWindowRateLimiter` does not attach a value to its rejection lease. The lease's `MetadataNames` **still lists `"RETRY_AFTER"`**, so it looks available in a debugger — but `TryGetMetadata(MetadataName.RetryAfter, out _)` returns **`false`**, the generated handler's `if` is skipped, and the response is a `429` with **no `Retry-After` header** — silently, even though `x-ratelimit-emit-retry-after` defaults to `true`.
+>
+> **If clients rely on `Retry-After`, use `fixed` or `token-bucket`.** If you need sliding-window smoothing *and* a `Retry-After`, supply a fallback in a [`configure`](#-customizing-the-options-configure-callback) callback (e.g. use the window length when `TryGetMetadata` returns `false`) — but treat it as an approximation, since sliding window does not expose the true time-to-free.
 
 The generator emits that `OnRejected` for you by default:
 
@@ -490,6 +503,11 @@ The generator emits that `OnRejected` for you by default:
             };
 ```
 
+Two details worth knowing:
+
+- The header is written **only when `TryGetMetadata` succeeds**. For `sliding`/`concurrency` it never does, so the `if` is skipped and no header is added (see the warning above) — the handler is still emitted, it just has nothing to write.
+- For `fixed`/`token-bucket` the value reflects the configured **window / replenishment period** — a conservative "retry after up to N seconds" — and does **not** tick down within the window (a request 55s into a 60s window still reports `60`). If you want a live countdown, do it client-side from the value received.
+
 Opt out at document/path/operation level with `x-ratelimit-emit-retry-after: false`.
 
 **⚠️ Aggregation rule:** `options.OnRejected` can only be assigned once — it is a single, global setting, not something that varies per request or per policy at runtime. `x-ratelimit-emit-retry-after` is still resolved hierarchically per policy like every other `x-ratelimit-*` extension, but the *emission* decision is a single OR across every resolved policy in the spec: the generator emits the `OnRejected` block above if **any** policy ends up with the flag enabled (the default). Because the handler is global, once it's emitted it adds `Retry-After` for 429 responses from every policy, not only the one that opted in. To suppress `Retry-After` entirely, disable the extension on **every** declared policy.
@@ -502,7 +520,7 @@ ASP.NET Core's rate limiter does **not** add any rate-limit response headers aut
 
 | Header                  | Added by                                                                                                                      |
 |-------------------------|-------------------------------------------------------------------------------------------------------------------------------|
-| `Retry-After`           | The generated `OnRejected` handler (see the ⏱️ Retry-After section above); opt out with `x-ratelimit-emit-retry-after: false` |
+| `Retry-After`           | The generated `OnRejected` handler — **`fixed` / `token-bucket` only** (`sliding` / `concurrency` don't carry the value; see ⏱️ Retry-After); opt out with `x-ratelimit-emit-retry-after: false` |
 | `X-RateLimit-Limit`     | Not emitted by ASP.NET Core or by the generator — add it yourself                                                             |
 | `X-RateLimit-Remaining` | Not emitted by ASP.NET Core or by the generator — add it yourself                                                             |
 | `X-RateLimit-Reset`     | Not emitted by ASP.NET Core or by the generator — add it yourself                                                             |
@@ -535,12 +553,14 @@ builder.Services.AddApiRateLimiting(options =>
 
 ### 🎯 Algorithm Selection
 
-| Scenario                      | Recommended Algorithm |
-|-------------------------------|-----------------------|
-| Simple API limits             | `fixed`               |
-| Smoother traffic distribution | `sliding`             |
-| Allow occasional bursts       | `token-bucket`        |
-| Long-running operations       | `concurrency`         |
+| Scenario                      | Recommended Algorithm | Emits `Retry-After`? |
+|-------------------------------|-----------------------|----------------------|
+| Simple API limits             | `fixed`               | ✅ Yes               |
+| Smoother traffic distribution | `sliding`             | ❌ No (value is `null`) |
+| Allow occasional bursts       | `token-bucket`        | ✅ Yes               |
+| Long-running operations       | `concurrency`         | ❌ No (no time window) |
+
+> **💡 Retry-After vs. smoothing is a real trade-off.** `sliding` gives the smoothest distribution but cannot report `Retry-After` (the .NET limiter leaves the value `null`). If clients depend on `Retry-After`, prefer `fixed` or `token-bucket` — both report a window/period-length value (see [⏱️ Retry-After](#-retry-after)).
 
 ### 📊 Hierarchical Inheritance
 
