@@ -18,14 +18,17 @@ The generator supports hierarchical rate limiting configuration:
 
 ## 📚 OpenAPI Extension Reference
 
-| Extension                    | Type    | Description                                       |
-|------------------------------|---------|---------------------------------------------------|
-| `x-ratelimit-policy`         | string  | Named policy to apply                             |
-| `x-ratelimit-enabled`        | boolean | Enable/disable (allows override to disable)       |
-| `x-ratelimit-permit-limit`   | integer | Max requests per window                           |
-| `x-ratelimit-window-seconds` | integer | Time window in seconds                            |
-| `x-ratelimit-queue-limit`    | integer | Max queued requests (optional)                    |
-| `x-ratelimit-algorithm`      | string  | `fixed`, `sliding`, `token-bucket`, `concurrency` |
+| Extension                      | Type    | Description                                                  |
+|--------------------------------|---------|--------------------------------------------------------------|
+| `x-ratelimit-policy`           | string  | Named policy to apply                                        |
+| `x-ratelimit-enabled`          | boolean | Enable/disable (allows override to disable)                  |
+| `x-ratelimit-permit-limit`     | integer | Max requests per window                                      |
+| `x-ratelimit-window-seconds`   | integer | Time window in seconds                                       |
+| `x-ratelimit-queue-limit`      | integer | Max queued requests (optional)                               |
+| `x-ratelimit-algorithm`        | string  | `fixed`, `sliding`, `token-bucket`, `concurrency`            |
+| `x-ratelimit-emit-retry-after` | boolean | Emit `Retry-After` header on 429 responses (default: `true`) |
+| `x-ratelimit-partition`        | string  | `global` (default), `ip`, `user`                             |
+| `x-ratelimit-partition-claim`  | string  | Claim used when `partition: user` (default: `sub`)           |
 
 ---
 
@@ -37,6 +40,132 @@ The generator supports hierarchical rate limiting configuration:
 | 📊 **Sliding Window** | `sliding`      | Rolling window for smoother distribution | Preventing burst traffic    |
 | 🪣 **Token Bucket**   | `token-bucket` | Allows bursts with gradual token refill  | APIs with occasional spikes |
 | 🔄 **Concurrency**    | `concurrency`  | Limits concurrent requests               | Long-running operations     |
+
+---
+
+## 🧩 Partitioning
+
+The built-in limiters behind `AddFixedWindowLimiter`, `AddSlidingWindowLimiter`, etc. partition **globally** — each policy owns exactly one shared bucket, and *every* caller draws from it. If `orders-standard` allows 100 requests/minute and one client bursts through all 100, every other client is locked out until the window resets. A single noisy caller can exhaust the budget for everyone.
+
+`x-ratelimit-partition` gives a policy its own bucket **per caller** instead:
+
+| Mode         | Extension value                           | Partition key                                                    |
+|--------------|-------------------------------------------|------------------------------------------------------------------|
+| 🌐 **Global** | `x-ratelimit-partition: global` (default) | None — one shared bucket for every caller                        |
+| 🌍 **IP**     | `x-ratelimit-partition: ip`               | The caller's remote IP address                                   |
+| 👤 **User**   | `x-ratelimit-partition: user`             | A claim value from the authenticated user (fallback chain below) |
+
+Unrecognized or unparseable values fall back to `global`, the same lenient behavior as an unrecognized `x-ratelimit-algorithm`.
+
+### 🌍 Partitioning by IP
+
+```yaml
+paths:
+  /orders:
+    x-ratelimit-policy: orders-standard
+    x-ratelimit-permit-limit: 100
+    x-ratelimit-window-seconds: 60
+    x-ratelimit-algorithm: fixed
+    x-ratelimit-partition: ip
+    get:
+      operationId: listOrders
+      responses:
+        '200':
+          description: OK
+```
+
+### 👤 Partitioning by User (custom claim)
+
+`x-ratelimit-partition-claim` selects which claim to use as the partition key (default: `sub`):
+
+```yaml
+paths:
+  /orders/{orderId}:
+    x-ratelimit-policy: orders-standard
+    get:
+      operationId: getOrderById
+      responses:
+        '200':
+          description: OK
+    delete:
+      operationId: deleteOrder
+      # ⚠️ Operation override - stricter limit, partitioned per user
+      x-ratelimit-policy: orders-strict
+      x-ratelimit-permit-limit: 10
+      x-ratelimit-window-seconds: 60
+      x-ratelimit-partition: user
+      x-ratelimit-partition-claim: oid
+      responses:
+        '204':
+          description: Deleted
+```
+
+**⚙️ Generated Code — `user`-partitioned sliding window (`reports-sliding`):**
+
+```csharp
+            options.AddPolicy(RateLimitPolicies.ReportsSliding, httpContext =>
+            {
+                var partitionKey =
+                    httpContext.User.FindFirst("sub")?.Value
+                    ?? httpContext.User.FindFirst(ClaimTypes.NameIdentifier)?.Value
+                    ?? httpContext.Connection.RemoteIpAddress?.ToString()
+                    ?? "anonymous";
+
+                return RateLimitPartition.GetSlidingWindowLimiter(partitionKey, _ => new SlidingWindowRateLimiterOptions
+                {
+                    PermitLimit = 50,
+                    Window = TimeSpan.FromSeconds(120),
+                    SegmentsPerWindow = 12,
+                    QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                    QueueLimit = 0,
+                });
+            });
+```
+
+**⚙️ Generated Code — `ip`-partitioned fixed window (`orders-standard`):**
+
+```csharp
+            options.AddPolicy(RateLimitPolicies.OrdersStandard, httpContext =>
+            {
+                var partitionKey = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+                return RateLimitPartition.GetFixedWindowLimiter(partitionKey, _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = 100,
+                    Window = TimeSpan.FromSeconds(60),
+                    QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                    QueueLimit = 0,
+                });
+            });
+```
+
+(Both fragments are shown exactly as emitted, indented as they appear inside the `AddRateLimiter(options => { ... })` lambda of the generated `AddApiRateLimiting` method.)
+
+### 🔑 Why the fallback chain?
+
+ASP.NET Core's JWT bearer handler remaps well-known JWT claim types by default (`MapInboundClaims = true`) — the `sub` claim shows up on `HttpContext.User` as `ClaimTypes.NameIdentifier`, not as a claim literally named `"sub"`. The generated partition key checks both, in order, so it works whether or not a consumer has disabled claim remapping:
+
+```
+<claim> → ClaimTypes.NameIdentifier → remote IP → "anonymous"
+```
+
+`<claim>` is whatever `x-ratelimit-partition-claim` resolves to (default `sub`). If neither claim is present the key falls back to the caller's IP, and finally to the literal string `"anonymous"` — so unauthenticated requests still land in *a* bucket instead of throwing.
+
+> **⚠️ Middleware ordering**
+>
+> `user`/`ip` partitioning reads `HttpContext.User` and `HttpContext.Connection.RemoteIpAddress`. `app.UseRateLimiter()` **must** run *after* `UseAuthentication()`/`UseAuthorization()` — otherwise `HttpContext.User` is unpopulated and every caller collapses into the same `"anonymous"` bucket:
+>
+> ```csharp
+> app.UseAuthentication();
+> app.UseAuthorization();
+> app.UseRateLimiter();   // ⚠️ must come last
+> ```
+>
+> Behind a reverse proxy, `ip` partitioning also needs forwarded headers honored (`app.UseForwardedHeaders()`) — otherwise `RemoteIpAddress` is always the proxy's address and every caller looks like the same client.
+
+> **⚠️ Consistent declarations**
+>
+> Policy collection is first-wins: if the same policy name is declared at more than one site (e.g. `orders-standard` on both `/orders` and `/orders/{orderId}`), every declaring site must carry **identical** `x-ratelimit-partition` / `x-ratelimit-partition-claim` values. Otherwise the generated output silently depends on the order the generator happens to visit `paths` in.
 
 ---
 
@@ -169,11 +298,24 @@ public static class RateLimitPolicies
 
 ```csharp
 // RateLimitingServiceCollectionExtensions.g.cs
-public static IServiceCollection AddApiRateLimiting(this IServiceCollection services)
+public static IServiceCollection AddApiRateLimiting(
+    this IServiceCollection services,
+    Action<RateLimiterOptions>? configure = null)
 {
     services.AddRateLimiter(options =>
     {
         options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+        options.OnRejected = static (context, cancellationToken) =>
+        {
+            if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+            {
+                context.HttpContext.Response.Headers.RetryAfter =
+                    ((int)retryAfter.TotalSeconds).ToString(NumberFormatInfo.InvariantInfo);
+            }
+
+            return ValueTask.CompletedTask;
+        };
 
         // 🔲 Fixed window limiter
         options.AddFixedWindowLimiter(RateLimitPolicies.Global, opt =>
@@ -191,11 +333,15 @@ public static IServiceCollection AddApiRateLimiting(this IServiceCollection serv
             opt.SegmentsPerWindow = 6;
             opt.QueueLimit = 0;
         });
+
+        configure?.Invoke(options);
     });
 
     return services;
 }
 ```
+
+> `OnRejected` is emitted by default (opt out with `x-ratelimit-emit-retry-after: false`) and `configure` is invoked last — see the 🎛️ Customizing the options and ⏱️ Retry-After sections below for details.
 
 ### 📝 Program.cs Usage
 
@@ -215,16 +361,108 @@ app.Run();
 
 ---
 
+## 🎛️ Customizing the options (`configure` callback)
+
+`AddApiRateLimiting` accepts an optional `Action<RateLimiterOptions>? configure` parameter. It is invoked **last**, inside the same `AddRateLimiter(options => { ... })` lambda the generator builds — after `RejectionStatusCode`, the generated `OnRejected` (if any), and every policy limiter have already been registered — so it can add to, remove from, or override anything the generator set up.
+
+```csharp
+public static IServiceCollection AddApiRateLimiting(
+    this IServiceCollection services,
+    Action<RateLimiterOptions>? configure = null)
+```
+
+Because `configure` is optional, existing zero-argument call sites keep compiling unchanged:
+
+```csharp
+builder.Services.AddApiRateLimiting();  // ✅ still compiles — configure defaults to null
+```
+
+Pass a callback to layer your own behavior on top — for example, replacing the generated `OnRejected` with one that also writes a JSON problem-details body:
+
+```csharp
+builder.Services.AddApiRateLimiting(options =>
+{
+    options.OnRejected = async (context, cancellationToken) =>
+    {
+        if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+        {
+            context.HttpContext.Response.Headers.RetryAfter =
+                ((int)retryAfter.TotalSeconds).ToString(NumberFormatInfo.InvariantInfo);
+        }
+
+        context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+
+        await context.HttpContext.Response.WriteAsJsonAsync(
+            new ProblemDetails
+            {
+                Status = StatusCodes.Status429TooManyRequests,
+                Title = "Too Many Requests",
+                Detail = "Rate limit exceeded. Please try again later.",
+            },
+            cancellationToken);
+    };
+});
+```
+
+---
+
+## ⏱️ Retry-After
+
+ASP.NET Core's rate limiter does **not** add a `Retry-After` header automatically. The fixed-window, sliding-window, and token-bucket limiters attach a `MetadataName.RetryAfter` value to the rejection `Lease`, but nothing turns that metadata into a response header unless `options.OnRejected` reads it and writes it out.
+
+The generator emits that `OnRejected` for you by default:
+
+```csharp
+            options.OnRejected = static (context, cancellationToken) =>
+            {
+                if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+                {
+                    context.HttpContext.Response.Headers.RetryAfter =
+                        ((int)retryAfter.TotalSeconds).ToString(NumberFormatInfo.InvariantInfo);
+                }
+
+                return ValueTask.CompletedTask;
+            };
+```
+
+Opt out at document/path/operation level with `x-ratelimit-emit-retry-after: false`.
+
+**⚠️ Aggregation rule:** `options.OnRejected` can only be assigned once — it is a single, global setting, not something that varies per request or per policy at runtime. `x-ratelimit-emit-retry-after` is still resolved hierarchically per policy like every other `x-ratelimit-*` extension, but the *emission* decision is a single OR across every resolved policy in the spec: the generator emits the `OnRejected` block above if **any** policy ends up with the flag enabled (the default). Because the handler is global, once it's emitted it adds `Retry-After` for 429 responses from every policy, not only the one that opted in. To suppress `Retry-After` entirely, disable the extension on **every** declared policy.
+
+---
+
 ## 📤 Response Headers
 
-ASP.NET Core's rate limiter automatically adds these headers:
+ASP.NET Core's rate limiter does **not** add any rate-limit response headers automatically — not `Retry-After`, and not the `X-RateLimit-*` family. Anything that reaches the client has to be written explicitly from `options.OnRejected`.
 
-| Header                  | Description                       |
-|-------------------------|-----------------------------------|
-| `X-RateLimit-Limit`     | Maximum requests allowed          |
-| `X-RateLimit-Remaining` | Remaining requests in window      |
-| `X-RateLimit-Reset`     | When the window resets            |
-| `Retry-After`           | Seconds to wait (on 429 response) |
+| Header                  | Added by                                                                                                                      |
+|-------------------------|-------------------------------------------------------------------------------------------------------------------------------|
+| `Retry-After`           | The generated `OnRejected` handler (see the ⏱️ Retry-After section above); opt out with `x-ratelimit-emit-retry-after: false` |
+| `X-RateLimit-Limit`     | Not emitted by ASP.NET Core or by the generator — add it yourself                                                             |
+| `X-RateLimit-Remaining` | Not emitted by ASP.NET Core or by the generator — add it yourself                                                             |
+| `X-RateLimit-Reset`     | Not emitted by ASP.NET Core or by the generator — add it yourself                                                             |
+
+If you need the `X-RateLimit-*` family, the `configure` callback is the escape hatch. `OnRejected` can set any header you want — `Retry-After` comes from `context.Lease.TryGetMetadata(MetadataName.RetryAfter, ...)`, but the built-in limiters don't carry limit/remaining/reset on the lease at all, so those values have to come from your own policy configuration:
+
+```csharp
+builder.Services.AddApiRateLimiting(options =>
+{
+    options.OnRejected = (context, cancellationToken) =>
+    {
+        if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+        {
+            context.HttpContext.Response.Headers.RetryAfter =
+                ((int)retryAfter.TotalSeconds).ToString(NumberFormatInfo.InvariantInfo);
+        }
+
+        // Not carried on the lease by the built-in limiters — supply your own values.
+        context.HttpContext.Response.Headers["X-RateLimit-Limit"] = "100";
+        context.HttpContext.Response.Headers["X-RateLimit-Reset"] = "60";
+
+        return ValueTask.CompletedTask;
+    };
+});
+```
 
 ---
 
@@ -248,3 +486,5 @@ Rate limit settings inherit: **Operation** overrides **Path** overrides **Docume
 | GET /orders         | orders        | 100          | Path      |
 | DELETE /orders/{id} | orders-strict | 10           | Operation |
 | GET /users          | global        | 1000         | Document  |
+
+`x-ratelimit-emit-retry-after`, `x-ratelimit-partition`, and `x-ratelimit-partition-claim` follow the same operation-overrides-path-overrides-document chain as every other `x-ratelimit-*` extension.
