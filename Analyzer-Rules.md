@@ -23,6 +23,7 @@ All rule IDs follow the pattern: `ATC_API_[CAT][NNN]`
 | 📄 Schema       | SCH    | Schema definition validation                 |
 | 🛤️ Path         | PTH    | Path definition validation                   |
 | 🎯 Operation    | OPR    | Operation definition validation              |
+| 🚦 Rate Limit   | RL     | Rate limiting configuration validation       |
 | 📡 Streaming    | STREAM | Streaming feature support diagnostics        |
 
 ---
@@ -216,6 +217,21 @@ Rules validating operation definitions in OpenAPI specifications.
 > 💡 **OPR008 / OPR009 — opt-in override**: For genuinely ambiguous operationIds (e.g. aggregates like `getTotalDownloads` where the trailing word is plural but the response is a scalar summary), add `x-operation-response-cardinality: single` or `array` on the operation to override the heuristic. See [[Working with OpenAPI#x-operation-response-cardinality-example|x-operation-response-cardinality]].
 
 > 💡 **OPR023 Note**: POST operations with path parameters (e.g., `/devices/{deviceId}/scan`) are excluded from this rule, as the referenced resource might not exist.
+
+---
+
+## 🚦 Rate Limiting Rules (RL)
+
+Diagnostics for `x-ratelimit-*` configuration that parses successfully but does not do what the author intended. Both rules exist because the generator falls back silently, and in the partitioning case the silent fallback is the *less* safe behaviour.
+
+| Rule ID       | Severity   | Description                                                                                             |
+|---------------|------------|---------------------------------------------------------------------------------------------------------|
+| ATC_API_RL001 | ⚠️ Warning | Unrecognized `x-ratelimit-partition` value — falls back to `global`, i.e. one shared bucket for all callers |
+| ATC_API_RL002 | ⚠️ Warning | `x-ratelimit-partition-claim` declared where the effective `x-ratelimit-partition` is not `user` — the claim is ignored |
+
+> ⚠️ **RL001 Note**: a typo such as `x-ratelimit-partition: users` (plural) or `per-user` parses fine and silently degrades to a single global bucket, which is exactly the failure mode partitioning is meant to prevent. Accepted values are `global`, `ip` and `user`, matched case-insensitively.
+
+> 💡 **RL002 Note**: the claim is resolved through the same operation → path → document inheritance as the partition itself, so a document-level claim paired with a path-level `x-ratelimit-partition: user` is valid and does **not** warn. The rule only fires when no operation in the declaration's scope can reach the claim.
 
 ---
 

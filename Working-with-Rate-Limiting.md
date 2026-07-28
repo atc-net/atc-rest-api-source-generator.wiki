@@ -55,7 +55,9 @@ The built-in limiters behind `AddFixedWindowLimiter`, `AddSlidingWindowLimiter`,
 | 🌍 **IP**     | `x-ratelimit-partition: ip`               | The caller's remote IP address                                   |
 | 👤 **User**   | `x-ratelimit-partition: user`             | A claim value from the authenticated user (fallback chain below) |
 
-Unrecognized or unparseable values fall back to `global`, the same lenient behavior as an unrecognized `x-ratelimit-algorithm`.
+Values are matched case-insensitively. Unrecognized or unparseable values fall back to `global`, the same lenient behavior as an unrecognized `x-ratelimit-algorithm` — but because that fallback silently reinstates the shared bucket this section exists to avoid, the generator reports **`ATC_API_RL001`** (Warning) so a typo such as `users` or `per-user` cannot pass unnoticed.
+
+Likewise, `x-ratelimit-partition-claim` is only read when the effective partition is `user`; declaring it anywhere it cannot take effect reports **ATC_API_RL002** (Warning). Both are resolved through the usual operation → path → document inheritance, so a document-level claim combined with a path-level `x-ratelimit-partition: user` is valid and does not warn. See [[Analyzer Rules]] for the full diagnostic reference.
 
 ### 🌍 Partitioning by IP
 
