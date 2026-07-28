@@ -222,16 +222,19 @@ Rules validating operation definitions in OpenAPI specifications.
 
 ## 🚦 Rate Limiting Rules (RL)
 
-Diagnostics for `x-ratelimit-*` configuration that parses successfully but does not do what the author intended. Both rules exist because the generator falls back silently, and in the partitioning case the silent fallback is the *less* safe behaviour.
+Diagnostics for `x-ratelimit-*` configuration that parses successfully but does not do what the author intended. All three exist because the generator falls back silently, and in each case the silent fallback is the *less* safe behaviour.
 
 | Rule ID       | Severity   | Description                                                                                             |
 |---------------|------------|---------------------------------------------------------------------------------------------------------|
 | ATC_API_RL001 | ⚠️ Warning | Unrecognized `x-ratelimit-partition` value — falls back to `global`, i.e. one shared bucket for all callers |
 | ATC_API_RL002 | ⚠️ Warning | `x-ratelimit-partition-claim` declared where the effective `x-ratelimit-partition` is not `user` — the claim is ignored |
+| ATC_API_RL003 | ⚠️ Warning | One policy name declared with conflicting settings at several sites — the first declaration wins, the rest are ignored |
 
 > ⚠️ **RL001 Note**: a typo such as `x-ratelimit-partition: users` (plural) or `per-user` parses fine and silently degrades to a single global bucket, which is exactly the failure mode partitioning is meant to prevent. Accepted values are `global`, `ip` and `user`, matched case-insensitively.
 
 > 💡 **RL002 Note**: the claim is resolved through the same operation → path → document inheritance as the partition itself, so a document-level claim paired with a path-level `x-ratelimit-partition: user` is valid and does **not** warn. The rule only fires when no operation in the declaration's scope can reach the claim.
+
+> ⚠️ **RL003 Note**: a policy name is the unit of limiter registration in `RateLimiterOptions`, so one name maps to exactly one limiter — it cannot hold two permit limits or two partition strategies. Only settings **explicitly declared** at a site are compared, so re-declaring a policy name on a sub-path without repeating every setting (the idiomatic `# Inherit accounts policy` style) contradicts nothing and does not warn. Fix a real conflict either by using identical values at every site or by splitting into separate policy names — see [[Working with Rate Limiting]].
 
 ---
 

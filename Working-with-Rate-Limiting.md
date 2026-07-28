@@ -165,9 +165,72 @@ ASP.NET Core's JWT bearer handler remaps well-known JWT claim types by default (
 >
 > Behind a reverse proxy, `ip` partitioning also needs forwarded headers honored (`app.UseForwardedHeaders()`) — otherwise `RemoteIpAddress` is always the proxy's address and every caller looks like the same client.
 
-> **⚠️ Consistent declarations**
+### 🔗 One policy name = one limiter
+
+A policy name is the **unit of limiter registration** in ASP.NET Core's `RateLimiterOptions`: `AddApiRateLimiting` registers exactly one limiter per name, and `.RequireRateLimiting(RateLimitPolicies.LogsRead)` attaches that one limiter. A single name therefore cannot hold two permit limits, two algorithms, or two partition strategies — this is a framework constraint, not a generator limitation.
+
+Two consequences follow.
+
+**1. Settings must match at every declaring site.** Policy collection is first-wins, so if the same name is declared at more than one site (e.g. `orders-standard` on both `/orders` and `/orders/{orderId}`), every site must carry identical `x-ratelimit-*` values — otherwise the generated output silently depends on the order the generator happens to visit `paths` in. Conflicts report **`ATC_API_RL003`**.
+
+Re-declaring a policy name on a sub-path *without* repeating every setting is fine and idiomatic — it contradicts nothing and does not warn:
+
+```yaml
+paths:
+  /accounts:
+    x-ratelimit-policy: accounts
+    x-ratelimit-permit-limit: 100
+    x-ratelimit-partition: user
+    # ...
+  /accounts/{accountId}:
+    # 🟢 Inherits the accounts policy - no settings repeated, nothing contradicted
+    x-ratelimit-policy: accounts
+    x-ratelimit-partition: user
+```
+
+**2. Different behaviour needs a different name.** If two endpoints share a name but need *different* partitioning, they cannot stay on one policy — split them:
+
+```yaml
+paths:
+  # ❌ Before - one name, two intended partitions. RL003; the first wins silently.
+  /logs/device:
+    get:
+      operationId: getDeviceLogs
+      x-ratelimit-policy: logs-read
+      x-ratelimit-partition: user
+  /logs/workspace:
+    get:
+      operationId: getWorkspaceLogs
+      x-ratelimit-policy: logs-read
+      x-ratelimit-partition: global
+```
+
+```yaml
+paths:
+  # ✅ After - one policy per distinct behaviour
+  /logs/device:
+    get:
+      operationId: getDeviceLogs
+      x-ratelimit-policy: logs-read-device
+      x-ratelimit-permit-limit: 120
+      x-ratelimit-partition: user
+  /logs/workspace:
+    get:
+      operationId: getWorkspaceLogs
+      x-ratelimit-policy: logs-read-workspace
+      x-ratelimit-permit-limit: 120
+      x-ratelimit-partition: global
+```
+
+That generates `RateLimitPolicies.LogsReadDevice` and `RateLimitPolicies.LogsReadWorkspace`, and each endpoint gets its own `.RequireRateLimiting(...)`.
+
+> **⚠️ Splitting also splits the budget**
 >
-> Policy collection is first-wins: if the same policy name is declared at more than one site (e.g. `orders-standard` on both `/orders` and `/orders/{orderId}`), every declaring site must carry **identical** `x-ratelimit-partition` / `x-ratelimit-partition-claim` values. Otherwise the generated output silently depends on the order the generator happens to visit `paths` in.
+> While the two endpoints shared `logs-read`, they drew from **one** bucket. After the split each policy has its own independent budget, so the total allowance across both endpoints roughly doubles unless you re-tune `x-ratelimit-permit-limit`. Note that `user`/`ip` partitioning multiplies the budget again — once per distinct caller — so a permit limit sized for a shared global bucket is usually far too generous once partitioned.
+
+> **💡 Which settings belong to the policy, which to the endpoint?**
+>
+> Inheritance (operation → path → document) decides which **policy name** each operation ends up with. The policy's **settings** come from the first site that declares that name. So inheriting a policy onto a sub-path never changes that policy's limits — it just points another endpoint at the same bucket.
 
 ---
 
@@ -490,3 +553,7 @@ Rate limit settings inherit: **Operation** overrides **Path** overrides **Docume
 | GET /users          | global        | 1000         | Document  |
 
 `x-ratelimit-emit-retry-after`, `x-ratelimit-partition`, and `x-ratelimit-partition-claim` follow the same operation-overrides-path-overrides-document chain as every other `x-ratelimit-*` extension.
+
+> **💡 Inheritance picks the policy, not the policy's settings**
+>
+> The chain above decides which **policy name** each operation ends up with. Once a name is chosen, that policy's limits come from the first site that declared the name — see [One policy name = one limiter](#-one-policy-name--one-limiter). So pointing a sub-path at an existing policy never re-tunes it; it just adds another endpoint to the same bucket.
