@@ -389,7 +389,7 @@ For a complete reference of all diagnostic rules, see [[Analyzer Rules]].
 | ATC_API_DEP001 | Server requires ASP.NET Core                  | Add `<FrameworkReference Include="Microsoft.AspNetCore.App" />` |
 | ATC_API_DEP003 | EndpointPerOperation requires Atc.Rest.Client | Install `Atc.Rest.Client` NuGet package                         |
 | ATC_API_DEP007 | useMinimalApiPackage requires package         | Install `Atc.Rest.MinimalApi` or set to `"disabled"`            |
-| ATC_API_OPR001 | Missing operationId                           | Add `operationId` to each operation in OpenAPI spec             |
+| ATC_API_OPR001 | Missing operationId                           | Add `operationId` to each operation (Strict mode); Standard mode synthesizes a name |
 | ATC_API_VAL002 | OpenAPI 2.0 not supported                     | Upgrade to OpenAPI 3.0.x specification                          |
 
 ---

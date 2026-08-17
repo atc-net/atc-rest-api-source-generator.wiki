@@ -4,7 +4,7 @@ This guide explains the `IEndpointDefinition` pattern used by the generated mini
 
 ## 🌟 Overview
 
-The source generator creates structured endpoint definitions that implement the `IEndpointDefinition` interface. Each path segment gets its own definition class with route mapping, parameter binding, and OpenAPI metadata.
+The source generator creates structured endpoint definitions that implement the `IEndpointDefinition` interface. Each path segment gets its own definition class with route mapping, parameter binding, and OpenAPI metadata. All definition classes are emitted side by side in the shared `Endpoints` folder and namespace, since their type names are already segment-prefixed.
 
 ## 📂 Generated Structure
 
@@ -12,15 +12,12 @@ For an API with `/pets` and `/users` path segments:
 
 ```
 Generated/
-├── Endpoints/
-│   └── IEndpointDefinition.cs      # Shared interface
-├── Pets/
-│   └── Endpoints/
-│       └── PetsEndpointDefinition.cs
-├── Users/
-│   └── Endpoints/
-│       └── UsersEndpointDefinition.cs
-└── EndpointMappingExtensions.cs     # Maps all segments
+└── Endpoints/
+    ├── IEndpointDefinition.cs           # Shared interface
+    ├── PetsEndpointDefinition.cs
+    ├── UsersEndpointDefinition.cs
+    ├── EndpointDefinitionExtensions.cs  # One Map{Segment}Endpoints() per segment
+    └── EndpointMappingExtensions.cs     # MapApiEndpoints() — maps all segments
 ```
 
 ## ⚙️ Generated Code
@@ -41,10 +38,10 @@ public interface IEndpointDefinition
 
 ### 📋 Endpoint Definition Class
 
-Each path segment gets a definition class:
+Each path segment gets a definition class, all sharing the root `Endpoints` namespace:
 
 ```csharp
-namespace MyApi.Generated.Pets.Endpoints;
+namespace MyApi.Generated.Endpoints;
 
 [GeneratedCode("Atc.Rest.Api.SourceGenerator", "1.0.0")]
 public sealed class PetsEndpointDefinition : IEndpointDefinition
@@ -97,9 +94,30 @@ public sealed class PetsEndpointDefinition : IEndpointDefinition
 }
 ```
 
-### 🗺️ Endpoint Mapping Extension
+### 🗺️ Endpoint Mapping Extensions
 
-A combined extension maps all segments:
+Two extension classes are generated, both in the root `Endpoints` namespace.
+
+`EndpointDefinitionExtensions` exposes one `Map{Segment}Endpoints()` method per path segment, each instantiating that segment's definition class:
+
+```csharp
+public static class EndpointDefinitionExtensions
+{
+    public static WebApplication MapPetsEndpoints(this WebApplication app)
+    {
+        new PetsEndpointDefinition().DefineEndpoints(app);
+        return app;
+    }
+
+    public static WebApplication MapUsersEndpoints(this WebApplication app)
+    {
+        new UsersEndpointDefinition().DefineEndpoints(app);
+        return app;
+    }
+}
+```
+
+`EndpointMappingExtensions` aggregates them into the single entry point you call from `Program.cs`:
 
 ```csharp
 public static class EndpointMappingExtensions
@@ -112,6 +130,8 @@ public static class EndpointMappingExtensions
     }
 }
 ```
+
+> 💡 Call `MapApiEndpoints()` to register everything, or call an individual `Map{Segment}Endpoints()` when you need to map only part of the API.
 
 ## 🔧 Configuration
 

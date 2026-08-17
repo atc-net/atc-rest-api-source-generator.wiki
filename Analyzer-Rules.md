@@ -185,7 +185,7 @@ Rules validating operation definitions in OpenAPI specifications.
 
 | Rule ID        | Severity   | Description                                                      |
 |----------------|------------|------------------------------------------------------------------|
-| ATC_API_OPR001 | ❌ Error   | Missing operationId                                              |
+| ATC_API_OPR001 | ❌ Error / ⚠️ Warning | Missing operationId (see note)                          |
 | ATC_API_OPR002 | ⚠️ Warning | OperationId not using correct casing style                       |
 | ATC_API_OPR003 | ⚠️ Warning | GET operationId should start with 'Get' or 'List'                |
 | ATC_API_OPR004 | ⚠️ Warning | POST operationId should not start with 'Delete'                  |
@@ -194,6 +194,8 @@ Rules validating operation definitions in OpenAPI specifications.
 | ATC_API_OPR007 | ⚠️ Warning | DELETE operationId should start with 'Delete' or 'Remove'        |
 | ATC_API_OPR008 | ⚠️ Warning | Pluralized operationId but response is single item (see note)    |
 | ATC_API_OPR009 | ⚠️ Warning | Singular operationId but response is array (see note)            |
+
+> 💡 **OPR001 — severity depends on the validation strategy**: In **Strict** mode a missing `operationId` is an **Error** and generation stops for that operation. In **Standard** mode it is a **Warning** — the generator synthesizes a name from the HTTP method and path and generates the operation anyway. Synthesized names tend to be long and less readable, so declaring an explicit `operationId` is still recommended.
 | ATC_API_OPR010 | ⚠️ Warning | Has BadRequest response but no parameters                        |
 | ATC_API_OPR011 | ❌ Error   | Global path parameter not present in route                       |
 | ATC_API_OPR012 | ❌ Error   | Operation missing path parameter defined in route                |

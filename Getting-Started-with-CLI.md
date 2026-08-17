@@ -382,7 +382,7 @@ atc-rest-api-gen validate schema -s PetStore.yaml
 
 Common issues:
 
-- Missing `operationId` on operations
+- Missing `operationId` on operations (error in strict mode; a warning otherwise, where a name is synthesized from the method and path)
 - Missing `title` on schemas (in strict mode)
 - Invalid `$ref` references
 
