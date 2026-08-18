@@ -1,0 +1,305 @@
+# 🔌 Working with C# Client
+
+The source generator can emit a C# client for any OpenAPI specification. Two shapes are available, selected with `generationMode` in the [[Marker Files|Marker-Files]]:
+
+| Mode                      | Shape                                        | Extra packages    |
+|---------------------------|----------------------------------------------|-------------------|
+| `TypedClient` *(default)* | One client class, one method per operation   | None              |
+| `EndpointPerOperation`    | One endpoint class + interface per operation | `Atc.Rest.Client` |
+
+Both modes generate the same models. The difference is how you call the API and how you handle failures.
+
+> 💡 Runnable versions of everything on this page live in the repository under
+> `sample/ThirdParty-EPO-Clients/EloverblikThirdPartyApiClient-App` and
+> `sample/ThridParty-Typed-Clients/EloverblikThirdPartyApiClient-App`.
+
+---
+
+## 🧭 Choosing a Mode
+
+Pick **`TypedClient`** when you want the smallest surface and the fewest dependencies. One injected class exposes every operation, methods return the payload directly, and non-success responses throw. This is the natural fit for consuming a third-party API where you mostly care about the happy path and are content to let failures bubble up as exceptions.
+
+Pick **`EndpointPerOperation`** when you want to handle each status code explicitly. Every operation gets its own interface, so a class can depend on exactly the one call it needs rather than the whole API — which keeps constructors honest and makes unit tests trivial to mock. Results are returned as wrappers with `IsOk` / `IsUnauthorized` / `IsNotFound` branches instead of throwing, so error handling becomes a compile-time concern.
+
+---
+
+## 📦 Project Setup
+
+### TypedClient
+
+`.atc-rest-api-client`:
+
+```json
+{
+  "generate": true,
+  "generationMode": "TypedClient",
+  "namespace": "Eloverblik.Api.ThirdPartyApi"
+}
+```
+
+`.csproj`:
+
+```xml
+<ItemGroup>
+  <AdditionalFiles Include="api-1.yaml" />
+  <AdditionalFiles Include=".atc-rest-api-client" />
+</ItemGroup>
+```
+
+### EndpointPerOperation
+
+`.atc-rest-api-client`:
+
+```json
+{
+  "generate": true,
+  "generationMode": "EndpointPerOperation",
+  "namespace": "Eloverblik.Api.ThirdPartyApi",
+  "httpClientName": "Eloverblik-ApiClient"
+}
+```
+
+`.csproj`:
+
+```xml
+<ItemGroup>
+  <PackageReference Include="Atc.Rest.Client" Version="2.0.36" />
+</ItemGroup>
+
+<ItemGroup>
+  <AdditionalFiles Include="api-1.yaml" />
+  <AdditionalFiles Include=".atc-rest-api-client" />
+</ItemGroup>
+```
+
+The `httpClientName` value becomes the generated `Constants.HttpClientName` constant — see [HTTP Client Name Resolution](Marker-Files#-http-client-name-resolution).
+
+---
+
+## 🔧 Wiring Up a TypedClient
+
+The generated client takes an `HttpClient` in its constructor, so register it as a *typed client* and let `IHttpClientFactory` own the lifetime:
+
+```csharp
+var builder = Host.CreateApplicationBuilder(args);
+
+builder.Services.AddHttpClient<ThirdPartyApiClient>(client =>
+{
+	client.BaseAddress = new Uri("https://api.eloverblik.dk");
+	client.Timeout = TimeSpan.FromSeconds(100);
+});
+
+using var host = builder.Build();
+
+var client = host.Services.GetRequiredService<ThirdPartyApiClient>();
+```
+
+Each method takes a generated parameters record and returns the response payload directly:
+
+```csharp
+var isAlive = await client.GetThirdpartyapiApiIsaliveAsync(
+	new GetThirdpartyapiApiIsaliveParameters());
+
+var response = await client.GetThirdpartyapiApiAuthorizationAuthorizationMeteringpointsScopeIdentifierAsync(
+	new GetThirdpartyapiApiAuthorizationAuthorizationMeteringpointsScopeIdentifierParameters(
+		Scope: "CVR",
+		Identifier: "12345678"));
+
+foreach (var meteringPoint in response.Result ?? [])
+{
+	Console.WriteLine(meteringPoint.MeteringPointId);
+}
+```
+
+Operations with a request body take it as the record's `Request` property — the shape mirrors the OpenAPI schema exactly:
+
+```csharp
+var details = await client.PostThirdpartyapiApiMeteringpointGetdetailsAsync(
+	new PostThirdpartyapiApiMeteringpointGetdetailsParameters(
+		Request: new MeteringPointsRequest(
+			new MeteringPoints(meteringPointIds))));
+```
+
+### ⚠️ Error Handling
+
+A non-success status code throws `HttpRequestException` with the status code and response body in the message:
+
+```csharp
+try
+{
+	var result = await client.GetThirdpartyapiApiIsaliveAsync(new());
+}
+catch (HttpRequestException ex)
+{
+	// Covers both transport failures and non-2xx responses.
+	Console.WriteLine($"Request failed: {ex.Message}");
+}
+```
+
+---
+
+## 🔧 Wiring Up EndpointPerOperation
+
+The generator emits a DI extension named after your namespace — `Add{Namespace}Endpoints()` — which registers every `I{Operation}Endpoint` → `{Operation}Endpoint` pair along with the `Atc.Rest.Client` core services:
+
+```csharp
+var builder = Host.CreateApplicationBuilder(args);
+
+builder.Services.AddEloverblikApiThirdPartyApiEndpoints();
+
+builder.Services.AddHttpClient(Constants.HttpClientName, client =>
+{
+	client.BaseAddress = new Uri("https://api.eloverblik.dk");
+	client.Timeout = TimeSpan.FromSeconds(100);
+});
+
+using var host = builder.Build();
+```
+
+The endpoints resolve their `HttpClient` **by name**, so registering the client under `Constants.HttpClientName` is what connects the two halves. Using the generated constant rather than a string literal means a later change to `httpClientName` cannot silently break the wiring.
+
+Inject only the operations a class actually uses:
+
+```csharp
+public sealed class MeteringPointService(
+	IGetThirdpartyapiApiAuthorizationAuthorizationMeteringpointsScopeIdentifierEndpoint endpoint)
+{
+	public async Task<IReadOnlyList<string>> GetIdsAsync(string scope, string identifier)
+	{
+		var result = await endpoint.ExecuteAsync(
+			new GetThirdpartyapiApiAuthorizationAuthorizationMeteringpointsScopeIdentifierParameters(
+				Scope: scope,
+				Identifier: identifier));
+
+		return result.IsOk
+			? result.OkContent.Result?.Select(x => x.MeteringPointId!).ToList() ?? []
+			: [];
+	}
+}
+```
+
+### ⚠️ Error Handling
+
+Endpoints do **not** throw on HTTP status codes. Each result exposes an `Is{Status}` flag and a matching `{Status}Content` property holding the typed payload for that branch:
+
+```csharp
+var result = await endpoint.ExecuteAsync(parameters);
+
+if (result.IsOk)
+{
+	Process(result.OkContent.Result);
+}
+else if (result.IsUnauthorized)
+{
+	await RefreshCredentialsAsync();
+}
+else
+{
+	logger.LogWarning("Unexpected status {StatusCode}", result.StatusCode);
+}
+```
+
+Always check the flag before reading content — the `{Status}Content` properties are only populated for the branch that actually occurred.
+
+---
+
+## 🔐 Adding Authentication
+
+Do **not** set the token on `DefaultRequestHeaders` at registration time. `IHttpClientFactory` pools and reuses handlers, so a token written once at startup cannot be rotated afterwards. Use a `DelegatingHandler` that reads the current token per request instead. This keeps the generated code free of auth concerns and works identically in both modes.
+
+```csharp
+internal sealed class BearerTokenProvider
+{
+	public string? Token { get; set; }
+}
+
+internal sealed class BearerTokenHandler(BearerTokenProvider tokenProvider)
+	: DelegatingHandler
+{
+	protected override Task<HttpResponseMessage> SendAsync(
+		HttpRequestMessage request,
+		CancellationToken cancellationToken)
+	{
+		if (!string.IsNullOrWhiteSpace(tokenProvider.Token))
+		{
+			request.Headers.Authorization =
+				new AuthenticationHeaderValue("Bearer", tokenProvider.Token);
+		}
+
+		return base.SendAsync(request, cancellationToken);
+	}
+}
+```
+
+Register it against whichever client shape you chose:
+
+```csharp
+builder.Services.AddSingleton<BearerTokenProvider>();
+builder.Services.AddTransient<BearerTokenHandler>();
+
+// TypedClient
+builder.Services
+	.AddHttpClient<ThirdPartyApiClient>(ConfigureClient)
+	.AddHttpMessageHandler<BearerTokenHandler>();
+
+// EndpointPerOperation
+builder.Services
+	.AddHttpClient(Constants.HttpClientName, ConfigureClient)
+	.AddHttpMessageHandler<BearerTokenHandler>();
+```
+
+Because the provider is a mutable singleton, a token swap is immediately visible to every subsequent call — which is what makes a two-step flow work:
+
+```csharp
+// 1. Authenticate with the long-lived refresh token.
+tokenProvider.Token = refreshToken;
+
+var tokenResponse = await client.GetThirdpartyapiApiTokenAsync(new());
+
+// 2. Swap in the short-lived access token for everything that follows.
+tokenProvider.Token = tokenResponse.Result;
+```
+
+---
+
+## 🔄 Adding Resilience
+
+Handlers compose, so resilience stacks on top of authentication:
+
+```xml
+<PackageReference Include="Microsoft.Extensions.Http.Resilience" Version="10.8.0" />
+```
+
+```csharp
+builder.Services
+	.AddHttpClient<ThirdPartyApiClient>(ConfigureClient)
+	.AddHttpMessageHandler<BearerTokenHandler>()
+	.AddStandardResilienceHandler();
+```
+
+See [[Working with Resilience]] for spec-driven `x-retry-*` configuration.
+
+---
+
+## 📋 Mode Comparison
+
+| Concern             | `TypedClient`                   | `EndpointPerOperation`                           |
+|---------------------|---------------------------------|--------------------------------------------------|
+| Generated types     | One client class                | Interface + class + result per operation         |
+| DI registration     | `AddHttpClient<TClient>()`      | `Add{Namespace}Endpoints()` + named client       |
+| Client resolution   | Typed client                    | Named client via `Constants.HttpClientName`      |
+| Return value        | Payload directly                | Result wrapper with status branches              |
+| Non-success status  | Throws `HttpRequestException`   | `IsOk` / `IsUnauthorized` / … flags              |
+| Extra packages      | None                            | `Atc.Rest.Client`                                |
+| Mocking in tests    | Mock `HttpMessageHandler`       | Mock the single endpoint interface               |
+| Best for            | Small surface, few dependencies | Explicit status handling, fine-grained injection |
+
+---
+
+## 🔗 Related Pages
+
+- 📁 [[Marker Files]] — `generationMode`, `httpClientName`, `clientSuffix`
+- ⚙️ [[Working with Configuration]] — full configuration reference
+- 🔄 [[Working with Resilience]] — retry and circuit breaker policies
+- 🔒 [[Working with Security]] — OAuth token management
+- 🟦 [[Working with TypeScript Client]] — the frontend equivalent

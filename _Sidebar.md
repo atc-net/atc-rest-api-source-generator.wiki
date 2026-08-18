@@ -26,6 +26,7 @@
 - 🛣️ [[Working with Endpoint Definitions]]
 - 📄 [[Working with Multi-Part Specs]]
 - 🧪 [[Working with Code Coverage]]
+- 🔌 [[Working with C# Client|Working-with-CSharp-Client]]
 
 ## 🌐 Frontend
 
