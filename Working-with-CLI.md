@@ -217,6 +217,8 @@ atc-rest-api-gen generate client -s <PATH> -o <PATH> -n <NAME> [options]
 | Option                     | Description                                |
 |----------------------------|--------------------------------------------|
 | `--generation-mode <MODE>` | `TypedClient` or `EndpointPerOperation`    |
+| `--client-granularity <G>` | `PerArea` (default) or `Single`            |
+| `--client-name <NAME>`     | Explicit client type name (used verbatim; requires `Single`) |
 | `--client-suffix <SUFFIX>` | Suffix for HTTP client class name          |
 | `--no-oauth`               | Disable OAuth2 token management generation |
 
@@ -235,6 +237,14 @@ atc-rest-api-gen generate client \
   -o output/Demo.Client \
   -n Demo.Client \
   --generation-mode EndpointPerOperation
+
+# 📱 Generate a single named client for the whole specification
+atc-rest-api-gen generate client \
+  -s api.yaml \
+  -o output/Demo.Client \
+  -n Demo.Client \
+  --client-granularity Single \
+  --client-name DemoApiClient
 ```
 
 ### 🟦 generate client-typescript
@@ -578,8 +588,12 @@ The `ApiGeneratorOptions.json` file provides centralized configuration for all c
 |--------------------------------|---------|-----------------|-----------------------------------------|
 | `namespace`                    | string? | `null`          | Custom namespace (null = auto-detect)   |
 | `generationMode`               | enum    | `"TypedClient"` | `TypedClient` or `EndpointPerOperation` |
+| `clientGranularity`            | enum    | `"PerArea"`     | `PerArea` or `Single`                   |
+| `clientName`                   | string? | `null`          | Explicit client type name (verbatim)    |
 | `clientSuffix`                 | string  | `"Client"`      | HTTP client class name suffix           |
 | `generateOAuthTokenManagement` | bool    | `true`          | Generate OAuth2 token management        |
+
+> 💡 **Tip**: `clientGranularity` and `clientName` are written into the `.atc-rest-api-client` marker file and applied by the source generator at build time. See [[Marker Files]] for the resulting namespace layout.
 
 ---
 

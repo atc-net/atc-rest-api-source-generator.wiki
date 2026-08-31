@@ -120,6 +120,49 @@ var details = await client.PostThirdpartyapiApiMeteringpointGetdetailsAsync(
 			new MeteringPoints(meteringPointIds))));
 ```
 
+### 📱 Client Granularity and Naming
+
+By default (`clientGranularity: "PerArea"`) one client is generated per top-level path area. To generate a **single** client for the whole specification, set `clientGranularity` to `Single` and optionally name it explicitly:
+
+```json
+{
+  "generate": true,
+  "generationMode": "TypedClient",
+  "clientGranularity": "Single",
+  "clientName": "ElOverblikThirdPartyApiClient"
+}
+```
+
+`clientName` is used **verbatim** — `clientSuffix` is not appended, so no `ClientClient` is produced. When omitted, the name is derived from the namespace as before.
+
+`Single` also flattens the namespace layout:
+
+| Type              | `PerArea` (default)              | `Single`                  |
+|-------------------|----------------------------------|---------------------------|
+| Client            | `{root}.Generated.{Area}.Client` | `{root}.Generated`        |
+| Parameter records | `{root}.Generated.{Area}.Client` | `{root}.Generated`        |
+| Models            | `{root}.Generated.{Area}.Models` | `{root}.Generated.Models` |
+
+So a consumer of a `Single` client needs just two usings:
+
+```csharp
+global using Eloverblik.Api.ThirdPartyApi.Generated;
+global using Eloverblik.Api.ThirdPartyApi.Generated.Models;
+```
+
+and resolves the client by its explicit name:
+
+```csharp
+builder.Services.AddHttpClient<ElOverblikThirdPartyApiClient>(client =>
+{
+	client.BaseAddress = new Uri("https://api.eloverblik.dk");
+});
+
+var client = host.Services.GetRequiredService<ElOverblikThirdPartyApiClient>();
+```
+
+> ⚠️ **Note**: Flattening removes the per-area namespaces that keep otherwise-identical type names apart. If two schemas would collide, generation stops with [`ATC_API_CLT001`](Analyzer-Rules#-client-rules-clt). Setting `clientName` while on `PerArea` reports [`ATC_API_CLT002`](Analyzer-Rules#-client-rules-clt), since the name cannot be applied.
+
 ### ⚠️ Error Handling
 
 A non-success status code throws `HttpRequestException` with the status code and response body in the message:

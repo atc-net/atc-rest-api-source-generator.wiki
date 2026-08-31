@@ -185,7 +185,9 @@ Configuration for client-side code generation including HTTP client and models.
 | Property                       | Type      | Default            | Description                                                                                                                                       |
 |--------------------------------|-----------|--------------------|---------------------------------------------------------------------------------------------------------------------------------------------------|
 | `generationMode`               | `enum`    | `"TypedClient"`    | Client generation mode (see [Generation Modes](#-generation-modes))                                                                               |
-| `clientSuffix`                 | `string`  | `"Client"`         | HTTP client class name suffix (e.g., `PetStore` + `Client` = `PetStoreClient`)                                                                    |
+| `clientGranularity`            | `enum`    | `"PerArea"`        | How many client classes to generate (see [Client Granularity](#-client-granularity))                                                              |
+| `clientName`                   | `string?` | `null`             | Explicit client type name, used **verbatim** — `clientSuffix` is not appended (see [Client Granularity](#-client-granularity))                    |
+| `clientSuffix`                 | `string`  | `"Client"`         | HTTP client class name suffix (e.g., `PetStore` + `Client` = `PetStoreClient`). Ignored when `clientName` is set                                  |
 | `httpClientName`               | `string?` | `null`             | HTTP client name for `IHttpClientFactory` (see [HTTP Client Name Resolution](#-http-client-name-resolution))                                      |
 | `generateOAuthTokenManagement` | `boolean` | `true`             | Generate OAuth2 token provider, handler, and DI extensions when OpenAPI spec contains OAuth2 security                                             |
 | `generatePartialModels`        | `boolean` | `false`            | Generate models as `partial` records allowing extension in separate files                                                                         |
@@ -207,6 +209,8 @@ Configuration for client-side code generation including HTTP client and models.
 ```
 
 > 💡 **Tip**: When `useServersBasePath` is `true`, the generated HTTP client will use URLs like `/api/v1/pets` (matching the server). Set to `false` if your HTTP client base address already includes the path prefix.
+
+> 📱 **Tip**: To generate a single client for the whole specification instead of one per path area, set `"clientGranularity": "Single"` and optionally name it with `"clientName"`. See [Client Granularity](#-client-granularity).
 
 > 🧪 **Tip**: Set `excludeFromCodeCoverage: true` to keep the generated client, models, and DI extensions out of your coverage reports. See [[Working with Code Coverage]].
 
@@ -301,6 +305,58 @@ Controls the expected error response format from the API. Only applies to `Endpo
   }
 }
 ```
+
+### 📱 Client Granularity
+
+The `clientGranularity` property controls **how many client classes** are generated and how the generated types are laid out in namespaces.
+
+| Value              | Description                                                                                  |
+|--------------------|----------------------------------------------------------------------------------------------|
+| `"PerArea"`        | **(Default)** One client per top-level path area (e.g., `/pets/**` → `PetsClient`)            |
+| `"Single"`         | One client for the entire specification, with all generated types flattened                   |
+
+**Namespace layout:**
+
+| Type              | `PerArea` (default)               | `Single`                     |
+|-------------------|-----------------------------------|------------------------------|
+| Client            | `{root}.Generated.{Area}.Client`  | `{root}.Generated`           |
+| Parameter records | `{root}.Generated.{Area}.Client`  | `{root}.Generated`           |
+| Models            | `{root}.Generated.{Area}.Models`  | `{root}.Generated.Models`    |
+
+**Client type naming:**
+
+| `clientName` | `clientSuffix` | Resulting type name                                        |
+|--------------|----------------|------------------------------------------------------------|
+| `null`       | `"Client"`     | Derived from the namespace/area, then suffix appended       |
+| `"MyApi"`    | *(any)*        | `MyApi` — used **verbatim**, suffix **not** appended        |
+
+When `clientName` is omitted, the name is derived from the namespace (or area) and a trailing segment equal to the suffix is dropped first — so a namespace ending in `.Client` produces `PetStoreClient`, never `ClientClient`.
+
+```json
+{
+  "generationMode": "TypedClient",
+  "clientGranularity": "Single",
+  "clientName": "ElOverblikThirdPartyApiClient"
+}
+```
+
+> ⚠️ **Note**: `Single` removes the per-area namespaces that keep otherwise-identical type names apart. If two operations or schemas would collide, generation stops with [`ATC_API_CLT001` / `ATC_API_CLT002`](Analyzer-Rules#-client-rules-clt) rather than failing later with an opaque `CS0101`. Either rename the conflicting items in the specification or stay on `PerArea`.
+
+### 🧭 Namespace Resolution
+
+The root namespace for generated code resolves through a three-rule precedence chain:
+
+| # | Rule                          | Condition                                                          |
+|---|-------------------------------|--------------------------------------------------------------------|
+| 1 | `namespace` in the marker file | Used when set                                                      |
+| 2 | OpenAPI `info.title`           | Used **only** when it is already a valid C# identifier             |
+| 3 | The project name               | Fallback                                                           |
+
+The **specification file name never influences the namespace** — a file named `api-1.yaml` is not a usable C# identifier and is ignored. Likewise, API versioning comes solely from `info.version`, never from the file name.
+
+Rule 2 is deliberately strict: titles are used as-is, with no sanitising and no casing changes. A title such as `Eloverblik.Api.ThirdPartyApi` is used directly, while `My API (v2)` falls through to the project name.
+
+> 💡 **Tip**: If `info.title` already matches the namespace you want, you can omit `namespace` from the marker file entirely and let rule 2 resolve it.
 
 ### 🔗 HTTP Client Name Resolution
 

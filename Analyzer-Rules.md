@@ -24,6 +24,7 @@ All rule IDs follow the pattern: `ATC_API_[CAT][NNN]`
 | 🛤️ Path         | PTH    | Path definition validation                   |
 | 🎯 Operation    | OPR    | Operation definition validation              |
 | 🚦 Rate Limit   | RL     | Rate limiting configuration validation       |
+| 📱 Client       | CLT    | Client generation configuration validation   |
 | 📡 Streaming    | STREAM | Streaming feature support diagnostics        |
 
 ---
@@ -250,6 +251,29 @@ Diagnostics for `x-ratelimit-*` configuration that parses successfully but does 
 > ⚠️ **RL006 Note**: unlike every other `x-ratelimit-*` extension, `x-ratelimit-enabled` is **not** inherited — only an operation-level declaration produces `.DisableRateLimiting()`. Putting `x-ratelimit-enabled: false` on a path (or the document) looks like it exempts everything beneath it but changes nothing. Repeat it on each operation that should be exempt.
 
 > ℹ️ **RL007 Note**: only `fixed` and `token-bucket` attach a `Retry-After` value to a rejected lease. `sliding` advertises the `RETRY_AFTER` metadata *name* but never a value, and `concurrency` has no time component at all — so for those two the generated `OnRejected` runs, finds nothing, and returns a `429` with no header even though `x-ratelimit-emit-retry-after` defaults to `true`. This is a .NET runtime behaviour, not a generator limitation. The rule is Info because the flag defaults on, so it reports a trade-off rather than a mistake. It is evaluated against the same first-wins policy set the generator turns into limiter registrations, so it always describes the algorithm actually emitted. See [[Working with Rate Limiting]] for the per-algorithm table and the `configure` fallback.
+
+---
+
+## 📱 Client Rules (CLT)
+
+Diagnostics for the client generation options in the `.atc-rest-api-client` marker file — see [[Marker Files]].
+
+| Rule ID          | Severity   | Description                                                                 |
+|------------------|------------|-----------------------------------------------------------------------------|
+| ATC_API_CLT001   | ❌ Error   | Type name is generated from multiple schemas under `clientGranularity: Single` |
+| ATC_API_CLT002   | ⚠️ Warning | `clientName` is ignored because `clientGranularity` is `PerArea`             |
+
+### ATC_API_CLT001 — type name collision
+
+`clientGranularity: Single` flattens all generated types into one namespace, removing the per-area namespaces that would otherwise keep identically-named types apart. When two schemas normalise to the same type name, generation stops with this error rather than emitting code that fails later with an opaque `CS0101`.
+
+**Fix:** rename one of the conflicting schemas in the specification so they no longer normalise to the same name, or stay on the default `clientGranularity: PerArea`.
+
+### ATC_API_CLT002 — `clientName` ignored
+
+`clientName` names the single client produced by `Single` mode. Under `PerArea` each area names its own client, so the value cannot be applied.
+
+**Fix:** set `"clientGranularity": "Single"` to use the name, or remove `clientName`.
 
 ---
 
