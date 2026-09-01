@@ -179,6 +179,45 @@ catch (HttpRequestException ex)
 }
 ```
 
+### 🌊 Consuming Streaming Responses (`IAsyncEnumerable<T>`)
+
+An operation marked with `x-return-async-enumerable: true` (see [Working with OpenAPI](Working-with-OpenAPI#-return-200---iasyncenumerable-streaming)) generates a client method that returns `IAsyncEnumerable<T>` instead of `Task<T>`. Consume it with `await foreach` - items are yielded as they arrive on the wire instead of waiting for the full response body:
+
+```csharp
+await foreach (var account in client.ListAsyncEnumerableAccountsAsync(cancellationToken))
+{
+    Console.WriteLine(account.Name);
+}
+```
+
+Pass a `CancellationToken` to stop enumerating early (for example, a Blazor component's `OnDisposed` token) - the generated method forwards it to the underlying HTTP read so the connection is torn down instead of continuing to buffer.
+
+### 📄 Consuming Paginated Responses (`PaginatedResult<T>`)
+
+An operation whose response schema composes a pagination wrapper via `allOf` (see [Working with OpenAPI](Working-with-OpenAPI#-return-200---paginated-list)) generates a client method that returns `Task<PaginatedResult<T>>`. Page through the results by feeding `Continuation` (or `PageIndex`) back into the next request:
+
+```csharp
+var page = await client.ListPaginatedAccountsAsync(new ListPaginatedAccountsParameters(
+    PageSize: 50,
+    PageIndex: 0));
+
+var accounts = new List<Account>(page.Results);
+
+while (page.Continuation is not null)
+{
+    page = await client.ListPaginatedAccountsAsync(new ListPaginatedAccountsParameters(
+        PageSize: 50,
+        PageIndex: page.PageIndex + 1,
+        Continuation: page.Continuation));
+
+    accounts.AddRange(page.Results);
+}
+```
+
+`PaginatedResult<T>` is generated once per pagination wrapper name (`PaginatedResult`, `PaginationResult` or `PagedResult`) and reused across every operation that composes it, so `TotalCount`, `Count`, `PageSize` and `PageIndex` are always available for building a pager UI regardless of which endpoint produced the page.
+
+> 💡 The Showcase sample's `/accounts/paginated` and `/accounts/async-enumerable` endpoints demonstrate both patterns side by side - see [Showcase Demo](Showcase-Demo).
+
 ---
 
 ## 🔧 Wiring Up EndpointPerOperation
