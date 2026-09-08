@@ -147,3 +147,4 @@ They can also be combined — a `.runsettings` exclusion is a safety net that ke
 
 - [[Marker Files]] — Full marker file option reference
 - [[Working with Configuration]] — `ApiGeneratorOptions.json` and CLI-based configuration
+- 🧪 [[Working with C# Client Testing|Working-with-CSharp-Client-Testing]] — unit-testing consumer code against generated clients

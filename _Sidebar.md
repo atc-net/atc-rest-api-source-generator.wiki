@@ -27,6 +27,7 @@
 - 📄 [[Working with Multi-Part Specs]]
 - 🧪 [[Working with Code Coverage]]
 - 🔌 [[Working with C# Client|Working-with-CSharp-Client]]
+- 🧪 [[Working with C# Client Testing|Working-with-CSharp-Client-Testing]]
 
 ## 🌐 Frontend
 

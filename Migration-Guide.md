@@ -333,9 +333,69 @@ If handler code has errors like "Property 'Continuation' not found", the paramet
 grep -r "parameters.Continuation" src/
 ```
 
+## 🆕 Client Testability Additions
+
+These changes affect the **C# client** output. They are **purely additive** — no existing generated type was renamed, removed or changed shape, so an upgrade requires **no code changes**. Existing code keeps compiling as-is.
+
+### `TypedClient` — generated `I{ClientName}` interface
+
+The `TypedClient` mode now emits an interface alongside the client, in the **same namespace**, declaring every public operation:
+
+```csharp
+public interface IMyApiClient
+{
+	Task<MeteringPointsApiResponse> GetMeteringPointsAsync(
+		GetMeteringPointsParameters parameters,
+		CancellationToken cancellationToken = default);
+}
+
+public sealed class MyApiClient : IMyApiClient { /* ... */ }
+```
+
+There is **no opt-in flag** — the interface is always generated.
+
+**What to do:** change constructor parameters and DI resolutions from `MyApiClient` to `IMyApiClient` so the client can be mocked in tests. This is optional but recommended.
+
+```diff
+- public sealed class MeteringPointReportService(MyApiClient client)
++ public sealed class MeteringPointReportService(IMyApiClient client)
+```
+
+When `Microsoft.Extensions.Http` is referenced, an `Add{ClientName}()` extension is also emitted and registers the interface:
+
+```csharp
+services.AddMyApiClient(client => client.BaseAddress = new Uri("https://api.example.com"));
+
+var client = provider.GetRequiredService<IMyApiClient>();
+```
+
+> ℹ️ The generated client has two public constructors, so it is registered via an explicit typed-client factory rather than `AddHttpClient<TInterface, TImplementation>`. If you previously hand-rolled `AddHttpClient<IMyApiClient, MyApiClient>()`, replace it with the generated `AddMyApiClient()` — the manual form fails at **resolve time**, not compile time.
+
+### `EndpointPerOperation` — generated result factories
+
+Every `{Operation}EndpointResult` now exposes **static factory methods**, one per documented response:
+
+```csharp
+GetMeteringPointsEndpointResult.Ok(content);            // 200 + body
+GetMeteringPointsEndpointResult.Unauthorized(problem);  // 401 + body
+GetMeteringPointsEndpointResult.Forbidden();            // 403, no body
+```
+
+**What to do:** if you wrote a local `EndpointResultFactory` helper to make results in tests, you can delete it and call the generated factories instead.
+
+```diff
+- var ok = EndpointResultFactory.Ok(response);
++ var ok = GetMeteringPointsEndpointResult.Ok(response);
+```
+
+> ⚠️ If your spec produces a type in more than one namespace (for example `ProblemDetails` at the root and under `.Models`), fully qualify it at the call site — otherwise the compiler reports an ambiguous reference.
+
+See [[Working with C# Client Testing]] for the full testing guidance.
+
 ## 📚 See Also
 
 - [[Getting Started with Basic]] - Setting up a new project
 - [[Getting Started with CLI]] - Using the CLI for project scaffolding
 - [[Marker Files]] - Configuration options for marker files
 - [[Working with CLI]] - Full CLI command reference
+- [[Working with C# Client Testing]] - Testing code that uses a generated client

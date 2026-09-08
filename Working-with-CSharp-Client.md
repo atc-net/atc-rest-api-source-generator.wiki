@@ -376,10 +376,13 @@ See [[Working with Resilience]] for spec-driven `x-retry-*` configuration.
 | Mocking in tests    | Mock `HttpMessageHandler`       | Mock the single endpoint interface               |
 | Best for            | Small surface, few dependencies | Explicit status handling, fine-grained injection |
 
+➡️ See [[Working with C# Client Testing|Working-with-CSharp-Client-Testing]] for full unit-testing patterns for both modes.
+
 ---
 
 ## 🔗 Related Pages
 
+- 🧪 [[Working with C# Client Testing|Working-with-CSharp-Client-Testing]] — unit-testing code that consumes a generated client
 - 📁 [[Marker Files]] — `generationMode`, `httpClientName`, `clientSuffix`
 - ⚙️ [[Working with Configuration]] — full configuration reference
 - 🔄 [[Working with Resilience]] — retry and circuit breaker policies
