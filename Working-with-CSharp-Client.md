@@ -179,6 +179,54 @@ catch (HttpRequestException ex)
 }
 ```
 
+### 🎁 Returning Results Instead of Throwing (`typedClientResultStyle`)
+
+Exception-based error handling is awkward to unit test: asserting on a 404 means catching an exception and parsing its message. Set `typedClientResultStyle` to `Result` in the marker file to have every operation return an `EndpointResponse` envelope instead:
+
+```json
+{
+  "generationMode": "TypedClient",
+  "clientGranularity": "Single",
+  "clientName": "DeviceApiClient",
+  "typedClientResultStyle": "Result"
+}
+```
+
+| Style | Operation returns | Non-success status |
+|-------|-------------------|--------------------|
+| `Throw` *(default)* | `Task<T>` / `Task` | throws `HttpRequestException` |
+| `Result` | `Task<EndpointResponse<T>>` / `Task<EndpointResponse>` | reported via `IsSuccess` / `StatusCode` |
+
+The status becomes an ordinary value you can branch on and assert against:
+
+```csharp
+var response = await client.GetDeviceByIdAsync(new("device-1"));
+
+if (response.StatusCode == HttpStatusCode.NotFound)
+{
+    return null;
+}
+
+var device = response.SuccessContent;
+```
+
+The envelope also exposes `Content` (the raw body, populated for error responses too) and `Headers`, so a failing call can be inspected without any exception plumbing.
+
+Response shapes map as follows:
+
+| Response | Return type |
+|----------|-------------|
+| JSON body | `EndpointResponse<T>` |
+| No content (`204`) | `EndpointResponse` |
+| Binary (`application/octet-stream`) | `EndpointResponse<byte[]>` |
+| Text (`text/plain`) | `EndpointResponse<string>` |
+| `Location` header only | `EndpointResponse<Uri>` |
+| Streaming | `StreamingEndpointResponse<T>` |
+
+> ⚠️ `SuccessContent` is only populated for success responses - reading it after a failure throws `InvalidCastException`. Check `IsSuccess` (or the status code) first.
+
+Using `Result` requires a reference to the `Atc.Rest.Client` package, which supplies the envelope types. `Throw` remains the default, so existing clients are unchanged.
+
 ### 🌊 Consuming Streaming Responses (`IAsyncEnumerable<T>`)
 
 An operation marked with `x-return-async-enumerable: true` (see [Working with OpenAPI](Working-with-OpenAPI#-return-200---iasyncenumerable-streaming)) generates a client method that returns `IAsyncEnumerable<T>` instead of `Task<T>`. Consume it with `await foreach` - items are yielded as they arrive on the wire instead of waiting for the full response body:

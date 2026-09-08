@@ -167,6 +167,7 @@ Rules validating schema definitions in OpenAPI specifications.
 | ATC_API_SCH018 | ❌ Error   | Two or more distinct schema names sanitize to the same C# identifier (would produce duplicate types) |
 | ATC_API_SCH019 | ⚠️ Warning | `components.mediaTypes` entry wraps an anonymous inline schema — use a named `$ref` instead |
 | ATC_API_SCH020 | ⚠️ Warning | Polymorphic schema has a `discriminator:` block but `propertyName` is absent |
+| ATC_API_SCH021 | ⚠️ Warning | Spec defines `ProblemDetails` / `ValidationProblemDetails` while in `EndpointPerOperation` mode — the built-in type is used and the spec schema is ignored |
 
 ---
 

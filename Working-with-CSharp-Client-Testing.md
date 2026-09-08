@@ -167,7 +167,7 @@ Each factory sets the matching `IsOk` / `IsBadRequest` / `IsUnauthorized` flag, 
 
 > 🧰 Prefer these over `Substitute.For<I{Operation}EndpointResult>()`. A substitute only returns what you explicitly configure, so a forgotten `IsOk.Returns(...)` silently yields `false` and sends the test down the wrong branch. The generated factories keep every flag internally consistent.
 
-> ⚠️ If your spec declares two responses with the same body type (for example `ProblemDetails` at both the root and under `.Models`), fully qualify the type at the call site to avoid an ambiguous reference.
+> ℹ️ If your spec declares its own `ProblemDetails` / `ValidationProblemDetails` schema, `EndpointPerOperation` mode ignores it in favour of the built-in type and reports `ATC_API_SCH021`. There is therefore only ever one `ProblemDetails` type in scope, and no qualification is needed at the call site. See [[Marker-Files#-error-response-formats]].
 
 ### `TypedClient` ✅
 
