@@ -706,9 +706,19 @@ same 1000 ids both ways shows the difference plainly:
 
 ### 🛡️ The build warns you before you hit this
 
-`ATC_API_OPR027` fires under `Strict` validation when a `GET` declares an array query parameter with
-no `maxItems`, or one whose worst case exceeds the request-line limit — so the `414` is caught at
-build time rather than in production. See [[Analyzer Rules]].
+Three rules fire under `Strict` validation, so these problems surface at build time rather than in
+production. See [[Analyzer Rules]].
+
+| Rule | Fires when |
+|------|------------|
+| `ATC_API_OPR027` | A `GET` declares an array query parameter with no `maxItems`, or one whose worst case exceeds the request-line limit — the `414` above, predicted from the spec. |
+| `ATC_API_OPR028` | A `query:` operation declares no `requestBody`, which makes it a `GET` with a less widely understood verb. |
+| `ATC_API_OPR029` | A `query:` operation declares a `201` or `409`, contradicting the safe/idempotent contract that lets callers and caches retry it freely. |
+
+### 🔔 Webhooks honour the declared verb
+
+A webhook declared with `query:`, or with a custom `additionalOperations` verb, is registered on that
+verb. It used to fall back to `POST` silently. See [[Working with Webhooks]].
 
 ### ⚠️ Current limitations
 
@@ -756,8 +766,8 @@ artifact that describes the operation.
 | Area | Behaviour today |
 |------|-----------------|
 | Output caching (`x-cache-*`) | ASP.NET Core's output-cache middleware stores `GET`/`HEAD` responses only, and keys entries on the URL — so it could not tell two `QUERY` requests apart by body even if the verb were opted in. `ATC_API_CACHE001` warns about this at build time under `Strict` validation. Use `x-cache-type: hybrid` and cache inside the handler, keying on the request body yourself. See [[Working with Caching]]. |
-| Webhooks | A webhook declared with a non-standard verb is mapped as `POST`. |
 | CORS | The generator emits no CORS configuration. `QUERY` is not a simple method, so browsers will send a preflight — your CORS policy must allow it (`Access-Control-Allow-Methods: QUERY`). |
+| Streaming over `QUERY` | An `x-return-async-enumerable` response on a `query:` operation is buffered rather than streamed. The result is correct, just not incremental. |
 
 > ✅ The React Query, SWR and MSW gaps that used to be listed here are fixed: a `query:` operation
 > now produces a `useQuery` / `useSWR` hook with its body in the cache key, and non-standard verbs

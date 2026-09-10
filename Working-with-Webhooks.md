@@ -216,6 +216,21 @@ public static class WebhookEndpointExtensions
 }
 ```
 
+> 💡 **Non-standard verbs are honoured.** Webhooks are almost always `post:`, but one declared with an
+> OpenAPI 3.2 `query:` operation, or a custom `additionalOperations` verb such as `LINK`, is now
+> registered on **that** verb via `MapMethods` rather than being silently downgraded to `POST`:
+>
+> ```csharp
+> webhooksGroup
+>     .MapMethods(
+>         "/resource-lookup",
+>         new[] { "QUERY" },
+>         async (
+> ```
+>
+> The standard verbs keep their dedicated `MapPost` / `MapGet` / … as shown above. See
+> [[Working with OpenAPI]] → *HTTP QUERY and Custom Verbs*.
+
 ## Implementing Handlers
 
 Create your handler implementation in the Domain project:

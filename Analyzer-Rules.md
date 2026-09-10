@@ -215,6 +215,8 @@ Rules validating operation definitions in OpenAPI specifications.
 | ATC_API_OPR025 | ⚠️ Warning | 429 TooManyRequests response but no rate limiting configured     |
 | ATC_API_OPR026 | ⚠️ Warning | Parameter declares an unsupported `style`/`explode` combination — falls back to default serialization |
 | ATC_API_OPR027 | ⚠️ Warning | `GET` declares an array query parameter that may not fit in the request line — consider an OpenAPI 3.2 `query:` operation |
+| ATC_API_OPR028 | ⚠️ Warning | `QUERY` operation declares no `requestBody` — it is a `GET` with a less widely understood verb |
+| ATC_API_OPR029 | ⚠️ Warning | `QUERY` operation declares a `201` or `409` response, contradicting its safe/idempotent semantics |
 
 > 💡 **OPR008 Note**: Operations ending with single-item suffixes like `Details`, `Status`, `Settings`, `Statistics`, `Contents`, `Metrics`, `News`, or `Progress` are excluded from this rule, as they return properties of a single entity.
 
@@ -231,6 +233,10 @@ Rules validating operation definitions in OpenAPI specifications.
 > It applies to `GET` only. A `query:` operation has already taken the advice, and for a mutating verb the criteria are not what is being sent. Path-level parameters are included, since they reach every operation beneath the path.
 >
 > The fix is either an OpenAPI 3.2 `query:` operation carrying the ids in a request body — see [[Working with OpenAPI]] → *HTTP QUERY and Custom Verbs*, and the worked example in `sample/Showcase` — or a `maxItems` that keeps the URL within the limit.
+
+> ⚠️ **OPR028 Note**: the only thing `QUERY` offers over `GET` is that the criteria travel in a body instead of the URL. A `query:` operation with no `requestBody` has given that up while keeping the cost — a verb that fewer proxies, caches, CDNs and client libraries understand than `GET`. Either add a `requestBody` or declare the operation as `get:`.
+
+> ⚠️ **OPR029 Note**: `QUERY` is **safe and idempotent**. Callers may retry it freely, and caches and proxies are entitled to treat it as changing nothing. A `201 Created` or `409 Conflict` response describes a mutation, which contradicts that contract — and the contradiction is invisible at runtime until something retries an operation that should not have been retried. Use `post:` for an operation that creates or conflicts, or drop the response if the operation really is a read.
 
 ---
 
