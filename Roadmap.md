@@ -270,7 +270,7 @@ OpenAPI 3.1 `webhooks:` root element and operation-level `callbacks:` are suppor
 | Output caching on a `QUERY` endpoint is a silent no-op                                    | 🔽 Low          | ✅ Warns via `ATC_API_CACHE001` |
 | A `QUERY` endpoint is dropped from the runtime `/openapi` document                        | 🔺 High         | ❌ Cannot fix — publish the source YAML |
 | Webhooks map every non-standard verb to `POST`                                            | 💭 Nice-to-have | ✅ Fixed |
-| SWR and MSW output is generated but never type-checked (no snapshot master folder)        | 🔽 Low          | ⬜ Open |
+| SWR and MSW output had no snapshot master folder, so nothing checked it                    | 🔽 Low          | ✅ Fixed |
 | `ATC_API_OPR027` — suggest `QUERY` for unbounded array query parameters                   | 🔽 Low          | ✅ Shipped |
 | `ATC_API_OPR028` / `ATC_API_OPR029` — `QUERY` shape rules (no body, mutation responses)   | 💭 Nice-to-have | ✅ Shipped |
 | Streaming (`IAsyncEnumerable`) responses over `QUERY` are buffered, not streamed           | 💭 Nice-to-have | ❌ Declined — no reported need |
