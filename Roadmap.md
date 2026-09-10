@@ -271,7 +271,7 @@ OpenAPI 3.1 `webhooks:` root element and operation-level `callbacks:` are suppor
 | A `QUERY` endpoint is dropped from the runtime `/openapi` document                        | 🔺 High         | ❌ Cannot fix — publish the source YAML |
 | Webhooks map every non-standard verb to `POST`                                            | 💭 Nice-to-have | ⬜ Open |
 | SWR and MSW output is generated but never type-checked (no snapshot master folder)        | 🔽 Low          | ⬜ Open |
-| `ATC_API_OPR027` — suggest `QUERY` for unbounded array query parameters                   | 🔽 Low          | ⬜ Open |
+| `ATC_API_OPR027` — suggest `QUERY` for unbounded array query parameters                   | 🔽 Low          | ✅ Shipped |
 
 ---
 

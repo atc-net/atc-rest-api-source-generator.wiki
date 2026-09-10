@@ -693,6 +693,23 @@ async queryResources(body: ResourceQuery): Promise<QueryResourcesResult> {
 Browsers allow `QUERY` in `fetch()` — only `CONNECT`, `TRACE` and `TRACK` are forbidden by the Fetch
 standard.
 
+### 🎪 A worked example you can run
+
+`sample/Showcase` carries this exact scenario as a working feature: `QUERY /users` with a `UserQuery`
+body of up to 1000 `format: uuid` ids, implemented in `QueryUsersHandler`. Running it and sending the
+same 1000 ids both ways shows the difference plainly:
+
+| Request | Result |
+|---------|--------|
+| `GET /api/v1/users?id=…` × 1000 | `414 URI Too Long` — a 41,731-byte query string |
+| `QUERY /api/v1/users` with the ids in the body | `200 OK` — a 39,010-byte body |
+
+### 🛡️ The build warns you before you hit this
+
+`ATC_API_OPR027` fires under `Strict` validation when a `GET` declares an array query parameter with
+no `maxItems`, or one whose worst case exceeds the request-line limit — so the `414` is caught at
+build time rather than in production. See [[Analyzer Rules]].
+
 ### ⚠️ Current limitations
 
 `QUERY` works end-to-end for the server and all three client bodies, but a few surrounding features

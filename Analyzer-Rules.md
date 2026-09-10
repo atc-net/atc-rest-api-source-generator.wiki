@@ -214,6 +214,7 @@ Rules validating operation definitions in OpenAPI specifications.
 | ATC_API_OPR024 | ⚠️ Warning | 409 Conflict response on non-mutating operation (GET/DELETE)     |
 | ATC_API_OPR025 | ⚠️ Warning | 429 TooManyRequests response but no rate limiting configured     |
 | ATC_API_OPR026 | ⚠️ Warning | Parameter declares an unsupported `style`/`explode` combination — falls back to default serialization |
+| ATC_API_OPR027 | ⚠️ Warning | `GET` declares an array query parameter that may not fit in the request line — consider an OpenAPI 3.2 `query:` operation |
 
 > 💡 **OPR008 Note**: Operations ending with single-item suffixes like `Details`, `Status`, `Settings`, `Statistics`, `Contents`, `Metrics`, `News`, or `Progress` are excluded from this rule, as they return properties of a single entity.
 
@@ -222,6 +223,14 @@ Rules validating operation definitions in OpenAPI specifications.
 > 💡 **OPR008 / OPR009 — opt-in override**: For genuinely ambiguous operationIds (e.g. aggregates like `getTotalDownloads` where the trailing word is plural but the response is a scalar summary), add `x-operation-response-cardinality: single` or `array` on the operation to override the heuristic. See [[Working with OpenAPI#x-operation-response-cardinality-example|x-operation-response-cardinality]].
 
 > 💡 **OPR023 Note**: POST operations with path parameters (e.g., `/devices/{deviceId}/scan`) are excluded from this rule, as the referenced resource might not exist.
+
+> ⚠️ **OPR027 Note**: Kestrel's default `MaxRequestLineSize` is 8 KB, and proxies and CDNs impose their own — often lower — limits. A `GET` that serializes 1000 GUIDs into the query string is roughly 40 KB and is rejected with `414 URI Too Long` before it reaches a handler, so this is a runtime failure the spec can predict.
+>
+> The rule only speaks when it can justify the claim. It warns when the array has **no `maxItems`** — unbounded, so the risk is real by definition — or when a bounded array's worst case can be computed and exceeds the limit. The per-item length is derived from a `uuid` format (36), an explicit `maxLength`, the longest `enum` value, or the widest form of a numeric or boolean type. A bounded array of unconstrained strings is **left alone**: guessing there would fire on specs that are perfectly fine.
+>
+> It applies to `GET` only. A `query:` operation has already taken the advice, and for a mutating verb the criteria are not what is being sent. Path-level parameters are included, since they reach every operation beneath the path.
+>
+> The fix is either an OpenAPI 3.2 `query:` operation carrying the ids in a request body — see [[Working with OpenAPI]] → *HTTP QUERY and Custom Verbs*, and the worked example in `sample/Showcase` — or a `maxItems` that keeps the URL within the limit.
 
 ---
 
