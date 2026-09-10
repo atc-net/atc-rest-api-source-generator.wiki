@@ -118,11 +118,21 @@ paths:
 | `x-cache-vary-by-route` | array | `[]`    | Route values in cache key |
 
 > ⚠️ **Output caching only applies to `GET` and `HEAD`.** ASP.NET Core's output-cache middleware
-> serves and stores those verbs only. If you put `x-cache-*` on an OpenAPI 3.2 `query:` operation the
-> generator still emits a `.CacheOutput(...)` call, but nothing is cached at runtime — and the
-> criteria live in the request body, which the output cache key does not include. Use
-> **HybridCache inside the handler** for `QUERY` operations and derive the cache key from the body
-> yourself. See [[Working with OpenAPI]] → *HTTP QUERY and Custom Verbs*.
+> [stores those verbs only](https://learn.microsoft.com/aspnet/core/performance/caching/output#work-with-the-default-output-caching-policy),
+> and keys entries on the URL — scheme, host, port, path and query string — so the request body is
+> not part of the key.
+>
+> Put `x-cache-*` on anything else and the generator still emits `.CacheOutput(...)`, but nothing is
+> cached. **`ATC_API_CACHE001` warns about this at build time** under `Strict` validation. The call
+> is still emitted, because you *can* opt a verb in by overriding the output-cache base policy — but
+> for an OpenAPI 3.2 `query:` operation that is not enough on its own: two queries to the same URL
+> with different bodies would collide on one cache entry.
+>
+> For `QUERY`, use **`x-cache-type: hybrid`** and cache inside the handler, deriving the key from
+> the request body yourself. See [[Working with OpenAPI]] → *HTTP QUERY and Custom Verbs*.
+>
+> This applies to inherited configuration too: path-level `x-cache-*` reaches every operation under
+> that path, including the `POST`. Opt those out with `x-cache-enabled: false`.
 
 ### 🔀 HybridCache Extensions
 

@@ -698,9 +698,47 @@ standard.
 `QUERY` works end-to-end for the server and all three client bodies, but a few surrounding features
 are still verb-naive:
 
+### ⚠️ Publish your source YAML, not the runtime `/openapi` document
+
+This is the one that bites hardest, and it is not something the generator can fix.
+
+`Microsoft.AspNetCore.OpenApi` — the `AddOpenApi()` / `MapOpenApi()` pair that publishes your app's
+own document at `/openapi/v1.json` — emits at **OpenAPI 3.1.1**, which has no `query:` path-item key.
+A `QUERY` endpoint is **silently dropped** from that document. So is a custom
+`additionalOperations:` verb. There is no error and no warning.
+
+Worse, the request schema survives. A minimal app with a `GET` and a `QUERY` on `/resources`
+publishes this:
+
+```jsonc
+{
+  "openapi": "3.1.1",
+  "paths": {
+    "/resources": {
+      "get": { "operationId": "ListResources", /* ... */ }
+      // the QUERY operation is simply absent
+    }
+  },
+  "components": {
+    "schemas": {
+      // ...but its request schema is still here, referenced by nothing
+      "ResourceQuery": { "type": "object", "properties": { "ids": { /* ... */ } } }
+    }
+  }
+}
+```
+
+An orphaned schema is easy to skim past, so the omission can go unnoticed until a consumer of your
+API asks where the endpoint went.
+
+**Publish the source `.yaml` as your contract** for any API that uses `QUERY`. It is the only
+artifact that describes the operation.
+
+### ⚠️ Other current limitations
+
 | Area | Behaviour today |
 |------|-----------------|
-| Output caching (`x-cache-*`) | The `.CacheOutput(...)` call is emitted, but ASP.NET Core's output-cache middleware serves `GET`/`HEAD` only — treat it as not caching. Cache inside the handler (`HybridCache`) instead, and derive the key from the request body. |
+| Output caching (`x-cache-*`) | ASP.NET Core's output-cache middleware stores `GET`/`HEAD` responses only, and keys entries on the URL — so it could not tell two `QUERY` requests apart by body even if the verb were opted in. `ATC_API_CACHE001` warns about this at build time under `Strict` validation. Use `x-cache-type: hybrid` and cache inside the handler, keying on the request body yourself. See [[Working with Caching]]. |
 | Webhooks | A webhook declared with a non-standard verb is mapped as `POST`. |
 | CORS | The generator emits no CORS configuration. `QUERY` is not a simple method, so browsers will send a preflight — your CORS policy must allow it (`Access-Control-Allow-Methods: QUERY`). |
 

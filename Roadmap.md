@@ -266,10 +266,12 @@ OpenAPI 3.1 `webhooks:` root element and operation-level `callbacks:` are suppor
 | React Query emits `useMutation` instead of `useQuery` for `QUERY`                        | 🔺 High         | ✅ Fixed |
 | SWR emits no hook at all for `QUERY`                                                     | 🔺 High         | ✅ Fixed |
 | MSW handlers emit a non-existent `http.query(...)`                                        | 🔺 High         | ✅ Fixed |
-| TypedClient uses `new HttpMethod("QUERY")`; EndpointPerOperation uses `HttpMethod.Query` | 🔽 Low          | ⬜ Open |
-| Output caching on a `QUERY` endpoint is a silent no-op                                    | 🔽 Low          | ⬜ Open |
+| TypedClient uses `new HttpMethod("QUERY")`; EndpointPerOperation uses `HttpMethod.Query` | 🔽 Low          | ✅ Fixed |
+| Output caching on a `QUERY` endpoint is a silent no-op                                    | 🔽 Low          | ✅ Warns via `ATC_API_CACHE001` |
+| A `QUERY` endpoint is dropped from the runtime `/openapi` document                        | 🔺 High         | ❌ Cannot fix — publish the source YAML |
 | Webhooks map every non-standard verb to `POST`                                            | 💭 Nice-to-have | ⬜ Open |
 | SWR and MSW output is generated but never type-checked (no snapshot master folder)        | 🔽 Low          | ⬜ Open |
+| `ATC_API_OPR027` — suggest `QUERY` for unbounded array query parameters                   | 🔽 Low          | ⬜ Open |
 
 ---
 

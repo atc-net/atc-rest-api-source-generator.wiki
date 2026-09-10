@@ -24,6 +24,7 @@ All rule IDs follow the pattern: `ATC_API_[CAT][NNN]`
 | 🛤️ Path         | PTH    | Path definition validation                   |
 | 🎯 Operation    | OPR    | Operation definition validation              |
 | 🚦 Rate Limit   | RL     | Rate limiting configuration validation       |
+| 🗄️ Caching      | CACHE  | Caching configuration validation             |
 | 📱 Client       | CLT    | Client generation configuration validation   |
 | 📡 Streaming    | STREAM | Streaming feature support diagnostics        |
 
@@ -252,6 +253,24 @@ Diagnostics for `x-ratelimit-*` configuration that parses successfully but does 
 > ⚠️ **RL006 Note**: unlike every other `x-ratelimit-*` extension, `x-ratelimit-enabled` is **not** inherited — only an operation-level declaration produces `.DisableRateLimiting()`. Putting `x-ratelimit-enabled: false` on a path (or the document) looks like it exempts everything beneath it but changes nothing. Repeat it on each operation that should be exempt.
 
 > ℹ️ **RL007 Note**: only `fixed` and `token-bucket` attach a `Retry-After` value to a rejected lease. `sliding` advertises the `RETRY_AFTER` metadata *name* but never a value, and `concurrency` has no time component at all — so for those two the generated `OnRejected` runs, finds nothing, and returns a `429` with no header even though `x-ratelimit-emit-retry-after` defaults to `true`. This is a .NET runtime behaviour, not a generator limitation. The rule is Info because the flag defaults on, so it reports a trade-off rather than a mistake. It is evaluated against the same first-wins policy set the generator turns into limiter registrations, so it always describes the algorithm actually emitted. See [[Working with Rate Limiting]] for the per-algorithm table and the `configure` fallback.
+
+---
+
+## 🗄️ Caching Rules (CACHE)
+
+Diagnostics for `x-cache-*` configuration that parses successfully but does not cache anything, because the runtime underneath silently declines to.
+
+| Rule ID          | Severity   | Description                                                                                      |
+|------------------|------------|--------------------------------------------------------------------------------------------------|
+| ATC_API_CACHE001 | ⚠️ Warning | Output caching configured on an operation whose HTTP method the output-cache middleware never caches |
+
+> ⚠️ **CACHE001 Note**: the ASP.NET Core output-cache middleware [stores only `GET` and `HEAD` responses](https://learn.microsoft.com/aspnet/core/performance/caching/output#work-with-the-default-output-caching-policy) under its default policy, so a `.CacheOutput(...)` call on a `POST`, `PUT`, `PATCH`, `DELETE` or an OpenAPI 3.2 `QUERY` endpoint compiles, runs, and caches nothing — an endpoint that looks configured but is not.
+>
+> The generator still emits the call, because you *can* opt a verb in by overriding the output-cache base policy. For `QUERY` that is rarely enough on its own: the middleware keys entries on the URL only — scheme, host, port, path and query string — so two `QUERY` requests carrying different criteria in their bodies would collide on a single cache entry. Prefer `x-cache-type: hybrid` and cache inside the handler, deriving the key from the body yourself.
+>
+> The rule accounts for inheritance, so it fires on the effective configuration: path- or document-level `x-cache-*` reaches every operation beneath it, including the non-cacheable ones. Opt an operation out with `x-cache-enabled: false`. It does **not** fire for `x-cache-type: hybrid`, which runs inside the handler and is unaffected by the middleware's verb restriction.
+>
+> See [[Working with Caching]] and [[Working with OpenAPI]] → *HTTP QUERY and Custom Verbs*.
 
 ---
 
