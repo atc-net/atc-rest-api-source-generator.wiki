@@ -335,7 +335,7 @@ grep -r "parameters.Continuation" src/
 
 ## 🆕 Client Testability Additions
 
-These changes affect the **C# client** output. They are **purely additive** — no existing generated type was renamed, removed or changed shape, so an upgrade requires **no code changes**. Existing code keeps compiling as-is.
+These changes affect the **C# client** output. Almost all of them are additive — no generated type was renamed or removed, so existing code keeps compiling as-is. The one exception is the new `ATC_API_SCH021` warning, which can **break the build** of a project that treats warnings as errors — see [Spec-declared `ProblemDetails` is now reported](#endpointperoperation--spec-declared-problemdetails-is-now-reported).
 
 ### `TypedClient` — generated `I{ClientName}` interface
 
@@ -388,7 +388,43 @@ GetMeteringPointsEndpointResult.Forbidden();            // 403, no body
 + var ok = GetMeteringPointsEndpointResult.Ok(response);
 ```
 
-> ⚠️ If your spec produces a type in more than one namespace (for example `ProblemDetails` at the root and under `.Models`), fully qualify it at the call site — otherwise the compiler reports an ambiguous reference.
+### `EndpointPerOperation` — result classes are now `partial`
+
+Each generated `{Operation}EndpointResult` is declared `partial` instead of `sealed`, so you can add members to it from your own code without wrapping it:
+
+```csharp
+// Your file — same namespace as the generated result
+public partial class GetMeteringPointsEndpointResult
+{
+	public int MeteringPointCount
+		=> OkContent?.Result?.Count ?? 0;
+}
+```
+
+This needs **no marker-file flag**. It is unrelated to `generatePartialModels`, which controls the **models** only and remains opt-in and off by default.
+
+**What to do:** nothing. Removing `sealed` is source- and binary-compatible; the only visible effect is that the type can now be derived from and extended.
+
+> ℹ️ The generated **typed client** is still `sealed`. Depend on its generated `I{ClientName}` interface rather than deriving from the class.
+
+### `EndpointPerOperation` — spec-declared `ProblemDetails` is now reported
+
+In `EndpointPerOperation` mode the generator emits its own `ProblemDetails` and `ValidationProblemDetails`. If your specification also declares a schema with one of those names, that schema was previously materialized into `{project}.Generated.{Segment}.Models` and then never used — C# resolves the unqualified name against the enclosing namespace first, so the built-in always won and the spec type was silently discarded.
+
+The spec-declared schema is now **skipped** rather than emitted, and the override is reported as `ATC_API_SCH021` (see [[Analyzer Rules]]).
+
+**What to do:** if you own the specification, rename the schema. If the spec is a third party's and your project builds with `TreatWarningsAsErrors`, suppress the rule:
+
+```xml
+<PropertyGroup>
+  <!-- Third-party spec declares ProblemDetails; the built-in type is used instead. -->
+  <NoWarn>$(NoWarn);ATC_API_SCH021</NoWarn>
+</PropertyGroup>
+```
+
+Switching the client to a `TypedClient` mode is the other option: that mode has no built-in `ProblemDetails`, so a spec-declared one is generated and used.
+
+> ℹ️ This also removes an ambiguity that earlier versions could produce. With only one `ProblemDetails` in scope, call sites no longer need to fully qualify it.
 
 See [[Working with C# Client Testing]] for the full testing guidance.
 

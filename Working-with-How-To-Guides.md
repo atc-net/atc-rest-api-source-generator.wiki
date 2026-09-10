@@ -235,6 +235,23 @@ public partial record Pet
 - If you don't need extensions, leave `generatePartialModels` off (default) for simpler code
 - The `x-implements` extension on schemas can also add interface implementations without partial classes
 
+### Extending Generated Endpoint Results
+
+`generatePartialModels` covers **models**. In `EndpointPerOperation` client mode, the generated `{Operation}EndpointResult` classes are `partial` **unconditionally** — no flag needed:
+
+```csharp
+// Your file — same namespace as the generated result
+public partial class GetPetByIdEndpointResult
+{
+    /// <summary>
+    /// True when the pet was found and carries a tag.
+    /// </summary>
+    public bool IsTaggedPet => IsOk && OkContent?.Tag is not null;
+}
+```
+
+The generated **typed client** class stays `sealed`; depend on its generated `I{ClientName}` interface instead of deriving from it.
+
 ---
 
 ## 📝 Injecting ILogger into Handlers

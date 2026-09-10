@@ -307,6 +307,30 @@ Controls the expected error response format from the API. Only applies to `Endpo
 }
 ```
 
+#### When the spec declares its own `ProblemDetails`
+
+In `EndpointPerOperation` mode the generator always emits its own `ProblemDetails` and `ValidationProblemDetails` into `{project}.Generated`. A schema in the specification with either of those names is **skipped**, and `ATC_API_SCH021` is reported so the override is visible.
+
+```yaml
+components:
+  schemas:
+    ProblemDetails:      # ignored in EndpointPerOperation mode — ATC_API_SCH021
+      type: object
+```
+
+If the specification is a third party's and cannot be edited, suppress the rule in the consuming project:
+
+```xml
+<PropertyGroup>
+  <!-- Third-party spec declares ProblemDetails; the built-in type is used instead. -->
+  <NoWarn>$(NoWarn);ATC_API_SCH021</NoWarn>
+</PropertyGroup>
+```
+
+> ⚠️ Projects that build with `TreatWarningsAsErrors` will fail on upgrade until the rule is suppressed or the schema is renamed.
+
+> ℹ️ `TypedClient` mode has no built-in `ProblemDetails`, so a spec-declared one is generated and used there. Switching mode is the alternative to suppressing the rule.
+
 ### 📱 Client Granularity
 
 The `clientGranularity` property controls **how many client classes** are generated and how the generated types are laid out in namespaces.

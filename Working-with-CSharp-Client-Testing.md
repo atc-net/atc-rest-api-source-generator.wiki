@@ -169,6 +169,23 @@ Each factory sets the matching `IsOk` / `IsBadRequest` / `IsUnauthorized` flag, 
 
 > ℹ️ If your spec declares its own `ProblemDetails` / `ValidationProblemDetails` schema, `EndpointPerOperation` mode ignores it in favour of the built-in type and reports `ATC_API_SCH021`. There is therefore only ever one `ProblemDetails` type in scope, and no qualification is needed at the call site. See [[Marker-Files#-error-response-formats]].
 
+#### Adding test-facing members to a result
+
+`{Operation}EndpointResult` is generated as a `partial class`, so anything a test needs repeatedly can live next to it instead of in a helper:
+
+```csharp
+// Your test project — same namespace as the generated result
+public partial class GetMeteringPointsEndpointResult
+{
+	public int MeteringPointCount
+		=> OkContent?.Result?.Count ?? 0;
+}
+```
+
+There is **no marker-file flag** for this — result classes are always `partial`. `generatePartialModels` is a separate, opt-in setting that applies to **models**, not to results.
+
+> ⚠️ Keep such members free of test-only dependencies if the extension file lives in the client project rather than the test project; it is compiled into the shipped assembly like any other partial.
+
 ### `TypedClient` ✅
 
 The generator emits an `I{ClientName}` interface next to every typed client, in the same namespace, and the client implements it. Inject the **interface** into your own services and mock it freely — no hand-written wrapper required.

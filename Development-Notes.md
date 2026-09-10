@@ -64,6 +64,7 @@ atc-rest-api-source-generator/
 ├── 📁 src/
 │   ├── 📦 Atc.NetStandard20/                      # Core utilities
 │   ├── 📦 Atc.CodeGeneration.CSharp/              # Code gen library
+│   ├── 📦 Atc.CodeGeneration.TypeScript/          # TypeScript code gen primitives
 │   ├── 📦 Atc.OpenApi/                            # OpenAPI extensions
 │   ├── 📦 Atc.Rest.Api.Generator/                 # Shared library (ALL business logic)
 │   │   ├── 📁 Abstractions/                       # ICodeGenerator, IDiagnosticReporter
@@ -73,12 +74,17 @@ atc-rest-api-source-generator/
 │   │   ├── 📁 Validators/                         # CasingHelper, OpenApiDocumentValidator
 │   │   └── 📁 Helpers/                            # PathSegmentHelper, RuleIdentifiers
 │   ├── 🔮 Atc.Rest.Api.SourceGenerator/           # Roslyn generators (thin wrappers)
+│   ├── 🧪 Atc.Rest.Api.Client.Testing/            # HTTP test doubles for consumers (shipped package)
 │   └── 💻 Atc.Rest.Api.Generator.Cli/              # CLI tool (net10.0)
 ├── 📁 sample/
-│   └── 📁 Minimal/
-│       ├── 🐕 PetStoreSimple/                     # Basic 3-endpoint example
-│       ├── 🐕 PetStoreFull/                       # Extended example
-│       └── 🎪 Showcase/                           # Full-featured demo
+│   ├── 🐕 PetStoreSimple/                         # Basic 3-endpoint example
+│   ├── 🐕 PetStoreFull/                           # Extended example
+│   ├── 🎪 Showcase/                               # Full-featured demo
+│   ├── 📑 MultipartDemo/                          # Multi-file specification example
+│   ├── 🔌 NexusSample/                            # IoT/Edge device management API
+│   ├── 🔌 MontaClient/                            # Third-party spec, client only
+│   ├── 🧪 ThirdParty-EPO-Clients/                 # EndpointPerOperation client + unit tests
+│   └── 🧪 ThirdParty-Typed-Clients/               # TypedClient client + unit tests
 └── 📁 test/
     ├── 🧪 Atc.Rest.Api.Generator.Tests/           # Shared library unit tests
     ├── 🧪 Atc.Rest.Api.Generator.IntegrationTests/# Generator integration tests
@@ -167,7 +173,7 @@ The generators follow the **Extractor Pattern**:
 | `WebApplicationExtensionsExtractor` | All endpoints    | `app.Map{Project}Api()` method |
 | `ClassSchemaExtractor`          | Complex schemas      | Class-based models             |
 
-> 💡 **Note**: Only `RoslynSchemaExtractor` remains in SourceGenerator (requires Roslyn for assembly scanning).
+> 💡 **Note**: Only `RoslynSchemaExtractor` (requires Roslyn for assembly scanning) and `PolymorphicTypeEmitter` (emits `oneOf`/`anyOf` base types straight into a `SourceProductionContext`, shared by the server and client generators) live in SourceGenerator.
 > The CLI project has an additional ~22 TypeScript extractors in `Extractors/TypeScript/`.
 
 ---
@@ -178,10 +184,10 @@ The generators follow the **Extractor Pattern**:
 
 ```bash
 test/
-├── 🧪 Atc.Rest.Api.Generator.Tests/        # Shared library unit tests (198 tests)
-├── 🧪 Atc.Rest.Api.Generator.IntegrationTests/ # Generator integration tests (52 tests)
-├── 🧪 Atc.Rest.Api.SourceGenerator.Tests/  # SourceGenerator tests (242 tests)
-├── 🧪 Atc.Rest.Api.Generator.Cli.Tests/    # CLI command tests (16 tests)
+├── 🧪 Atc.Rest.Api.Generator.Tests/        # Shared library unit tests
+├── 🧪 Atc.Rest.Api.Generator.IntegrationTests/ # Integration tests + TS-Client-* snapshots
+├── 🧪 Atc.Rest.Api.SourceGenerator.Tests/  # C# generator snapshots + compilation gate
+├── 🧪 Atc.Rest.Api.Generator.Cli.Tests/    # CLI command tests
 └── 📁 Scenarios/                           # Shared test scenarios
     ├── 🎪 Demo/                            # Comprehensive demo scenario
     ├── 🐕 PetStoreSimple/                  # Minimal 3-endpoint API
@@ -216,10 +222,60 @@ We use [Verify](https://github.com/VerifyTests/Verify) for snapshot testing gene
 
 #### 🔄 How It Works
 
-1. 🧪 Tests generate code using the source generators
-2. 📊 Output is compared against `.verified.cs` baseline files
+1. 🧪 `GeneratorScenarioSnapshotTests` runs the **real Roslyn generator** over a scenario
+2. 📊 Each emitted source is compared against its `.verified.cs` baseline file
 3. ❌ Differences are shown in `.received.cs` files
 4. 👀 Developer reviews and accepts/rejects changes
+
+Snapshots live under `{Scenario}/{MasterFolder}/` and are named after the **generator hint name**, which is the fully-qualified type name — flat in the master folder, with no `Contracts/{Segment}/` nesting. Folder placement is a scaffolding concern the generator has no notion of; the hint name is the only identity it assigns.
+
+#### 🗂️ Master Folders
+
+Each scenario folder holds one subfolder per master folder, and the **marker file lives inside it** — so a scenario opts into a master folder simply by placing the marker there:
+
+```bash
+test/Scenarios/PetStoreSimple/
+├── PetStoreSimple.yaml
+├── Server/           .atc-rest-api-server          + *.verified.cs
+├── ServerDomain/     .atc-rest-api-server-handlers + *.verified.cs
+├── Client-Typed/     .atc-rest-api-client          + *.verified.cs
+├── Client-Operation/ .atc-rest-api-client          + *.verified.cs
+└── TS-Client-*/      (TypeScript baselines)
+```
+
+| Master folder      | Marker file                     | Generator                  | Driven by                             |
+|--------------------|---------------------------------|----------------------------|---------------------------------------|
+| `Server`           | `.atc-rest-api-server`          | `ApiServerGenerator`       | `GeneratorScenarioSnapshotTests`      |
+| `ServerDomain`     | `.atc-rest-api-server-handlers` | `ApiServerDomainGenerator` | `GeneratorScenarioSnapshotTests`      |
+| `Client-Typed`     | `.atc-rest-api-client`          | `ApiClientGenerator`       | `GeneratorScenarioSnapshotTests`      |
+| `Client-Operation` | `.atc-rest-api-client`          | `ApiClientGenerator`       | `GeneratorScenarioSnapshotTests`      |
+| `TS-Client-*`      | —                               | CLI TypeScript path        | `ScenarioTests` (integration project) |
+
+`Client-Typed` and `Client-Operation` share a generator and a marker file name; they differ only in the `generationMode` set inside their own copy of the marker.
+
+The four C# folders are **converted**: they are snapshotted from the generators, and `ScenarioDiscovery.ConvertedMasterFolders` makes the integration-test suite skip them so exactly one suite owns each. `TS-Client-*` stays on the old path because there is no TypeScript incremental generator to converge onto.
+
+> ⚠️ Never add a converted master folder back to the integration suite. Two suites verifying the same files against two implementations means whichever runs second rewrites the other's snapshots — which is how the two generation paths silently diverged in the first place.
+
+Three tests guard each converted combination:
+
+| Test                        | Guards                                                                    |
+|-----------------------------|---------------------------------------------------------------------------|
+| `Generator_MatchesSnapshot` | One test per emitted file, so a mismatch does not hide every later file    |
+| `Generator_EmitsSnapshots`  | An empty generator run cannot quietly verify an empty set                  |
+| `Snapshots_HaveNoOrphans`   | Verify never deletes, so a stale baseline would otherwise pass forever     |
+
+#### 🚦 The Compilation Gate
+
+Snapshots compare **text** and never compile, so a snapshot set can reference undefined types indefinitely. `GeneratorCompilationGateTests` closes that blind spot: it runs each generator over every scenario declaring its marker file and compiles the result for real.
+
+Combinations that do not compile today are recorded in `KnownNonCompilingCombinations` as a **ratchet**, not a skip list — they are asserted to *still* fail, so a combination that starts compiling fails the test asking to be removed. The list can only shrink.
+
+```bash
+dotnet test --filter "FullyQualifiedName~GeneratorCompilationGateTests"
+```
+
+> ℹ️ `ServerDomain` is compiled together with the handler scaffolds it registers and the server output they implement against, so a `{Scenario}/ServerDomain` entry in the ratchet is usually **derivative** — it inherits its `{Scenario}/Server` row's failure and goes green when that row does.
 
 #### 👀 Review Changes
 
@@ -242,12 +298,13 @@ dotnet verify accept --file "path/to/test.cs"
 
 2. 📄 Add OpenAPI spec: `{ScenarioName}.yaml`
 
-3. ⚙️ Add marker files:
+3. ⚙️ Add a subfolder per master folder you want covered, each holding its own marker file:
 
     ```bash
-    .atc-rest-api-server
-    .atc-rest-api-client
-    .atc-rest-api-server-handlers
+    Server/           .atc-rest-api-server
+    ServerDomain/     .atc-rest-api-server-handlers
+    Client-Typed/     .atc-rest-api-client   ("generationMode": "TypedClient")
+    Client-Operation/ .atc-rest-api-client   ("generationMode": "EndpointPerOperation")
     ```
 
 4. ▶️ Run tests to generate `.received.cs` files
@@ -259,6 +316,16 @@ dotnet verify accept --file "path/to/test.cs"
     ```
 
 6. 💾 Commit `.verified.cs` files to source control
+
+7. 🚦 Make sure the new scenario passes the compilation gate:
+
+    ```bash
+    dotnet test --filter "FullyQualifiedName~GeneratorCompilationGateTests"
+    ```
+
+    A new scenario is expected to **compile**. Only add it to `KnownNonCompilingCombinations` when it reproduces a known open generator defect, and say which one in a comment — the list is a ratchet that should be shrinking, not a parking space for new debt.
+
+> 💡 Snapshot files are written under `{Scenario}/{MasterFolder}/` for the four C# master folders. Delete a stale `.verified.cs` when a type stops being generated; `Snapshots_HaveNoOrphans` will fail until you do.
 
 ---
 

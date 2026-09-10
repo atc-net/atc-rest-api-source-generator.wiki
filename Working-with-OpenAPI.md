@@ -1040,6 +1040,20 @@ else if (shape.Value is Square square)
 
 > ⚠️ **Note**: Try-parse deserialization tests variants in the order they appear in the `oneOf`/`anyOf` list. If two variants have overlapping properties, the first match wins. For best results, place the most specific variant first.
 
+#### Where Base Types Are Placed
+
+This applies to all three strategies above. The base type — and the JSON converter, where one is needed — is emitted into the **same namespace as its variants**: the `Models` namespace of the path segment that owns them, or the shared `Models` namespace when the schema is not segment-scoped:
+
+```bash
+MyApi.Generated.Shapes.Models.Shape          # base + converter
+MyApi.Generated.Shapes.Models.Circle         # variant
+MyApi.Generated.Shapes.Models.Square         # variant
+```
+
+Co-location is required rather than cosmetic: the base names its variants unqualified in `[JsonDerivedType(typeof(Circle), …)]` and in the converter body.
+
+When a variant lands in a different namespace — the shared `Models` namespace, or another segment's — the generator adds a `using` for it to the base file, so the base still compiles.
+
 ### ❓ Nullable Object References
 
 In OpenAPI 3.0, you cannot directly add `nullable: true` to a `$ref`. Use `allOf` composition instead.
