@@ -8,6 +8,7 @@ This guide shows how to write OpenAPI YAML specifications that work well with th
 - [Servers Base Path](#servers-base-path)
 - [Security](#security)
 - [Basic Patterns](#basic-patterns)
+- [HTTP QUERY and Custom Verbs (OpenAPI 3.2)](#-http-query-and-custom-verbs-openapi-32)
 - [Response Patterns](#response-patterns)
 - [File Operations](#file-operations)
 - [Advanced Types](#advanced-types)
@@ -496,6 +497,218 @@ public class CreatePetParameters
     public Pet Request { get; set; } = default!;
 }
 ```
+
+---
+
+## 🔎 HTTP QUERY and Custom Verbs (OpenAPI 3.2)
+
+OpenAPI 3.2 adds two things this generator supports today:
+
+- a first-class **`query:`** path-item key for the IETF `QUERY` method
+- an **`additionalOperations:`** map for custom verbs such as `LINK` / `UNLINK`
+
+Declare the document as `openapi: "3.2.0"` and both are picked up automatically — no marker-file
+configuration and no opt-in flag.
+
+### 🤔 Why `QUERY` exists
+
+`QUERY` is a **safe and idempotent** method that carries a **request body**. It is the standards-track
+answer to a read whose criteria are too large for a URL, and it replaces the long-standing
+"`POST` that is really a read" workaround.
+
+The canonical case: **fetching 1000 records by id**.
+
+1000 GUIDs serialised as `?id=<36 chars>&` is roughly **40 KB** of request line. Kestrel's default
+`MaxRequestLineSize` is **8 KB**, so a `GET` is rejected with `414 URI Too Long` before it ever
+reaches your handler. Raising that limit is not a real fix — proxies, CDNs and gateways impose their
+own (often lower) caps, and the ids end up in every access log along the way.
+
+With `QUERY` the criteria travel in the body, and the operation still reads as a read: caches,
+clients and readers of your spec all know it does not mutate anything.
+
+### 📄 OpenAPI YAML
+
+```yaml
+openapi: "3.2.0"
+
+paths:
+  /resources:
+    get:
+      operationId: listResources        # -> IListResourcesHandler
+      summary: List resources
+      tags:
+        - resources
+      responses:
+        '200':
+          description: A list of resources
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Resource'
+
+    query:
+      operationId: queryResources       # -> IQueryResourcesHandler
+      summary: Query resources by id set
+      tags:
+        - resources
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResourceQuery'
+      responses:
+        '200':
+          description: Matching resources
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Resource'
+
+    additionalOperations:
+      LINK:
+        operationId: linkResource       # -> ILinkResourceHandler
+        summary: Link a resource (custom verb)
+        tags:
+          - resources
+        responses:
+          '204':
+            description: Linked
+
+components:
+  schemas:
+    Resource:
+      type: object
+      title: Resource
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+
+    ResourceQuery:
+      type: object
+      title: ResourceQuery
+      required:
+        - ids
+      properties:
+        ids:
+          type: array
+          maxItems: 1000
+          items:
+            type: string
+            format: uuid
+```
+
+> ⚠️ The request body schema **must** be a `$ref` to a component schema. An inline model is rejected
+> by `ATC_API_OPR017`. This applies to every verb, not just `QUERY`.
+
+### ⚙️ Generated Server Code
+
+ASP.NET Core ships `MapGet` / `MapPost` / `MapPut` / `MapDelete` / `MapPatch` but has no `MapQuery`,
+so non-standard verbs are registered through `MapMethods`:
+
+```csharp
+resources
+    .MapMethods("/", new[] { "QUERY" }, QueryResources)
+    .WithName("QueryResources")
+    .WithSummary("Query resources by id set")
+    .Produces<List<Resource>>()
+    .ProducesValidationProblem()
+    .ProducesProblem(StatusCodes.Status500InternalServerError);
+
+resources
+    .MapMethods("/", new[] { "LINK" }, LinkResource)
+    .WithName("LinkResource")
+    .Produces(StatusCodes.Status204NoContent);
+```
+
+The request body binds exactly as it does for `POST`:
+
+```csharp
+public sealed record QueryResourcesParameters(
+    [property: FromBody, Required] ResourceQuery Request);
+```
+
+And you implement the usual handler interface:
+
+```csharp
+public sealed class QueryResourcesHandler : IQueryResourcesHandler
+{
+    public async Task<QueryResourcesResult> ExecuteAsync(
+        QueryResourcesParameters parameters,
+        CancellationToken cancellationToken = default)
+    {
+        var resources = await repository.GetByIdsAsync(parameters.Request.Ids, cancellationToken);
+        return QueryResourcesResult.Ok(resources);
+    }
+}
+```
+
+### 🔌 Generated C# Client Code
+
+Both client shapes emit a `QUERY` call site.
+
+**EndpointPerOperation:**
+
+```csharp
+var requestBuilder = httpMessageFactory.FromTemplate("/resources");
+requestBuilder.WithBody(parameters.Request);
+
+using var requestMessage = requestBuilder.Build(HttpMethod.Query);
+using var response = await client.SendAsync(requestMessage, cancellationToken);
+```
+
+**TypedClient:**
+
+```csharp
+using var requestMessage = new HttpRequestMessage(new HttpMethod("QUERY"), url);
+requestMessage.Content = JsonContent.Create(parameters.Request, options: jsonSerializerOptions);
+
+var response = await httpClient.SendAsync(requestMessage, cancellationToken);
+```
+
+### 🟦 Generated TypeScript Client Code
+
+The Fetch and Axios clients both pass the verb through as a plain string, so `QUERY` needs no special
+handling:
+
+```typescript
+/** Query resources by id set */
+async queryResources(body: ResourceQuery): Promise<QueryResourcesResult> {
+  return this.api.request<Resource[]>('QUERY', '/resources', {
+    body,
+  }) as Promise<QueryResourcesResult>;
+}
+```
+
+Browsers allow `QUERY` in `fetch()` — only `CONNECT`, `TRACE` and `TRACK` are forbidden by the Fetch
+standard.
+
+### ⚠️ Current limitations
+
+`QUERY` works end-to-end for the server and all three client bodies, but a few surrounding features
+are still verb-naive:
+
+| Area | Behaviour today |
+|------|-----------------|
+| Output caching (`x-cache-*`) | The `.CacheOutput(...)` call is emitted, but ASP.NET Core's output-cache middleware serves `GET`/`HEAD` only — treat it as not caching. Cache inside the handler (`HybridCache`) instead, and derive the key from the request body. |
+| Webhooks | A webhook declared with a non-standard verb is mapped as `POST`. |
+| CORS | The generator emits no CORS configuration. `QUERY` is not a simple method, so browsers will send a preflight — your CORS policy must allow it (`Access-Control-Allow-Methods: QUERY`). |
+
+> ✅ The React Query, SWR and MSW gaps that used to be listed here are fixed: a `query:` operation
+> now produces a `useQuery` / `useSWR` hook with its body in the cache key, and non-standard verbs
+> get a valid `http.all` MSW handler. See [[Working with TypeScript Client]].
+
+See the [[Roadmap]] for the status of each.
 
 ---
 

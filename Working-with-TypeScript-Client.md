@@ -346,6 +346,17 @@ The `--hooks ReactQuery` flag auto-generates [TanStack Query](https://tanstack.c
 atc-rest-api-gen generate client-typescript -s api.yaml -o ./src/api --hooks ReactQuery
 ```
 
+> 💡 **OpenAPI 3.2 `query:` operations get a `useQuery`, not a `useMutation`.** An HTTP `QUERY` is a
+> read, so it is cached and refetched like a `GET`. Its request body becomes the first hook argument
+> and part of the query key, and the hook guards on `enabled: !!body`:
+>
+> ```typescript
+> const { data } = useQueryResources({ ids: selectedIds });
+> ```
+>
+> Two calls with the same criteria share a cache entry; a changed body refetches. See
+> [[Working with OpenAPI]] → *HTTP QUERY and Custom Verbs*.
+
 ### Generated Hook Structure
 
 Each API segment gets a hook file with:
@@ -425,8 +436,12 @@ atc-rest-api-gen generate client-typescript -s api.yaml -o ./src/api --hooks Swr
 ### Generated Hook Structure
 
 Each API segment gets a hook file with:
-- **`useSWR` hooks** for GET operations
-- **`useSWRMutation` hooks** for POST/PUT/PATCH/DELETE
+- **`useSWR` hooks** for GET and OpenAPI 3.2 QUERY operations
+- **`useSWRMutation` hooks** for POST/PUT/PATCH/DELETE and custom `additionalOperations:` verbs
+
+> 💡 A `query:` operation gets a `useSWR` hook taking its request body, with the body in the cache
+> key: `useQueryResources({ ids: selectedIds })`. The safe metadata verbs (HEAD, OPTIONS, TRACE) are
+> deliberately not given hooks. See [[Working with OpenAPI]] → *HTTP QUERY and Custom Verbs*.
 - **`useXxxStream` hooks** for `x-return-async-enumerable` operations — same `useState`/`useEffect`/`useRef`/`AbortController` shape as the React Query variant (the streaming hook is framework-agnostic React code)
 
 ### Setup — Wrap Your App
@@ -477,6 +492,19 @@ The `--msw` flag generates [Mock Service Worker](https://mswjs.io/) handlers fro
 ```bash
 atc-rest-api-gen generate client-typescript -s api.yaml -o ./src/api --msw
 ```
+
+> 💡 **Non-standard verbs use `http.all` with a method guard.** MSW's `http` namespace has no
+> `http.query` or `http.link`, so an OpenAPI 3.2 `query:` operation or a custom
+> `additionalOperations:` verb is matched like this instead:
+>
+> ```typescript
+> http.all('/resources', ({ request }) => {
+>   if (request.method !== 'QUERY') return;
+>   return HttpResponse.json([{ id: '00000000-0000-0000-0000-000000000001', name: 'sample-name' }]);
+> }),
+> ```
+>
+> Standard verbs keep their dedicated `http.get` / `http.post` / … helper.
 
 ### Generated Structure
 

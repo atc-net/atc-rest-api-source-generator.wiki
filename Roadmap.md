@@ -238,6 +238,7 @@ To provide a **production-ready, enterprise-grade** Roslyn source generator that
 |-----------------------------|---------------------------|
 | OpenAPI 3.0.x (3.0.0-3.0.4) | ✅ Supported              |
 | OpenAPI 3.1.x               | ⚠️ Partial support        |
+| OpenAPI 3.2.x               | ⚠️ Partial support        |
 | OpenAPI 2.0 (Swagger)       | 🚫 Blocked (VAL002 error) |
 
 **⚠️ OpenAPI 3.1 specific features not yet supported:**
@@ -247,6 +248,28 @@ To provide a **production-ready, enterprise-grade** Roslyn source generator that
 - JSON Schema 2020-12
 
 OpenAPI 3.1 `webhooks:` root element and operation-level `callbacks:` are supported (the latter emits typed TypeScript payload aliases under `webhooks/Webhooks.ts`).
+
+**📋 OpenAPI 3.2 feature status:**
+
+| Feature                                   | Status     | Notes                                                                        |
+|-------------------------------------------|------------|------------------------------------------------------------------------------|
+| `query:` path-item operation (HTTP QUERY) | ✅ Supported | Server, both C# clients and both TypeScript clients — see [[Working with OpenAPI]] |
+| `additionalOperations:` custom verbs      | ✅ Supported | e.g. `LINK` / `UNLINK`; registered via `MapMethods`                          |
+| `in: querystring` parameters              | ✅ Supported | Raw query string appended verbatim                                            |
+| Optional `discriminator.propertyName`     | ✅ Supported | The 3.0/3.1 "must be required" rule is suppressed for 3.2 documents           |
+| `summary` on schemas and responses        | ✅ Supported | Flows into generated doc comments                                             |
+
+**⚠️ Known gaps for HTTP QUERY** (see [[Working with OpenAPI]] → *HTTP QUERY and Custom Verbs*):
+
+| Gap                                                                                     | Priority        | Status |
+|-----------------------------------------------------------------------------------------|-----------------|--------|
+| React Query emits `useMutation` instead of `useQuery` for `QUERY`                        | 🔺 High         | ✅ Fixed |
+| SWR emits no hook at all for `QUERY`                                                     | 🔺 High         | ✅ Fixed |
+| MSW handlers emit a non-existent `http.query(...)`                                        | 🔺 High         | ✅ Fixed |
+| TypedClient uses `new HttpMethod("QUERY")`; EndpointPerOperation uses `HttpMethod.Query` | 🔽 Low          | ⬜ Open |
+| Output caching on a `QUERY` endpoint is a silent no-op                                    | 🔽 Low          | ⬜ Open |
+| Webhooks map every non-standard verb to `POST`                                            | 💭 Nice-to-have | ⬜ Open |
+| SWR and MSW output is generated but never type-checked (no snapshot master folder)        | 🔽 Low          | ⬜ Open |
 
 ---
 

@@ -117,6 +117,13 @@ paths:
 |-------------------------|-------|---------|---------------------------|
 | `x-cache-vary-by-route` | array | `[]`    | Route values in cache key |
 
+> ⚠️ **Output caching only applies to `GET` and `HEAD`.** ASP.NET Core's output-cache middleware
+> serves and stores those verbs only. If you put `x-cache-*` on an OpenAPI 3.2 `query:` operation the
+> generator still emits a `.CacheOutput(...)` call, but nothing is cached at runtime — and the
+> criteria live in the request body, which the output cache key does not include. Use
+> **HybridCache inside the handler** for `QUERY` operations and derive the cache key from the body
+> yourself. See [[Working with OpenAPI]] → *HTTP QUERY and Custom Verbs*.
+
 ### 🔀 HybridCache Extensions
 
 | Extension                            | Type    | Default  | Description                                            |
