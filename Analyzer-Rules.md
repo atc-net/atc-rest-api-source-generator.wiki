@@ -27,6 +27,7 @@ All rule IDs follow the pattern: `ATC_API_[CAT][NNN]`
 | 🗄️ Caching      | CACHE  | Caching configuration validation             |
 | 📱 Client       | CLT    | Client generation configuration validation   |
 | 📡 Streaming    | STREAM | Streaming feature support diagnostics        |
+| 🕳️ Version      | VER    | Constructs that change meaning between OpenAPI versions |
 
 ---
 
@@ -298,13 +299,13 @@ Diagnostics for the client generation options in the `.atc-rest-api-client` mark
 | ATC_API_CLT001   | ❌ Error   | Type name is generated from multiple schemas under `clientGranularity: Single` |
 | ATC_API_CLT002   | ⚠️ Warning | `clientName` is ignored because `clientGranularity` is `PerArea`             |
 
-### ATC_API_CLT001 — type name collision
+### ATC_API_CLT001
 
 `clientGranularity: Single` flattens all generated types into one namespace, removing the per-area namespaces that would otherwise keep identically-named types apart. When two schemas normalise to the same type name, generation stops with this error rather than emitting code that fails later with an opaque `CS0101`.
 
 **Fix:** rename one of the conflicting schemas in the specification so they no longer normalise to the same name, or stay on the default `clientGranularity: PerArea`.
 
-### ATC_API_CLT002 — `clientName` ignored
+### ATC_API_CLT002
 
 `clientName` names the single client produced by `Single` mode. Under `PerArea` each area names its own client, so the value cannot be applied.
 
@@ -319,6 +320,101 @@ Informational diagnostics emitted for streaming-specific OpenAPI features that a
 | Rule ID              | Severity | Description                                                                              |
 |----------------------|----------|------------------------------------------------------------------------------------------|
 | ATC_API_STREAM001    | ℹ️ Info  | Streaming media type declares `prefixEncoding` — not yet implemented, currently ignored  |
+
+---
+
+## 🕳️ Spec Version Migration Rules (VER)
+
+Constructs whose meaning depends on the declared `openapi:` version — the ones to revisit when moving a document from 3.0 to 3.1 or later, and the ones that never meant what they look like they mean. Full background on [[Working with Nullability]].
+
+These run under the **Strict** validation strategy only, and they read the raw specification text rather than the parsed document. That is necessary rather than convenient: in a 3.0 document the parser recognises `nullable`, consumes it, and discards it when there is no `type` to apply it to, so nothing reaches the generator. Reading the text also means every one of these diagnostics carries a real line number.
+
+The rules are arranged so that a **correct document is silent at every version**. A 3.0 document is only told about declarations that are inert *today*; the migration advice fires once you actually raise the version, which is the moment it becomes actionable.
+
+| Rule ID        | Severity   | Fires on       | Description                                                               |
+|----------------|------------|----------------|---------------------------------------------------------------------------|
+| ATC_API_VER001 | ⚠️ Warning | 3.0 documents  | `nullable` on a schema with no `type` of its own — it has no effect        |
+| ATC_API_VER002 | ⚠️ Warning | 3.1+ documents | The `nullable` keyword at a version that removed it                       |
+| ATC_API_VER003 | ⚠️ Warning | 3.1+ documents | Boolean `exclusiveMinimum` / `exclusiveMaximum` instead of a numeric bound |
+| ATC_API_VER004 | ⚠️ Warning | 3.0 documents  | A `type` array, which 3.0 does not allow                                  |
+
+### ATC_API_VER001
+
+`nullable` is declared on a Schema Object that has no `type` of its own, so per the specification it has no effect — and the generated property is not nullable.
+
+The OpenAPI Initiative's clarification is explicit: `nullable` "adds `null` to the allowed type specified by the `type` keyword, **only if `type` is explicitly defined within the same Schema Object**", and it "does not 'override' or otherwise compete with" a schema pulled in by `allOf`, `oneOf` or `$ref`.
+
+```yaml
+# reported - there is no `type` beside the `nullable`
+billingAccount:
+  nullable: true
+  oneOf:
+    - $ref: '#/components/schemas/IdName'
+```
+
+This warrants a warning precisely because nothing fails. The property is still optional, so the code compiles either way; under `<Nullable>enable</Nullable>` the compiler simply stops warning about unguarded access at the one place a null can still arrive.
+
+**Fix — if the value really can be null**, move the nullability into the composition:
+
+```yaml
+billingAccount:
+  oneOf:
+    - $ref: '#/components/schemas/IdName'
+    - type: object
+      nullable: true
+```
+
+**Fix — if the value never is null**, delete the `nullable` line. It has never had any effect, and translating it would widen a contract that was already correct.
+
+### ATC_API_VER002
+
+The document declares `openapi: 3.1.0` or later but still spells nullability with `nullable`. OpenAPI 3.1 removed the keyword outright — not deprecated, removed — in favour of the JSON Schema type array.
+
+This generator still honours `nullable` at 3.1 and later, so raising the version header does not silently change your models. That is this generator's leniency, not the specification's, and no other tool is obliged to match it.
+
+Reported **once per document**, naming the count and the first line. A specification of any size carries these by the hundred and the change is mechanical, so a list of three hundred identical warnings would be a wall to scroll past rather than a list to work through.
+
+**Fix:**
+
+```yaml
+# before
+name:
+  type: string
+  nullable: true
+
+# after
+name:
+  type: [string, "null"]
+```
+
+To keep the legacy spelling deliberately, suppress the rule: `<NoWarn>$(NoWarn);ATC_API_VER002</NoWarn>`. The `MultipartDemo` sample does exactly that, so the samples between them demonstrate both spellings.
+
+### ATC_API_VER003
+
+`exclusiveMinimum` or `exclusiveMaximum` is declared as a boolean in a 3.1+ document.
+
+In 3.0 the bound and its exclusivity were two keywords: `maximum: 10` said where, and `exclusiveMaximum: true` said whether the endpoint was included. JSON Schema — and so 3.1 — folds them into one. A boolean left behind at 3.1 is not a bound, so the exclusivity is dropped and the accepted range quietly widens by one endpoint.
+
+```yaml
+# before (3.0 spelling)
+value:
+  type: number
+  maximum: 10
+  exclusiveMaximum: true
+
+# after (3.1)
+value:
+  type: number
+  exclusiveMaximum: 10
+```
+
+### ATC_API_VER004
+
+A `type` array appears in a document declaring `openapi: 3.0.x`, where `type` must be a single string. This is the migration performed in the wrong order — the properties rewritten in the 3.1 spelling while the version header still reads 3.0.
+
+The document is not valid 3.0, and what a reader makes of the array is its own business, so the resulting model is whatever the parser happened to salvage.
+
+**Fix:** raise the document to `openapi: 3.1.0` (or later), where the type array is correct — or stay on 3.0 and use the 3.0 spelling, a single `type` plus `nullable: true` beside it.
 
 ---
 

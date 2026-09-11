@@ -9,7 +9,9 @@
 - 🚀 [[Getting Started with Basic]]
 - 🛠️ [[Getting Started with CLI]]
 - 🔄 [[Migration Guide]]
+- ⬆️ [[Upgrading to v2]]
 - 📝 [[Working with OpenAPI]]
+- 🕳️ [[Working with Nullability]]
 - 🛠️ [[Working with CLI]]
 - 📋 [[How-To Guides|Working-with-How-To-Guides]]
 
