@@ -196,8 +196,8 @@ Rules validating operation definitions in OpenAPI specifications.
 | ATC_API_OPR005 | ⚠️ Warning | PUT operationId should start with 'Update'                       |
 | ATC_API_OPR006 | ⚠️ Warning | PATCH operationId should start with 'Patch' or 'Update'          |
 | ATC_API_OPR007 | ⚠️ Warning | DELETE operationId should start with 'Delete' or 'Remove'        |
-| ATC_API_OPR008 | ⚠️ Warning | Pluralized operationId but response is single item (see note)    |
-| ATC_API_OPR009 | ⚠️ Warning | Singular operationId but response is array (see note)            |
+| ATC_API_OPR008 | ⚠️ Warning | `GET`/`QUERY` with a pluralized operationId but a single-item response (see note) |
+| ATC_API_OPR009 | ⚠️ Warning | `GET`/`QUERY` with a singular operationId but an array response (see note) |
 
 > 💡 **OPR001 — severity depends on the validation strategy**: In **Strict** mode a missing `operationId` is an **Error** and generation stops for that operation. In **Standard** mode it is a **Warning** — the generator synthesizes a name from the HTTP method and path and generates the operation anyway. Synthesized names tend to be long and less readable, so declaring an explicit `operationId` is still recommended.
 | ATC_API_OPR010 | ⚠️ Warning | Has BadRequest response but no parameters                        |
@@ -219,11 +219,13 @@ Rules validating operation definitions in OpenAPI specifications.
 | ATC_API_OPR028 | ⚠️ Warning | `QUERY` operation declares no `requestBody` — it is a `GET` with a less widely understood verb |
 | ATC_API_OPR029 | ⚠️ Warning | `QUERY` operation declares a `201` or `409` response, contradicting its safe/idempotent semantics |
 
+> 💡 **OPR008 / OPR009 — read operations only**: Both rules apply to `GET` and `QUERY` and are skipped for every other method. They enforce a *read-side* convention — whether the operationId promises one item or many, checked against what comes back. On a write the operationId names the **subject being acted on**, not the response, so a bulk action like `resendPendingDevices` that resends events for many devices and answers with one summary of counts is correctly named and is left alone. These rules used to fire on that whole category, and the only way to silence them was to pad the name until it stopped ending in `s` (`resendPendingDevicesCommand`, `resendPendingDeviceBatch`) — which made the name worse, not better.
+
 > 💡 **OPR008 Note**: Operations ending with single-item suffixes like `Details`, `Status`, `Settings`, `Statistics`, `Contents`, `Metrics`, `News`, or `Progress` are excluded from this rule, as they return properties of a single entity.
 
 > 💡 **OPR008 / OPR009 — subject-noun detection**: Inference looks at every PascalCase word after a query verb prefix (`get`, `list`, `find`, `search`, `fetch`, `retrieve`), so `getJobsForDevice`, `listPathsByRepositoryName`, and similar `<subject>By…`/`<subject>For…` shapes correctly read as plural via the subject noun. Collection-intent prefixes `list` / `search` / `find` always signal plural regardless of trailing qualifier, and wrapper responses (an object whose property is an array, e.g. `NugetSearchResult { data[] }`) don't trigger OPR009 because the top-level response is still an object.
 
-> 💡 **OPR008 / OPR009 — opt-in override**: For genuinely ambiguous operationIds (e.g. aggregates like `getTotalDownloads` where the trailing word is plural but the response is a scalar summary), add `x-operation-response-cardinality: single` or `array` on the operation to override the heuristic. See [[Working with OpenAPI#x-operation-response-cardinality-example|x-operation-response-cardinality]].
+> 💡 **OPR008 / OPR009 — the read-side override**: A `GET` or `QUERY` can still be genuinely ambiguous. An aggregate like `getTotalDownloads` counts many downloads and returns one total, so the trailing word is plural while the response is a scalar summary. Add `x-operation-response-cardinality: single` or `array` on the operation to assert the intended cardinality and override the name-based heuristic. Now that the rules skip writes entirely, this is the annotation's only remaining job — it exists for reads, and a bulk action no longer needs it. See [[Working with OpenAPI#x-operation-response-cardinality-example|x-operation-response-cardinality]].
 
 > 💡 **OPR023 Note**: POST operations with path parameters (e.g., `/devices/{deviceId}/scan`) are excluded from this rule, as the referenced resource might not exist.
 
@@ -238,6 +240,77 @@ Rules validating operation definitions in OpenAPI specifications.
 > ⚠️ **OPR028 Note**: the only thing `QUERY` offers over `GET` is that the criteria travel in a body instead of the URL. A `query:` operation with no `requestBody` has given that up while keeping the cost — a verb that fewer proxies, caches, CDNs and client libraries understand than `GET`. Either add a `requestBody` or declare the operation as `get:`.
 
 > ⚠️ **OPR029 Note**: `QUERY` is **safe and idempotent**. Callers may retry it freely, and caches and proxies are entitled to treat it as changing nothing. A `201 Created` or `409 Conflict` response describes a mutation, which contradicts that contract — and the contradiction is invisible at runtime until something retries an operation that should not have been retried. Use `post:` for an operation that creates or conflicts, or drop the response if the operation really is a read.
+
+### ATC_API_OPR008
+
+A `GET` or `QUERY` whose operationId reads as plural, answering with a single item.
+
+The rule pair OPR008/OPR009 enforces a **read-side** naming convention: a read's name is expected to
+describe what comes back, so a name that promises many things and returns one is a contract the
+caller will misread. Both rules run on `GET` and `QUERY` only. On a write the operationId names the
+**subject being acted on** rather than the response, so they are skipped there entirely — see the
+**read operations only** note above.
+
+```yaml
+# reported - the name promises a collection, the response is one object
+/pets:
+  get:
+    operationId: getPets
+    responses:
+      '200':
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Pet'
+```
+
+**Fix — if the operation really returns one item**, rename it to a singular subject (`getPet`), or
+use one of the single-item suffixes the rule already recognises: `Details`, `Status`, `Settings`,
+`Statistics`, `Contents`, `Metrics`, `News`, `Progress`.
+
+**Fix — if the operation really returns a collection**, correct the response schema to the array or
+paginated shape the name advertises.
+
+**Fix — if the name is an honest aggregate**, such as `getTotalDownloads` counting many downloads
+and returning one total, assert the intent and keep the name:
+
+```yaml
+/nuget-search/total-downloads:
+  get:
+    operationId: getTotalDownloads
+    x-operation-response-cardinality: single
+```
+
+The annotation overrides the name-based heuristic, but the response-shape cross-check still runs —
+an annotation that contradicts the actual response still surfaces a warning. See
+[[Working with OpenAPI#x-operation-response-cardinality-example|x-operation-response-cardinality]].
+
+### ATC_API_OPR009
+
+A `GET` or `QUERY` whose operationId reads as singular, answering with an array.
+
+The mirror of OPR008, and subject to the same scope: `GET` and `QUERY` only. It fires for a
+**direct** array or paginated response. A wrapper object whose property happens to be an array
+(`NugetSearchResult { data[] }`) is still an object at the top level and is left alone.
+
+```yaml
+# reported - the name promises one pet, the response is a list
+/pets:
+  get:
+    operationId: getPet
+    responses:
+      '200':
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: '#/components/schemas/Pet'
+```
+
+**Fix** by renaming to a plural subject (`getPets`), by returning the single item the name promises,
+or — when a singular name honestly heads a list-valued result — by declaring
+`x-operation-response-cardinality: array` on the operation.
 
 ---
 
