@@ -210,7 +210,7 @@ Rules validating operation definitions in OpenAPI specifications.
 | ATC_API_OPR017 | ❌ Error   | RequestBody with inline model not supported                      |
 | ATC_API_OPR018 | ❌ Error   | Multiple 2xx status codes not supported                          |
 | ATC_API_OPR021 | ⚠️ Warning | 401 Unauthorized response defined but no security requirements   |
-| ATC_API_OPR022 | ⚠️ Warning | 403 Forbidden response defined but no authorization requirements |
+| ATC_API_OPR022 | ⚠️ Warning | 403 Forbidden response on an operation with no security requirement (anonymous) |
 | ATC_API_OPR023 | ⚠️ Warning | 404 NotFound response on POST operation is unusual (see note)    |
 | ATC_API_OPR024 | ⚠️ Warning | 409 Conflict response on non-mutating operation (GET/DELETE)     |
 | ATC_API_OPR025 | ⚠️ Warning | 429 TooManyRequests response but no rate limiting configured     |
@@ -226,6 +226,8 @@ Rules validating operation definitions in OpenAPI specifications.
 > 💡 **OPR008 / OPR009 — subject-noun detection**: Inference looks at every PascalCase word after a query verb prefix (`get`, `list`, `find`, `search`, `fetch`, `retrieve`), so `getJobsForDevice`, `listPathsByRepositoryName`, and similar `<subject>By…`/`<subject>For…` shapes correctly read as plural via the subject noun. Collection-intent prefixes `list` / `search` / `find` always signal plural regardless of trailing qualifier, and wrapper responses (an object whose property is an array, e.g. `NugetSearchResult { data[] }`) don't trigger OPR009 because the top-level response is still an object.
 
 > 💡 **OPR008 / OPR009 — the read-side override**: A `GET` or `QUERY` can still be genuinely ambiguous. An aggregate like `getTotalDownloads` counts many downloads and returns one total, so the trailing word is plural while the response is a scalar summary. Add `x-operation-response-cardinality: single` or `array` on the operation to assert the intended cardinality and override the name-based heuristic. Now that the rules skip writes entirely, this is the annotation's only remaining job — it exists for reads, and a bulk action no longer needs it. See [[Working with OpenAPI#x-operation-response-cardinality-example|x-operation-response-cardinality]].
+
+> 💡 **OPR022 Note**: A `403` needs a security requirement, not a role. An operation that requires authentication — through its own `security:` or one inherited from the document — may return `403` for application-level reasons such as "not a known user" or "not your resource", so it is left alone even with no `x-authorize-roles`, policy or scope. The rule fires only for an anonymous operation: one with no security at all, or one that opts out with `security: []`. See [[Working with Security#-returning-403-from-an-authenticated-operation|Returning 403 from an authenticated operation]].
 
 > 💡 **OPR023 Note**: POST operations with path parameters (e.g., `/devices/{deviceId}/scan`) are excluded from this rule, as the referenced resource might not exist.
 
