@@ -86,14 +86,34 @@ paths:
 // Health - public
 health.MapGet("/", GetHealth).AllowAnonymous();
 
-// Users - JWT required
-users.MapGet("/", ListUsers).RequireAuthorization();
+// Users - JWT required, no role: any authenticated caller gets in
+users
+    .MapGet("/", ListUsers)
+    .RequireAuthorization(policy => policy
+        .AddAuthenticationSchemes("Bearer")
+        .RequireAuthenticatedUser());
+```
+
+`AddApiSecurityPolicies()` is generated too, even though there is no role, policy or scope to
+register. It calls `services.AddAuthorization()`, so the `app.UseAuthorization()` issued by the
+generated `Map{Project}Api()` always has its services available:
+
+```csharp
+public static IServiceCollection AddApiSecurityPolicies(this IServiceCollection services)
+{
+    services.AddAuthorization();
+
+    return services;
+}
 ```
 
 **📝 Program.cs Setup:**
 
 ```csharp
-builder.Services.AddAuthentication()
+// AddJwtBearer() registers its handler as "Bearer" (JwtBearerDefaults.AuthenticationScheme),
+// which is the name the generated endpoints ask for - see "Authentication scheme names" below.
+builder.Services
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
         options.Authority = "https://your-auth-server.com";
@@ -102,6 +122,62 @@ builder.Services.AddAuthentication()
 
 builder.Services.AddAuthorization();
 ```
+
+#### 🚫 Returning 403 from an authenticated operation
+
+An operation that only requires authentication can still declare `403 Forbidden`. The handler
+decides it at the application level — "signed in, but not a known user", "not your resource" —
+which needs no role, policy or scope in the spec:
+
+```yaml
+/whoami:
+  get:
+    operationId: getCurrentUser
+    security:
+      - BearerAuth: []
+    responses:
+      '200':
+        description: OK
+      '401':
+        description: Not authenticated.
+      '403':
+        description: Not a known user.
+```
+
+This is standard REST and raises no diagnostic. `ATC_API_OPR022` only flags a `403` on an operation
+with **no** effective security requirement — see [[Analyzer Rules]].
+
+#### 🏷️ Authentication scheme names
+
+ASP.NET Core only authenticates against a scheme that is **registered**, so the name the generated
+endpoint passes to `.AddAuthenticationSchemes(...)` has to match one. The generator maps each
+securityScheme onto a registered name like this:
+
+| securityScheme                          | ASP.NET Core scheme name        |
+|-----------------------------------------|---------------------------------|
+| `x-authentication-scheme: <name>`       | `<name>`                        |
+| `type: http`, `scheme: bearer`          | `"Bearer"` (what `AddJwtBearer()` and `AddMicrosoftIdentityWebApi()` register) |
+| anything else (`apiKey`, `oauth2`, ...) | the securityScheme key          |
+
+The securityScheme key (`BearerAuth`, `jwt`, `bearer_auth`, ...) is only a name inside the spec, so a
+bearer scheme works with the default `AddJwtBearer()` whatever it is called. When the host registers
+the handler under another name, say so on the securityScheme:
+
+```yaml
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      x-authentication-scheme: AzureAd   # matches AddJwtBearer("AzureAd", ...)
+```
+
+> ⚠️ **Upgrading:** earlier versions passed the securityScheme key itself — for example
+> `.AddAuthenticationSchemes("bearer_auth")` — so a host that registered
+> `AddJwtBearer("bearer_auth", ...)` to match must either switch to the default
+> `AddJwtBearer(...)` or add `x-authentication-scheme: bearer_auth` to the securityScheme.
+> Without one of the two, every request fails with *"No authentication handler is registered for
+> the scheme 'Bearer'"*.
 
 ---
 
