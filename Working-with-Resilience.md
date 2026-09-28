@@ -46,7 +46,11 @@ Resilience patterns help API clients handle transient failures gracefully. The C
 The same rules apply to the C# and the TypeScript clients:
 
 1. **Policy** — the operation's `x-retry-policy`, else its path's, else the client default (the document policy).
-   A policy's values come from where its name is declared, inheriting operation → path → document.
+   A policy's values come from where its name is declared, inheriting operation → path → document. Declare each
+   policy name once: a name declared at more than one level takes its values from the first declaration found,
+   which is the document-level one. An operation's own `x-retry-max-attempts` / `x-retry-timeout-seconds`
+   without its own `x-retry-policy` are not applied to a retried operation - give the operation a named policy
+   instead (the one exception is the timeout next to `x-retry-enabled: false`, rule 4).
 2. **Enabled** — `x-retry-enabled` inherits operation → path → document. `false` means the request is sent once.
 3. **POST and PATCH** are not idempotent: resending one after a timeout or a 5xx can apply it twice. They are only
    retried when the **operation itself** opts in with `x-retry-enabled: true` or its own `x-retry-policy`.
@@ -207,6 +211,22 @@ paths:
         '200':
           description: OK
 ```
+
+> [!IMPORTANT]
+> **C#: `HttpClient.Timeout` still applies on top.** It defaults to 100 seconds and covers the whole resilience
+> pipeline, so the 600 s above is cut at 100 s unless the client's timeout is raised:
+>
+> ```csharp
+> builder.Services
+>     .AddHttpClient<IMyApiClient, MyApiClient>(client =>
+>     {
+>         client.BaseAddress = new Uri("https://api.example.com");
+>         client.Timeout = TimeSpan.FromMinutes(11); // above the longest per-operation timeout
+>     })
+>     .AddApiResilience(ResiliencePolicies.Standard);
+> ```
+>
+> The TypeScript clients have no such outer limit: `timeoutMs` is the whole budget.
 
 **🚫 When to disable retry:**
 

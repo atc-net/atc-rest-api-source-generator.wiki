@@ -15,16 +15,24 @@ declares for it:
 | The specification declares | The handler factory | On the wire |
 |---|---|---|
 | nothing (no `content`) | `NotFound(string? message = null)` | `application/problem+json` - ProblemDetails, `detail` = the message |
-| a schema named `ProblemDetails` / `ValidationProblemDetails` (any JSON media type) | `NotFound(string? message = null)` **and** `NotFound(ProblemDetails problem)` | `application/problem+json` - ProblemDetails |
+| a schema named `ProblemDetails` / `ValidationProblemDetails` (any JSON media type) | `NotFound(string? message = null)` **and** `NotFound(ProblemDetails problem)` (`NotFound(ValidationProblemDetails problem)` for the validation one; 400, 500 and 504 keep only their 2.x shape below, typed to the declared problem) | `application/problem+json` - ProblemDetails |
 | any other JSON schema `T` (`application/json`, `application/problem+json`, `application/vnd.x+json`, …) | `NotFound(T? error = null)` | JSON of `T`, with the **declared** media type |
 | `type: string` under a JSON media type | `NotFound(string? message = null)` | a JSON string (`"…"`) |
 | `type: string` under `text/*` | `NotFound(string? message = null)` | raw text, with the declared media type |
+| a `$ref` to a primitive alias (`ErrorMessage: { type: string }`, `ErrorCode: { type: integer }`) | as the primitive: `NotFound(string? message = null)`, `Conflict(int? error = null)` | a JSON string / number |
 
 The status code is always the response's status - also when the handler passes a `ProblemDetails` whose
 `Status` says something else.
 
 > 💡 "ProblemDetails" is decided by the schema **name**, never by its shape. A schema called `ApiProblem` with
 > exactly the RFC fields is a plain model `T`.
+>
+> 💡 A spec schema named `ProblemDetails` is not generated as a model - the factories use the framework type -
+> unless another schema extends it (`allOf`) or holds it as a property: then it is generated like any other model,
+> and the generated Results files alias `ProblemDetails` to `Microsoft.AspNetCore.Mvc.ProblemDetails`.
+>
+> 💡 An inline error schema is generated as `{Operation}{Status}Error` (an array of inline objects as
+> `{Operation}{Status}ErrorItem`), so it never takes the success body's type.
 
 ### A few status codes keep their 2.x call shape
 
@@ -32,9 +40,9 @@ So existing handlers keep compiling:
 
 | Status | Factory | Notes |
 |---|---|---|
-| 400 (nothing declared) | `BadRequest(ValidationProblemDetails? errors = null)` | written as a validation problem (`errors` dictionary) |
-| 500, 504 (nothing declared) | `InternalServerError(ProblemDetails? error = null)` | the problem you pass, with the response status |
-| 429 | `TooManyRequests(int? retryAfterSeconds = null, string? message = null)` | sets the `Retry-After` header |
+| 400 (nothing or a problem declared) | `BadRequest(ValidationProblemDetails? errors = null)` (`ProblemDetails?` when the spec declares `ProblemDetails`) | written as a validation problem (`errors` dictionary) |
+| 500, 504 (nothing or `ProblemDetails` declared) | `InternalServerError(ProblemDetails? error = null)` | the problem you pass, with the response status |
+| 429 | `TooManyRequests(int? retryAfterSeconds = null, string? message = null)` - with a declared model `T`: `TooManyRequests(int? retryAfterSeconds = null, T? error = null)` | sets the `Retry-After` header; `TooManyRequests(30)` compiles for every declaration |
 | 403 | `Forbidden(string? message = null)` | a plain 403 ProblemDetails - **not** an authentication challenge |
 | `default` | `Error(string? message = null, int statusCode = 500)` / `Error(T error, int statusCode = 500)` | the status is a parameter |
 
@@ -110,7 +118,7 @@ A handler is only one of four producers. All of them end up as ProblemDetails:
 
 ### Host wiring (`AddProblemDetails` + `UseStatusCodePages`)
 
-With `Atc.Rest.MinimalApi` referenced, the generated `Add{Project}Api()` calls `services.AddProblemDetails()`
+With `Atc.Rest.MinimalApi` referenced (and the marker's `useGlobalErrorHandler` not switched off), the generated `Add{Project}Api()` calls `services.AddProblemDetails()`
 and `Map{Project}Api()` calls `app.UseStatusCodePages()` first in the pipeline. Together they give every error
 response that has **no body** a ProblemDetails - framework 400/404/405, an empty `NotFound()`, a 401 from the
 authentication handler.
@@ -236,8 +244,83 @@ JSON-string body becomes the `Detail` (unquoted), an empty body a ProblemDetails
 > ⚠️ `Custom` assumes every undeclared error body **is** your model. A ProblemDetails deserializes into it with
 > all fields `null` - no exception. The raw body is always available as `result.Content`.
 
-> ℹ️ `default` responses are not registered (the client registers per status code); an otherwise undeclared
-> status leaves the raw body in `ContentObject`.
+#### The `default` response
+
+A `default` response covers every error status the operation does not list. The result gets
+`IsDefaultError` and `DefaultErrorContent`, typed from the `default` schema (since 3.0):
+
+```yaml
+responses:
+  '200': { ... }
+  default:
+    description: Unexpected error
+    content:
+      application/json:
+        schema:
+          $ref: '#/components/schemas/Error'
+```
+
+```csharp
+var result = await endpoint.ExecuteAsync(parameters, cancellationToken: ct);
+if (result.IsDefaultError)
+{
+    Error error = result.DefaultErrorContent; // any other status, e.g. 418, 503 - or 500 from Error(...)
+    logger.LogWarning("{Status}: {Message}", result.StatusCode, error.Message);
+}
+```
+
+The client adds some statuses by itself (400 validation, 401/403 with security, 404, 409, 429 with rate
+limiting, 500, 504), because the framework writes those as a ProblemDetails. The handler's
+`Error(body, statusCode)` can write the same statuses with the `default` body - `Error(body)` is a 500. How
+the client tells them apart depends on the `default` schema:
+
+| `default` declares | A generator-added status (400/401/403/404/409/429/500/504) is read as |
+|--------------------|-------------------------------------------------------------------------|
+| a model / string / text under `application/json` or `text/*` | by media type: an `application/problem+json` body is the framework's ProblemDetails, anything else is the `default` body |
+| a problem model of its own under `application/problem+json` (e.g. `ApiProblem`) | the `default` body: the media type cannot tell it from the framework's ProblemDetails |
+| the same type the client registers (e.g. `ProblemDetails` for 404) | that type, which is both |
+| `ProblemDetails`, for the validation 400 | a `ValidationProblemDetails` (with `errors`), as in v2 - `IsBadRequest`, not `IsDefaultError` |
+| (`errorResponseFormat: Custom`) | the custom model the client was told those statuses carry |
+
+In every case the status accessors stay usable: `IsNotFound` is still true on a 404 read as the `default`
+body, and `NotFoundContent` (a `ProblemDetails` / `ValidationProblemDetails`) then reads the raw body again
+as a ProblemDetails instead of throwing. So a 404 answered with the `default` body is both `IsDefaultError`
+and `IsNotFound` - check `IsDefaultError` first when the `default` body is what the handler writes.
+
+```csharp
+if (result.IsDefaultError)
+{
+    var error = result.DefaultErrorContent;  // the default model - also on a 404 from Error(body, 404)
+}
+else if (result.IsNotFound)
+{
+    var problem = result.NotFoundContent;    // the framework's ProblemDetails
+}
+```
+
+`IsDefaultError` is only true when the body was read as the `default` model, so `DefaultErrorContent` never
+throws when it is. An unlisted status with another body - for example an HTML 502 page from a proxy - is not
+`IsDefaultError`: check `IsSuccess` / `StatusCode` and read the raw body from `result.Content`. (A `ProblemDetails`
+default reads any body; the page then becomes the `Detail`.)
+
+```csharp
+if (result.IsDefaultError)
+{
+    Error error = result.DefaultErrorContent;
+}
+else if (!result.IsSuccess)
+{
+    logger.LogWarning("{Status}: {Body}", result.StatusCode, result.Content); // e.g. a proxy's error page
+}
+```
+
+One limit of the `default` support:
+
+- Binary (`application/octet-stream`) and streaming (`x-return-async-enumerable`) operations have no result class,
+  so they get no `IsDefaultError`; their error body is in the response as before.
+
+Before 3.0, `default` was not registered: an unlisted status left the raw body in `ContentObject`, and a 500
+from `Error(body)` was read as an empty ProblemDetails.
 
 ### `TypedClient`
 
