@@ -562,8 +562,8 @@ The generator automatically produces retry infrastructure when it detects `x-ret
 
 | File | Purpose |
 |------|---------|
-| `helpers/retryConfig.ts` | `RetryPolicy` interface and per-operation policy constants |
-| `helpers/retryInterceptor.ts` | `retryWithBackoff()` function wired into every request |
+| `helpers/retryConfig.ts` | `RetryPolicy` and `RequestRetry` interfaces, the named `retryPolicies` and `defaultRetryPolicy` |
+| `helpers/retryInterceptor.ts` | `retryWithBackoff()` and `resolveRetryPolicy()`, wired into every request |
 
 ### RetryPolicy Configuration
 
@@ -574,15 +574,32 @@ interface RetryPolicy {
   readonly backoff: 'constant' | 'linear' | 'exponential';
   readonly useJitter: boolean;
   readonly timeoutMs?: number;
+  readonly handle429: boolean;
+}
+
+// Per request - the generated methods pass it for operations with their own x-retry-* settings
+interface RequestRetry {
+  readonly policy?: RetryPolicy;   // the operation's policy; defaults to the ApiClient's
+  readonly enabled?: boolean;      // false: one attempt; true: retry even a POST/PATCH
+  readonly timeoutMs?: number;     // per-attempt timeout override
 }
 ```
 
 ### Behavior
 
 - Retries are automatic for `429 Too Many Requests` (respects `Retry-After` header) and `5xx` errors
+- **Per operation:** a method whose operation (or path) sets `x-retry-policy` / `x-retry-enabled` passes
+  `retry: { ... }` to `api.request`; the rest use the ApiClient's policy
+- **POST and PATCH are not retried** unless the operation opts in - also for hand-written `api.request('POST', ...)`
+- "No retry" still applies the policy's per-attempt timeout (one attempt)
+- A 429 asking for a longer `Retry-After` than the policy timeout (30 s without one) is returned right away
+- `new ApiClient(url, { retryPolicy: false })` switches retry off for every request
+- Generated query hooks don't add their own retry on top: React Query `retry: false`, SWR `shouldRetryOnError: false`
+  (override per hook through `options` / `config`)
 - Supports `AbortSignal` for cancellation during retry delays
 - Exponential backoff with optional jitter prevents thundering herd
-- Each operation maps to its own policy via the generated `operationPolicies` map
+
+See [[Working with Resilience]] for the full resolution rules.
 
 > 💡 No `x-retry-*` extensions? No retry files are generated — the client stays minimal.
 

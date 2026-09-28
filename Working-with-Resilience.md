@@ -4,15 +4,20 @@ This guide shows how to configure client-side resilience (retry policies) in you
 
 ## 📖 Overview
 
-Resilience patterns help API clients handle transient failures gracefully. The generator uses Microsoft.Extensions.Http.Resilience (Polly v8) to implement retry, timeout, and circuit breaker patterns.
+Resilience patterns help API clients handle transient failures gracefully. The C# clients use Microsoft.Extensions.Http.Resilience (Polly v8) for retry, timeout and circuit breaker; the TypeScript clients generate an equivalent `retryWithBackoff` helper.
 
 **✨ Key Features:**
 
 - 🔄 Automatic retry on transient failures (5xx, 408, 429)
+- 🎯 **Per operation** — each request runs the policy its operation (or path) declares
+- 🛡️ **POST and PATCH are not retried** unless the operation opts in
 - 📈 Exponential backoff with jitter
 - ⚡ Circuit breaker for failing services
-- ⏱️ Configurable timeouts
-- 🔢 Retry-After header support (429 responses)
+- ⏱️ Configurable timeouts — also for operations that are not retried
+- 🔢 Retry-After header support (429 responses), with a cap
+
+> **Since 3.0.** Earlier versions applied one policy to every request of the client and ignored the path- and
+> operation-level settings, including `x-retry-enabled: false`. See [[Upgrading to v3]].
 
 ---
 
@@ -21,18 +26,45 @@ Resilience patterns help API clients handle transient failures gracefully. The g
 | Extension                              | Type    | Default       | Description                         |
 | -------------------------------------- | ------- | ------------- | ----------------------------------- |
 | `x-retry-policy`                       | string  |               | Named policy to apply               |
-| `x-retry-enabled`                      | boolean | `true`        | Enable/disable retry                |
+| `x-retry-enabled`                      | boolean | `true` (`false` for POST/PATCH) | Enable/disable retry |
 | `x-retry-max-attempts`                 | integer | `3`           | Maximum retry attempts              |
 | `x-retry-delay-seconds`                | number  | `1.0`         | Initial delay between retries       |
 | `x-retry-backoff`                      | string  | `exponential` | `constant`, `linear`, `exponential` |
 | `x-retry-use-jitter`                   | boolean | `true`        | Add randomness to delays            |
-| `x-retry-timeout-seconds`              | number  |               | Per-request timeout                 |
+| `x-retry-timeout-seconds`              | number  |               | Per-attempt timeout                 |
 | `x-retry-circuit-breaker`              | boolean | `false`       | Enable circuit breaker              |
 | `x-retry-cb-failure-ratio`             | number  | `0.5`         | CB failure ratio threshold          |
 | `x-retry-cb-sampling-duration-seconds` | number  | `30`          | CB sampling window                  |
 | `x-retry-cb-minimum-throughput`        | integer | `10`          | Min requests before CB evaluates    |
 | `x-retry-cb-break-duration-seconds`    | number  | `30`          | Duration CB stays open              |
 | `x-retry-handle-429`                   | boolean | `true`        | Respect Retry-After header          |
+
+---
+
+## 🎯 How an operation's retry is resolved
+
+The same rules apply to the C# and the TypeScript clients:
+
+1. **Policy** — the operation's `x-retry-policy`, else its path's, else the client default (the document policy).
+   A policy's values come from where its name is declared, inheriting operation → path → document.
+2. **Enabled** — `x-retry-enabled` inherits operation → path → document. `false` means the request is sent once.
+3. **POST and PATCH** are not idempotent: resending one after a timeout or a 5xx can apply it twice. They are only
+   retried when the **operation itself** opts in with `x-retry-enabled: true` or its own `x-retry-policy`.
+   A path- or document-level policy does not count as opting in.
+4. **"No retry" keeps the rest of the policy** — its per-attempt timeout and circuit breaker still apply. An
+   `x-retry-timeout-seconds` next to `x-retry-enabled: false` replaces the timeout for that operation.
+5. **Retry-After cap** — a 429 whose `Retry-After` is longer than the policy's per-attempt timeout (30 seconds when
+   the policy has none) is not retried; the caller gets the 429 right away.
+
+| Operation (see the examples below) | Resolved |
+|---|---|
+| `GET /orders` | retry with `orders-fast` (path) |
+| `POST /orders` (`x-retry-enabled: false`) | one attempt, `orders-fast` timeout |
+| `DELETE /orders/{id}` (`x-retry-policy: orders-delete`) | retry with `orders-delete` |
+| `POST /external/payment` (path policy only) | one attempt — POST, not opted in |
+| `POST /external/payment` + `x-retry-enabled: true` | retry with `external-service` |
+| `POST /reports/generate` (`x-retry-enabled: false`, `x-retry-timeout-seconds: 600`) | one attempt, 600 s timeout |
+| `GET /health` | retry with `standard` (document) |
 
 ---
 
@@ -58,7 +90,7 @@ info:
   title: Resilient API Client
   version: 1.0.0
 
-# Document-level retry - applies to ALL operations
+# Document-level retry - the client default for every operation
 x-retry-policy: standard
 x-retry-max-attempts: 3
 x-retry-delay-seconds: 1
@@ -71,7 +103,7 @@ paths:
   /users:
     get:
       operationId: listUsers
-      # Inherits standard retry policy
+      # Inherits the standard retry policy
       responses:
         '200':
           description: OK
@@ -93,7 +125,7 @@ paths:
           description: OK
     post:
       operationId: createOrder
-      # ⚠️ Disable retry for non-idempotent POST
+      # Not retried anyway (POST), but saying so documents the intent
       x-retry-enabled: false
       responses:
         '201':
@@ -120,6 +152,9 @@ paths:
     x-retry-cb-break-duration-seconds: 45
     post:
       operationId: processPayment
+      # POST is only retried when it opts in - do so only when the server de-duplicates
+      # (for example with an idempotency key header), or a retry can charge twice.
+      x-retry-enabled: true
       responses:
         '200':
           description: OK
@@ -150,29 +185,39 @@ stateDiagram-v2
 
 ## ⏸️ Disabling Retry
 
-Disable retry for specific operations:
+Disable retry for an operation — or for a whole path:
 
 ```yaml
 paths:
-  /orders:
+  /reports/generate:
     post:
-      operationId: createOrder
-      # ⚠️ Disable retry for non-idempotent POST to prevent duplicates
+      operationId: generateReport
+      # One attempt, with a long timeout instead of the policy's
       x-retry-enabled: false
+      x-retry-timeout-seconds: 600
       responses:
-        '201':
-          description: Created
+        '200':
+          description: OK
+  /testing/exception/{code}:
+    # Everything under this path is sent once
+    x-retry-enabled: false
+    get:
+      operationId: getExceptionTest
+      responses:
+        '200':
+          description: OK
 ```
 
 **🚫 When to disable retry:**
 
-- Non-idempotent operations (POST without idempotency key)
+- Non-idempotent operations (already the default for POST and PATCH)
 - Long-running operations
 - Operations with side effects that can't be repeated
+- Diagnostics endpoints whose error responses you want to see as they are
 
 ---
 
-## ⚙️ Generated Code
+## ⚙️ Generated Code (C#)
 
 ### 📋 Resilience Policies
 
@@ -188,43 +233,83 @@ public static class ResiliencePolicies
 
 ### 💉 Dependency Injection
 
+`AddApiResilience(policyName)` adds one resilience handler that picks a pipeline **per request**: the operation's
+own policy, else `policyName` (the default); POST and PATCH without their own setting get the default policy
+without retry. Each pipeline is built from its policy, with or without the retry strategy.
+
 ```csharp
-// ResilienceServiceCollectionExtensions.g.cs
+// ResilienceServiceCollectionExtensions.g.cs (abridged)
 public static IHttpClientBuilder AddApiResilience(
     this IHttpClientBuilder builder,
     string policyName)
 {
-    return policyName switch
-    {
-        ResiliencePolicies.Standard => ConfigureStandard(builder),
-        ResiliencePolicies.ExternalService => ConfigureExternalService(builder),
-        _ => builder.AddStandardResilienceHandler(),
-    };
+    builder
+        .AddResilienceHandler("ApiResilience", static (pipeline, context) => ConfigurePipeline(pipeline, context.InstanceName))
+        .SelectPipelineBy(_ => request => SelectPipelineKey(request, policyName));
+
+    return builder;
 }
 
-private static IHttpClientBuilder ConfigureStandard(IHttpClientBuilder builder)
+private static void ConfigureOrdersFast(
+    ResiliencePipelineBuilder<HttpResponseMessage> pipeline,
+    bool retry,
+    double? timeoutSeconds)
 {
-    return builder.AddResilienceHandler(ResiliencePolicies.Standard, pipeline =>
+    var timeout = TimeSpan.FromSeconds(timeoutSeconds ?? 10);
+
+    if (retry)
     {
+        var maxRetryAfter = timeout;
+
         pipeline.AddRetry(new HttpRetryStrategyOptions
         {
-            MaxRetryAttempts = 3,
-            Delay = TimeSpan.FromSeconds(1),
+            MaxRetryAttempts = 2,
+            Delay = TimeSpan.FromSeconds(0.5),
             BackoffType = DelayBackoffType.Exponential,
             UseJitter = true,
+            DelayGenerator = static args => new ValueTask<TimeSpan?>(ApiResilienceRequest.GetRetryAfter(args.Outcome.Result)),
+            ShouldHandle = new PredicateBuilder<HttpResponseMessage>()
+                .HandleResult(response => response.StatusCode >= HttpStatusCode.InternalServerError ||
+                                          response.StatusCode == HttpStatusCode.RequestTimeout ||
+                                          (response.StatusCode == HttpStatusCode.TooManyRequests &&
+                                           !(ApiResilienceRequest.GetRetryAfter(response) > maxRetryAfter)))
+                .Handle<HttpRequestException>()
+                .Handle<TimeoutRejectedException>(),
         });
+    }
 
-        pipeline.AddTimeout(TimeSpan.FromSeconds(30));
-    });
+    pipeline.AddTimeout(timeout);
 }
 ```
+
+### 🏷️ How the clients tell the handler
+
+Operations with their own settings mark their request with `ApiResilienceRequest` — in both
+`EndpointPerOperation` and `TypedClient` mode:
+
+```csharp
+// GetOrderByIdEndpoint.g.cs
+using var requestMessage = requestBuilder.Build(HttpMethod.Get);
+ApiResilienceRequest.UsePolicy(requestMessage, ResiliencePolicies.OrdersFast);
+
+// CreateOrderEndpoint.g.cs (POST, x-retry-enabled: false)
+ApiResilienceRequest.DisableRetry(requestMessage, ResiliencePolicies.OrdersFast);
+
+// GenerateReportEndpoint.g.cs (x-retry-enabled: false, x-retry-timeout-seconds: 600)
+ApiResilienceRequest.DisableRetry(requestMessage, timeoutSeconds: 600);
+```
+
+Hand-written requests through the same client can use `ApiResilienceRequest.UsePolicy` / `DisableRetry` too.
+
+> ℹ️ Circuit breakers are per pipeline: a policy with retry and the same policy without retry keep separate
+> breaker state.
 
 ### 📝 Program.cs Usage
 
 ```csharp
 var builder = WebApplication.CreateBuilder(args);
 
-// ✅ Register typed HTTP client with resilience
+// ✅ Register the HTTP client with resilience; Standard is the default policy
 builder.Services
     .AddHttpClient<IMyApiClient, MyApiClient>(client =>
     {
@@ -235,6 +320,39 @@ builder.Services
 var app = builder.Build();
 app.Run();
 ```
+
+---
+
+## 🟦 Generated Code (TypeScript)
+
+`helpers/retryConfig.ts` holds the named policies (`retryPolicies`). The generated client methods pass the
+operation's settings as the `retry` request option — only for operations that differ from the ApiClient default:
+
+```typescript
+// client/OrdersClient.ts
+async getOrderById(orderId: string): Promise<GetOrderByIdResult> {
+  return this.api.request<Order>('GET', `/orders/${orderId}`, {
+    retry: { policy: retryPolicies.ordersFast },
+  }) as Promise<GetOrderByIdResult>;
+}
+
+// client/ReportsClient.ts
+return this.api.request<void>('POST', '/reports/generate', {
+  body,
+  retry: { enabled: false, timeoutMs: 600000 },
+}) as Promise<GenerateReportResult>;
+```
+
+The `ApiClient` resolves each request with `resolveRetryPolicy(method, clientPolicy, retry)`: the same method rule
+applies to hand-written `api.request('POST', ...)` calls, and `new ApiClient(url, { retryPolicy: false })` switches
+retry off for every request.
+
+The generated hooks leave retry to the ApiClient: React Query queries default to `retry: false` and SWR queries to
+`shouldRetryOnError: false` - otherwise the library's own retry would multiply the attempts and re-send operations
+marked `x-retry-enabled: false`. Both can be overridden per hook (`options` / `config`).
+
+> ⚠️ A browser only exposes `Retry-After` to a cross-origin client when the server allows it
+> (`WithExposedHeaders("Retry-After")`); otherwise the back-off falls back to the policy delay.
 
 ---
 
@@ -251,22 +369,12 @@ app.Run();
 
 ### ✅ Idempotency Guidelines
 
-| HTTP Method | Idempotent | Retry Default                       |
-| ----------- | ---------- | ----------------------------------- |
-| GET         | ✅ Yes      | Enable                              |
-| HEAD        | ✅ Yes      | Enable                              |
-| PUT         | ✅ Yes      | Enable                              |
-| DELETE      | ✅ Yes      | Enable                              |
-| POST        | ❌ No       | Disable unless idempotency key used |
-| PATCH       | ❌ No       | Consider case-by-case               |
-
-### 📊 Hierarchical Inheritance
-
-Retry settings inherit: **Operation** overrides **Path** overrides **Document**
-
-| Operation           | Policy        | Max Attempts | Source    |
-| ------------------- | ------------- | ------------ | --------- |
-| GET /orders         | orders-fast   | 2            | Path      |
-| POST /orders        | (disabled)    | 0            | Operation |
-| DELETE /orders/{id} | orders-delete | 5            | Operation |
-| GET /health         | standard      | 3            | Document  |
+| HTTP Method | Idempotent | Retry Default |
+| ----------- | ---------- | ------------- |
+| GET         | ✅ Yes      | Retried       |
+| HEAD        | ✅ Yes      | Retried       |
+| QUERY       | ✅ Yes      | Retried       |
+| PUT         | ✅ Yes      | Retried       |
+| DELETE      | ✅ Yes      | Retried       |
+| POST        | ❌ No       | Not retried — opt in per operation (`x-retry-enabled: true`) when an idempotency key is used |
+| PATCH       | ❌ No       | Not retried — opt in per operation |

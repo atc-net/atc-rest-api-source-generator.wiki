@@ -219,6 +219,9 @@ To provide a **production-ready, enterprise-grade** Roslyn source generator that
 | Configurable CB parameters                 | ✅ Done |
 | Timeout configuration                      | ✅ Done |
 | Retry-After header handling                | ✅ Done |
+| Per-operation policies in both clients (3.0) | ✅ Done |
+| No automatic retry for POST/PATCH unless opted in (3.0) | ✅ Done |
+| Retry-After cap (3.0)                      | ✅ Done |
 
 ### ✅ Validation
 
@@ -302,7 +305,6 @@ OpenAPI 3.1 `webhooks:` root element and operation-level `callbacks:` are suppor
 | Feature                  | Priority        | Notes               |
 |--------------------------|-----------------|---------------------|
 | Request/response logging | 💭 Nice-to-have | ILogger integration |
-| TypeScript: per-operation `x-retry-enabled: false` | 🔽 Low | The TypeScript `ApiClient` applies its retry policy to every request; opt out per client with `retryPolicy: false` |
 
 ---
 

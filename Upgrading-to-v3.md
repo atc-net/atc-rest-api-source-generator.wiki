@@ -1,6 +1,6 @@
 # ⬆️ Upgrading to v3
 
-> **Who needs to read this:** everyone whose API or clients handle **error responses** - v3 is the release that
+> **Who needs to read this:** everyone whose API or clients handle **error responses**, or who uses **`x-retry-*`** - v3 is the release that
 > makes every error an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) ProblemDetails.
 >
 > v3 requires **Atc.Rest.MinimalApi 3.0**, which makes the same move for the errors it produces (validation,
@@ -111,6 +111,28 @@ Regenerate the client (`atc-rest-api-gen generate client-typescript …`) and le
 
 ---
 
+## 🔁 Retry (`x-retry-*`, C# and TypeScript clients)
+
+v2 applied one retry policy to every request of a client: path- and operation-level `x-retry-policy` and
+`x-retry-enabled` had no runtime effect, and a POST that timed out or got a 5xx was sent again. v3 resolves retry
+**per operation** - see [[Working with Resilience]].
+
+| Change | Who must act |
+|---|---|
+| **POST and PATCH are no longer retried** unless the operation opts in (`x-retry-enabled: true` or its own `x-retry-policy`). A path- or document-level policy does not count | specs whose POSTs *should* be retried (idempotency key, de-duplicating server): add `x-retry-enabled: true` to those operations |
+| Path- and operation-level `x-retry-policy` / `x-retry-enabled` now apply | usually nothing - this is what the spec said. Workarounds such as a second `HttpClient` without resilience, or a TS `ApiClient` with `retryPolicy: false` for some endpoints, can be removed |
+| C#: `AddApiResilience(policyName)` - `policyName` is now the **default** for operations without their own policy; one handler serves all policies | nothing for the usual `.AddApiResilience(ResiliencePolicies.Standard)`. Circuit breakers are per policy (and per retry / no-retry variant), no longer one per client |
+| A 429 whose `Retry-After` is longer than the policy's per-attempt timeout (30 s without one) is returned instead of waited for | callers that relied on the client sleeping through long back-offs must handle the 429 |
+| "No retry" keeps the policy's timeout (v2: an operation-level disable had no effect at all) | nothing |
+| TS Axios: `Retry-After` now reaches the back-off (v2 dropped the header) | nothing |
+| TS: 408 and 505-599 are now retried too (v2: 500-504 and 429 only) - the same transient set as the C# client | nothing |
+| TS hooks: generated React Query queries default to `retry: false`, SWR queries to `shouldRetryOnError: false` (the ApiClient owns retry; the library's own retry multiplied the attempts and re-sent `x-retry-enabled: false` GETs). SWR query hooks gained an optional `config` parameter | nothing - a global `retry` in `QueryClient` no longer applies to generated hooks; pass `{ retry: … }` per hook to turn it back on |
+
+> ⚠️ Check specs that relied on retrying POSTs through a path- or document-level policy - for example a payment
+> endpoint under a path with an aggressive policy. v3 sends such a POST once; opt it in only when a resend is safe.
+
+---
+
 ## 🧱 Atc.Rest.MinimalApi 3.0
 
 What the package changes for errors it produces itself (the validation filter and the global error handler):
@@ -167,4 +189,6 @@ Better than restoring: throw a domain exception mapped with `MapException`, or r
    declares a model).
 3. Search handler code for `Forbidden()` used as a challenge, and for exceptions thrown to get 409/401/400.
 4. Regenerate TypeScript clients; handle `clientError` and the new arms.
-5. Tell API consumers: errors are ProblemDetails, the message is in `detail`, validation keys are wire names.
+5. If you use `x-retry-*`: add `x-retry-enabled: true` to the POST/PATCH operations that should still be retried,
+   and remove retry workarounds (separate clients without resilience, `retryPolicy: false` for some endpoints).
+6. Tell API consumers: errors are ProblemDetails, the message is in `detail`, validation keys are wire names.
