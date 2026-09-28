@@ -160,7 +160,7 @@ To provide a **production-ready, enterprise-grade** Roslyn source generator that
 | TanStack React Query hooks (`--hooks ReactQuery`)    | ✅ Done |
 | SWR hooks (`--hooks Swr`)                            | ✅ Done |
 | Streaming hooks (`useXxxStream`, 4-state machine)    | ✅ Done |
-| `useInfiniteQuery` for paginated streaming           | ✅ Done |
+| Infinite hooks for paginated reads (`useInfiniteQuery` / `useSWRInfinite`) | ✅ Done (3.0: paginated reads; streams have no infinite hook) |
 | `useSuspenseQuery` mode (`--hooks-mode`)             | ✅ Done |
 | Per-op hook options pass-through                     | ✅ Done |
 | Query params + path params in `queryKey`             | ✅ Done |
@@ -426,7 +426,7 @@ If migrating from [atc-rest-api-generator CLI](https://github.com/atc-net/atc-re
 - ✅ `readOnly`/`writeOnly` schema split (`<Name>` + `<Name>Writable`)
 - ✅ Multi-status per-op result types + `parseError` + `schemaMismatch` arms
 - ✅ Streaming React Query + SWR hooks (`useXxxStream`, 4-state machine)
-- ✅ `useInfiniteQuery` for paginated streaming
+- ✅ Infinite hooks (`useInfiniteQuery` / `useSWRInfinite`) for paginated reads (3.0; was paginated streams)
 - ✅ `--hooks-mode Standard|Suspense|Both`
 - ✅ Per-op hook options pass-through (`UseQueryOptions` / `UseMutationOptions`)
 - ✅ `--branded-ids` (nominal types for `string + format: uuid` Id properties)

@@ -373,7 +373,7 @@ Each API segment gets a hook file with:
 - **`useQuery` hooks** for GET operations (or `useSuspenseQuery` under `--hooks-mode Suspense`)
 - **`useMutation` hooks** for POST/PUT/PATCH/DELETE with automatic cache invalidation
 - **`useXxxStream` hooks** for `x-return-async-enumerable` operations (see [Streaming hooks](#-streaming-hooks))
-- **`useXxxInfinite` hooks** for paginated streaming (see [`useInfiniteQuery`](#-useinfinitequery-for-paginated-streaming))
+- **`useXxxInfinite` hooks** for paginated reads (see [Infinite hooks](#%EF%B8%8F-infinite-hooks-for-paginated-reads))
 - **Per-op `options?` pass-through** — every hook accepts `options?: Omit<UseQueryOptions<TData, ApiError>, 'queryKey' | 'queryFn'>` (or `UseMutationOptions<TData, ApiError, TVariables>` for mutations) so callers can override `staleTime`, `enabled`, `select`, `onSuccess`, etc. without wrapping the hook. For mutations, the generator wraps `onSuccess` with `queryClient.invalidateQueries({ queryKey: <segment>Keys.all })` and then forwards to the caller's `onSuccess` — the cache invalidation always runs alongside whatever the caller passes.
 
 ### Setup — Wrap Your App
@@ -453,7 +453,7 @@ same parameters and share the segment's query-key factory. Each API segment gets
 - **`useSWRMutation` hooks** for POST/PUT/PATCH/DELETE and custom `additionalOperations:` verbs. `trigger(arg)`
   takes the same variables a React Query mutation takes (the body, the path parameter, or `{ id, ...data }`);
   query and header parameters are hook arguments. On success every query of the segment is revalidated.
-- **`useXxxInfinite` hooks** (`useSWRInfinite`) for paginated streams, over the `<methodName>Page` companion.
+- **`useXxxInfinite` hooks** (`useSWRInfinite`) for paginated reads - see [Infinite hooks](#%EF%B8%8F-infinite-hooks-for-paginated-reads).
 - **`useXxxStream` hooks** for `x-return-async-enumerable` operations — same `useState`/`useEffect`/`useRef`/`AbortController` shape as the React Query variant (the streaming hook is framework-agnostic React code)
 
 ```typescript
@@ -913,38 +913,95 @@ The hook re-streams whenever the query args change (keyed via `JSON.stringify({ 
 
 > 💡 SWR streaming hooks have an **identical** shape — the streaming hook body is framework-agnostic React code with no React Query / SWR coupling.
 
-### ♾️ `useInfiniteQuery` for paginated streaming
+### ♾️ Infinite hooks for paginated reads
 
-When an operation declares **both** `x-return-async-enumerable: true` **and** a response schema that is an `allOf` referencing a pagination wrapper (`PaginationResult` / `PaginatedResult` / `PagedResult`), the generator emits two extra artifacts alongside the streaming method:
+A **paginated read** is a GET (or `QUERY`) whose 200 response carries a continuation token and which takes that
+token back as a parameter:
 
-1. **Non-streaming client companion** `<methodName>Page` — same path/query params plus a synthesized `headers?: { 'x-continuation'?: string }` parameter. Returns `Promise<<MethodName>PageResult>` whose `ok` arm carries the page.
-2. **`useXxxInfinite` hook** — calls `useInfiniteQuery` (SWR: `useSWRInfinite`), threads the previous page's `continuationToken` back through the `x-continuation` header on `fetchNextPage`, and reads `getNextPageParam: (lastPage) => lastPage.continuationToken ?? undefined`.
+- the token is a response property named `continuationToken`, `continuation`, `nextPageToken`, `nextCursor` or
+  `cursor` - on the response itself or in one of its `allOf` parts (typically a pagination wrapper such as
+  `PaginatedResult`);
+- the operation has an **optional** query - or else header - parameter with the same name, or one named
+  `continuation`, `continuationToken`, `pageToken`, `nextPageToken` or `cursor` (`x-` prefixes, `-` and `_` are
+  ignored, so `x-continuation` counts);
+- both are strings (a token is opaque; an integer cursor or a required token parameter is not paginated this way),
+  and the response has a named type (an inline, unnamed response object is `unknown` in TypeScript).
+
+Next to its query hook, such an operation gets a **`useXxxInfinite`** hook - `useInfiniteQuery` with
+`--hooks ReactQuery`, `useSWRInfinite` with `--hooks Swr` (since 3.0):
+
+```yaml
+/accounts/paginated:
+  get:
+    operationId: listPaginatedAccounts
+    parameters:
+      - { name: pageSize, in: query, schema: { type: integer } }
+      - { name: continuation, in: query, schema: { type: string } }
+    responses:
+      '200':
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/PaginatedResult'   # has `continuation` and `results`
+                - type: object
+                  properties:
+                    results: { type: array, items: { $ref: '#/components/schemas/Account' } }
+```
+
+```typescript
+// React Query: the hook takes the query without the token; each page sends the previous page's token.
+export function useListPaginatedAccountsInfinite(query?: { pageSize?: number }) {
+  const api = useApiService();
+  return useInfiniteQuery({
+    queryKey: accountsKeys.listPaginatedInfinite(query),
+    queryFn: async ({ pageParam }: { pageParam: string | undefined }) => {
+      const result = await api.accounts.listPaginatedAccounts({ ...query, continuation: pageParam ?? undefined });
+      // ... unwrap as every query hook
+    },
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (lastPage) => lastPage.continuation ?? undefined,
+    retry: false,
+  });
+}
+```
+
+```typescript
+const { data, hasNextPage, fetchNextPage, isFetchingNextPage } = useListPaginatedAccountsInfinite({ pageSize: 50 });
+const accounts = data?.pages.flatMap((page) => page.results ?? []) ?? [];
+
+// SWR: data is the array of pages; load the next one with setSize.
+const { data: pages, size, setSize } = useListPaginatedAccountsInfinite({ pageSize: 50 });
+const hasMore = !!pages?.[pages.length - 1]?.continuation;
+```
+
+The pages end at the first page without a token. Path, header and cookie parameters and the body of a `QUERY` read
+are passed as in the query hook, and a missing path parameter (or body) makes no request. The query-key factory
+gains a `<key>Infinite` entry without the token: `accountsKeys.listPaginatedInfinite({ pageSize: 50 })` →
+`['accounts', 'listPaginatedInfinite', { pageSize: 50 }]`.
+
+- An empty token (`""`) ends the pages too.
+- An operation that pages through a **header** includes its headers in both query keys (headers normally stay out of
+  keys), so two pages never share a cache entry.
+- A mutation of the same segment revalidates the infinite lists too (SWR keeps them under `$inf$` keys, which its
+  filter `mutate` skips - the generated `onSuccess` revalidates them by key; React Query's `invalidateQueries`
+  covers them already).
+- React Query emits the infinite hook in every `--hooks-mode`; it takes no `options` argument yet.
 
 The page type follows the wrapper schema:
 
 | Wrapper schema | Page type |
 |---|---|
-| Generic base - an array property with untyped items (`results: { type: array, items: {} }`), emitted as `PagedResult<T>` | `PagedResult<Item>` |
-| Plain base (`continuationToken`, `totalCount`) + an inline `items` array in the `allOf` | `(PaginationResult & { items?: Item[] })` |
+| Generic base - an array property with untyped items (`results: { type: array, items: {} }`), emitted as `PaginatedResult<T>` | `PaginatedResult<Account>` (an item that is itself an array alias, `items: $ref Accounts`, is unwrapped to `Account`, as in the C# client) |
+| Plain base + an inline `items` array in the `allOf` | `(PaginationResult & { items?: Item[] })` |
 
-```typescript
-const {
-  data,
-  hasNextPage,
-  fetchNextPage,
-  isFetchingNextPage,
-} = useListItemPagesInfinite({ pageSize: 50 });
+> 📦 The Showcase React apps prove both hooks against the live API on **Accounts → Infinite Scroll**
+> (`/accounts/infinite`): 120 accounts, 50 per page, each page sending the previous page's `continuation`.
 
-// data.pages is PaginationResult<Item>[]
-const items = data?.pages.flatMap((p) => p.items) ?? [];
-```
-
-The query-key factory gains a `<methodName>Infinite` entry so its cache lives under the segment's `all` prefix:
-
-```typescript
-itemsKeys.listItemPagesInfinite({ pageSize: 50 })
-// → ['items', 'listItemPagesInfinite', { pageSize: 50 }]
-```
+> ⚠️ A **stream** (`x-return-async-enumerable` or `itemSchema`) is one response - the generated server writes every
+> item (or page) as one streamed array - so it gets the `useXxxStream` hook and no infinite hook. Before 3.0 a
+> paginated *stream* got a `<methodName>Page` companion and an infinite hook that sent an `x-continuation` header;
+> the generated server never answered that with a single page, so they could not page.
 
 ## 🔢 Enum Styles
 
