@@ -376,7 +376,7 @@ output/
 │   └── index.ts
 ├── types/                     # ApiResult discriminated union + type guards
 │   └── index.ts
-├── hooks/                     # (with --hooks ReactQuery)
+├── hooks/                     # (with --hooks ReactQuery or Swr)
 │   ├── ApiProvider.ts         # React context provider
 │   ├── useApiService.ts       # Hook to access ApiService
 │   ├── useAccounts.ts         # Per-segment hooks with query key factories

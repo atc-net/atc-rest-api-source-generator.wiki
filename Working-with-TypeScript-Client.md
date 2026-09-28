@@ -444,14 +444,35 @@ atc-rest-api-gen generate client-typescript -s api.yaml -o ./src/api --hooks Swr
 
 ### Generated Hook Structure
 
-Each API segment gets a hook file with:
-- **`useSWR` hooks** for GET and OpenAPI 3.2 QUERY operations
-- **`useSWRMutation` hooks** for POST/PUT/PATCH/DELETE and custom `additionalOperations:` verbs
+Since 3.0 the SWR hooks are built on the same operation model as the React Query hooks, so both take the
+same parameters and share the segment's query-key factory. Each API segment gets a hook file with:
+
+- **`useSWR` hooks** for GET and OpenAPI 3.2 QUERY operations - every path, query, header and cookie
+  parameter (and the body of a QUERY read), then an optional `config?: SWRConfiguration<TData, ApiError>`.
+  The key is `null` (no request) while the first path parameter or the body is missing.
+- **`useSWRMutation` hooks** for POST/PUT/PATCH/DELETE and custom `additionalOperations:` verbs. `trigger(arg)`
+  takes the same variables a React Query mutation takes (the body, the path parameter, or `{ id, ...data }`);
+  query and header parameters are hook arguments. On success every query of the segment is revalidated.
+- **`useXxxInfinite` hooks** (`useSWRInfinite`) for paginated streams, over the `<methodName>Page` companion.
+- **`useXxxStream` hooks** for `x-return-async-enumerable` operations — same `useState`/`useEffect`/`useRef`/`AbortController` shape as the React Query variant (the streaming hook is framework-agnostic React code)
+
+```typescript
+export function useGetPetById(petId: string, query?: { expand?: boolean }, config?: SWRConfiguration<Pet, ApiError>) {
+  const api = useApiService();
+  return useSWR<Pet, ApiError>(
+    petId ? petsKeys.petById(petId, query) : null,
+    async () => { /* api.pets.getPetById(petId, query) - unwraps `ok`, throws the ApiError */ },
+    { shouldRetryOnError: false, ...config },
+  );
+}
+```
 
 > 💡 A `query:` operation gets a `useSWR` hook taking its request body, with the body in the cache
 > key: `useQueryResources({ ids: selectedIds })`. The safe metadata verbs (HEAD, OPTIONS, TRACE) are
 > deliberately not given hooks. See [[Working with OpenAPI]] → *HTTP QUERY and Custom Verbs*.
-- **`useXxxStream` hooks** for `x-return-async-enumerable` operations — same `useState`/`useEffect`/`useRef`/`AbortController` shape as the React Query variant (the streaming hook is framework-agnostic React code)
+
+> ⚠️ Errors are the client's own `ApiError` (`ValidationError` for a 400), so `error.detail`, `error.body` and
+> `error.errors` are available in `useSWR(...).error` and in a mutation's `onError`.
 
 ### Setup — Wrap Your App
 
@@ -493,6 +514,11 @@ function AccountsPage() {
 ```
 
 > 💡 SWR uses `swr` as a peer dependency. Install it alongside React: `npm install swr`.
+
+> 📦 The Showcase React apps (Fetch and Axios) have a **Tasks → SWR Hooks** page (`/tasks/swr`) that uses the
+> SWR hooks (generated into `src/api-swr` with `npm run generate-api-swr`) against the live API: the list
+> loads by itself, a created task appears through the mutation's revalidation, and looking up an unknown id
+> shows the server's `ApiError` after a single request.
 
 ## 🧪 MSW Mock Handlers
 
@@ -891,8 +917,15 @@ The hook re-streams whenever the query args change (keyed via `JSON.stringify({ 
 
 When an operation declares **both** `x-return-async-enumerable: true` **and** a response schema that is an `allOf` referencing a pagination wrapper (`PaginationResult` / `PaginatedResult` / `PagedResult`), the generator emits two extra artifacts alongside the streaming method:
 
-1. **Non-streaming client companion** `<methodName>Page` — same path/query params plus a synthesized `headers?: { 'x-continuation'?: string }` parameter. Returns `Promise<<MethodName>PageResult>` whose `ok` arm carries `data: PaginationResult<Item>`.
-2. **`useXxxInfinite` hook** — calls `useInfiniteQuery`, threads the previous page's `continuationToken` back through the `x-continuation` header on `fetchNextPage`, and reads `getNextPageParam: (lastPage) => lastPage.continuationToken ?? undefined`.
+1. **Non-streaming client companion** `<methodName>Page` — same path/query params plus a synthesized `headers?: { 'x-continuation'?: string }` parameter. Returns `Promise<<MethodName>PageResult>` whose `ok` arm carries the page.
+2. **`useXxxInfinite` hook** — calls `useInfiniteQuery` (SWR: `useSWRInfinite`), threads the previous page's `continuationToken` back through the `x-continuation` header on `fetchNextPage`, and reads `getNextPageParam: (lastPage) => lastPage.continuationToken ?? undefined`.
+
+The page type follows the wrapper schema:
+
+| Wrapper schema | Page type |
+|---|---|
+| Generic base - an array property with untyped items (`results: { type: array, items: {} }`), emitted as `PagedResult<T>` | `PagedResult<Item>` |
+| Plain base (`continuationToken`, `totalCount`) + an inline `items` array in the `allOf` | `(PaginationResult & { items?: Item[] })` |
 
 ```typescript
 const {

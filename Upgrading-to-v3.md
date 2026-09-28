@@ -106,8 +106,20 @@ Atc.Rest.MinimalApi), add the two lines yourself - see [[Working with Error Resp
 | `ApiError<TBody>` with `body`, `type`, `title`, `detail`, `instance`; `ValidationError` passes the body on | additive; the extra constructor argument is optional |
 | The error body is read by its actual `Content-Type` (text, JSON string, `+json`) | a text error is no longer a `parseError` / `statusText` |
 | Hooks rethrow the client's own `ApiError` (v2: a new `ApiError`) | `error instanceof ValidationError` now works in `onError` / `query.error` |
+| **SWR hooks rebuilt** on the React Query hook model: query hooks take every path / query / header / cookie parameter and `config?: SWRConfiguration<TData, ApiError>`; mutation hooks take query / header parameters and `config?`, `trigger(arg)` takes the typed variables; mutations revalidate the segment's queries; paginated streams get `useXxxInfinite` (`useSWRInfinite`); the keys come from the shared factory (`petsKeys.petById(...)`, the old `detail(id)` is gone). v2's SWR hooks ignored parameters and did not compile under strict `tsc` | update the call sites `tsc` reports |
+| `allOf` schemas without an explicit `type` (`Person: allOf: [$ref Entity, {properties}]`) are now emitted as models (`interface Person extends Entity`) and Zod schemas; v2 left them out while clients imported them | nothing - imports that failed to resolve now work |
+| A pagination `allOf` whose base is not generic is typed as an intersection, `(PaginationResult & { items?: Item[] })` (v2: `PaginationResult<Item>`, which did not compile) | nothing |
+| Zod: union schemas (`oneOf` / `anyOf`) get `z.union([...])` schemas; `pattern`s with `/` are escaped in the regex literal | nothing |
+| `generate client-typescript` merges multi-part specifications (`MyApi_*.yaml`) like the build does | clients of multi-part specs now cover every part |
 
 Regenerate the client (`atc-rest-api-gen generate client-typescript …`) and let `tsc` show the switches to update.
+
+> ✅ Every scenario in the generator's test suite is type-checked under strict `tsc` (`strict`, `noUnusedLocals`,
+> `noUncheckedIndexedAccess`) for Fetch and Axios, with no hooks, React Query and SWR - once with the defaults
+> and once with every option on (Zod runtime validation, MSW, branded ids, suspense hooks, TS enums).
+> The SWR hooks are also run in React under jsdom for both clients: parameters reach the wire, a missing path
+> parameter makes no request, errors are an `ApiError` after one request, mutations revalidate the segment's
+> queries, and the infinite hook follows the continuation token.
 
 ---
 

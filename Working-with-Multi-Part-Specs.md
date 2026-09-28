@@ -184,6 +184,24 @@ The source generator automatically merges part files during build — no manual 
 
 > 💡 **Tip**: Run `spec merge` before committing to verify no merge conflicts.
 
+### 🟦 TypeScript clients
+
+`generate client-typescript` merges the same way (since 3.0): point `-s` at the base file and every
+`MyApi_*.yaml` part (or the `x-multipart` list) is merged before the client is generated.
+
+```bash
+atc-rest-api-gen generate client-typescript -s MyApi.yaml -o ./src/api
+# ✓ Merged 2 part file(s) into the specification
+```
+
+With `--watch`, a change to a part file regenerates the client too.
+
+### 🧱 C# client project scaffold
+
+`generate client` copies the part files next to the base file in the new project and adds each of them to
+the `.csproj` as `AdditionalFiles` (since 3.0), so the source generator sees the whole specification on the first
+build. Before 3.0, only the base file was copied, so the parts had to be copied and referenced by hand.
+
 ## 📦 Sample Project
 
 See `sample/MultipartDemo/` for a working example with 6 part files across different API domains.
