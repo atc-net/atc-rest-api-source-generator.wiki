@@ -38,9 +38,8 @@ Declared bodies are now honored for **every** status: a model `T` is written as 
 | v2 handler code | v3 | Fix |
 |---|---|---|
 | `NotFound("…")` where the spec declares a **model** for 404 (same for 409, 422 and any other status) | the factory is `NotFound(T? error = null)` - a string no longer compiles | return the declared model, or remove the `content` from the spec to get a ProblemDetails |
-| `NotFound(null)` where the spec declares a schema named `ProblemDetails` | ambiguous: `NotFound(string?)` and `NotFound(ProblemDetails)` | `NotFound()` or `NotFound((string?)null)` |
 | `Forbidden()` expecting the authentication scheme's *forbid* behavior (e.g. a cookie scheme's redirect to an access-denied page) | always a plain 403 ProblemDetails | enforce the rule with the spec's roles / policies (`x-authorize-roles`, OAuth2 scopes) so `RequireAuthorization` forbids before the handler runs - see [[Working with Security]] |
-| a spec schema named `ProblemDetails` / `ValidationProblemDetails` used as `MyApi.Generated.Models.ProblemDetails` | no longer generated on the server; the factories use `Microsoft.AspNetCore.Mvc.ProblemDetails` | use the Mvc type |
+| a spec schema named `ProblemDetails` / `ValidationProblemDetails` used as `MyApi.Generated.Models.ProblemDetails` | not generated on the server when nothing else references it; the factories use `Microsoft.AspNetCore.Mvc.ProblemDetails`. When another schema extends it or holds it as a property, it is still generated (the models need it), and the Results files alias the name to the Mvc type | use the Mvc type in handlers |
 | an inline (unnamed) error schema - in 2.x it shared the `{Operation}Response` naming of the inline success model and could fail to compile | now generated as `{Operation}{Status}Error`, e.g. `GetItemNotFoundError` | nothing, unless you worked around the 2.x build error - then use the new name |
 
 Additive changes, source compatible:
@@ -48,7 +47,7 @@ Additive changes, source compatible:
 - `TooManyRequests(int? retryAfterSeconds = null, string? message = null)` now sets `Retry-After`.
 - `Error(T error)` became `Error(T error, int statusCode = 500)`; `Error(string? message = null, int statusCode = 500)`.
 - `Unauthorized(string? message = null)` and `Forbidden(string? message = null)` take an optional message.
-- A declared `ProblemDetails` adds an `X(ProblemDetails problem)` overload next to `X(string? message = null)`.
+- A declared `ProblemDetails` adds an `X(ProblemDetails problem)` overload next to `X(string? message = null)`; `X(null)` still resolves to the string overload, as in v2 (`[OverloadResolutionPriority]`).
 
 ### Behavior changes you cannot see at compile time
 
@@ -87,6 +86,16 @@ Atc.Rest.MinimalApi), add the two lines yourself - see [[Working with Error Resp
   `errorResponseFormat` now only applies to statuses with **nothing** declared.
 - The `ProblemDetails` / `ValidationProblemDetails` accessors no longer throw for a plain-text or JSON-string body:
   it becomes the `Detail`.
+- **`default` responses are read:** the result gets `IsDefaultError` / `DefaultErrorContent` for every status the
+  operation does not list. A 400/404/409/500/504 that carries the `default` body (for example the handler's
+  `Error(body)`, a 500) is now `IsDefaultError` - in v2 it was read as an empty ProblemDetails. Code that read
+  such an error through `InternalServerErrorContent` should use `DefaultErrorContent`; with a plain JSON
+  `default`, the framework's own ProblemDetails (sent as `application/problem+json`) still arrive in
+  `InternalServerErrorContent`. With a `default` that is a problem model of its own (e.g. `ApiProblem` under
+  `application/problem+json`) every error status is `IsDefaultError`, and the per-status ProblemDetails accessors
+  read the body again rather than throw. A `default: ProblemDetails` leaves the validation 400 a
+  `ValidationProblemDetails`, as in v2. See
+  [[Working with Error Responses]].
 - **`TypedClient`, `Throw` style:** GET operations no longer use `GetFromJsonAsync`, so the thrown
   `HttpRequestException` now contains the **error body**, like every other method. Code that parsed the old
   message text must be checked.
@@ -101,14 +110,17 @@ Atc.Rest.MinimalApi), add the two lines yourself - see [[Working with Error Resp
 |---|---|
 | New `clientError` arm for any 4xx without its own arm (v2: `serverError`) | code that handled 4xx under `serverError` must add `clientError`; exhaustive `switch` statements with a `never` check stop compiling until it is handled |
 | Per-operation result unions gained the arms the server produces (`badRequest`, `unauthorized`, `forbidden`, `notFound`, `conflict`, `tooManyRequests`) and typed declared bodies (`ApiError<T>`) | same as above - exhaustive switches must handle them |
+| A status the operation's union does not declare is folded into one it does: an undeclared 4xx is `clientError`, an undeclared 5xx `serverError`, an undeclared success the declared success arm (v2 returned arms outside the union, e.g. `conflict` for an operation that declares only 204 - an exhaustive `switch` missed them at run time). Each generated method passes its union as `arms` to `ApiClient.request` | code that matched `unauthorized` / `conflict` / … on an operation that does not declare them now sees `clientError` (check `error.status`) |
 | **400 is always `badRequest`** (v2: only when the body had `errors`, otherwise `serverError`) | a 400 without validation errors has `errors: {}` |
 | `ApiError.message` = string body → ProblemDetails `detail` → `title` → `message` → status text (v2: `title` first) | error toasts show the server's message instead of "Not Found" |
 | `ApiError<TBody>` with `body`, `type`, `title`, `detail`, `instance`; `ValidationError` passes the body on | additive; the extra constructor argument is optional |
 | The error body is read by its actual `Content-Type` (text, JSON string, `+json`) | a text error is no longer a `parseError` / `statusText` |
 | Hooks rethrow the client's own `ApiError` (v2: a new `ApiError`) | `error instanceof ValidationError` now works in `onError` / `query.error` |
-| **SWR hooks rebuilt** on the React Query hook model: query hooks take every path / query / header / cookie parameter and `config?: SWRConfiguration<TData, ApiError>`; mutation hooks take query / header parameters and `config?`, `trigger(arg)` takes the typed variables; mutations revalidate the segment's queries; paginated streams get `useXxxInfinite` (`useSWRInfinite`); the keys come from the shared factory (`petsKeys.petById(...)`, the old `detail(id)` is gone). v2's SWR hooks ignored parameters and did not compile under strict `tsc` | update the call sites `tsc` reports |
+| **SWR hooks rebuilt** on the React Query hook model: query hooks take every path / query / header / cookie parameter and `config?: SWRConfiguration<TData, ApiError>`; mutation hooks take query / header parameters and `config?`, `trigger(arg)` takes the typed variables; mutations revalidate the segment's queries; the keys come from the shared factory (`petsKeys.petById(...)`, the old `detail(id)` is gone). v2's SWR hooks ignored parameters and did not compile under strict `tsc` | update the call sites `tsc` reports |
 | `allOf` schemas without an explicit `type` (`Person: allOf: [$ref Entity, {properties}]`) are now emitted as models (`interface Person extends Entity`) and Zod schemas; v2 left them out while clients imported them | nothing - imports that failed to resolve now work |
 | A pagination `allOf` whose base is not generic is typed as an intersection, `(PaginationResult & { items?: Item[] })` (v2: `PaginationResult<Item>`, which did not compile) | nothing |
+| **Infinite hooks move to paginated reads.** A GET (or `QUERY`) whose response carries a continuation token (`continuation`, `continuationToken`, …) and which takes it back as a parameter gets `useXxxInfinite` (React Query `useInfiniteQuery`, SWR `useSWRInfinite`), sending each token through that parameter. A paginated **stream** no longer gets the `<methodName>Page` companion or an infinite hook - they sent an `x-continuation` header that the generated server never answered with a single page, so they could not page | move infinite scrolling to the paginated GET (`useListPaginatedAccountsInfinite`); streams keep `useXxxStream` |
+| A generic pagination page whose items are an array alias (`items: $ref Accounts`) is `PaginatedResult<Account>`, as in the C# client and on the wire (v2: `PaginatedResult<Accounts>`, i.e. `Account[][]`) | code that indexed `results` twice |
 | Zod: union schemas (`oneOf` / `anyOf`) get `z.union([...])` schemas; `pattern`s with `/` are escaped in the regex literal | nothing |
 | `generate client-typescript` merges multi-part specifications (`MyApi_*.yaml`) like the build does | clients of multi-part specs now cover every part |
 
@@ -120,6 +132,18 @@ Regenerate the client (`atc-rest-api-gen generate client-typescript …`) and le
 > The SWR hooks are also run in React under jsdom for both clients: parameters reach the wire, a missing path
 > parameter makes no request, errors are an `ApiError` after one request, mutations revalidate the segment's
 > queries, and the infinite hook follows the continuation token.
+
+---
+
+## 🛠️ CLI: `spec split` and `spec merge`
+
+| Change | Impact |
+|---|---|
+| **`spec split` rewritten.** v2 wrote its own YAML from part of the model: descriptions, enums, per-operation security, extensions, `oneOf` and nested schemas were lost, `$ref` parameters and responses were inlined, security schemes were written wrongly (`apiKey` as `apikey`, OAuth flows dropped), a schema used only through another schema was left out, and a path whose operations had different tags was written to several parts, so the merge dropped operations. Now the parts merge back into exactly the document that was split (tested for every scenario and sample specification), in its own OpenAPI version | split again rather than repairing files a v2 split produced |
+| A path is kept whole in one part; when its operations belong to different groups, the split reports `ATC_API_MPT011` | nothing |
+| The base file no longer gets an `x-multipart` block: the parts are found by the `{Base}_{Part}.yaml` convention, which the build also uses | nothing |
+| `--min-operations` now works (it was ignored), and `--no-extract-common` turns the Common file off; `--pattern` was removed - it was ignored, and the build only finds `{Base}_{Part}.yaml` | remove `--pattern` from scripts |
+| `spec merge` keeps `externalDocs`, `info.summary`, `info` extensions, `components.mediaTypes` (3.2) and schema keywords such as `prefixItems` (v2 lost the first four and wrote the last nested under `unrecognizedKeywords`) | nothing |
 
 ---
 
