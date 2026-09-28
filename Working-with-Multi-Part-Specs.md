@@ -32,19 +32,45 @@ The generator auto-discovers part files by this naming convention.
 atc-rest-api-gen spec split \
   -s MyApi.yaml \
   -o ./specs/ \
-  --strategy FirstPathSegment
+  --strategy ByPathSegment
 ```
+
+The files merge back into exactly the document you split (the build, `spec merge` and the CLI generators all merge
+the same way). Every path, operation, component, webhook, tag, security requirement and extension is kept, and the
+files are written in the specification's own OpenAPI version.
 
 **Split strategies:**
 
-| Strategy | Description |
-|----------|-------------|
-| `FirstPathSegment` | Groups by first path segment (`/users/*` -> `Users` part) |
-| `OpenApiTag` | Groups by operation tag |
+| Strategy | Groups by |
+|----------|-----------|
+| `ByTag` (default) | the operation's first tag (`Untagged` when it has none) |
+| `ByPathSegment` | the first path segment, skipping version and parameter segments (`/v1/users/{id}` → `Users`) |
+| `ByDomain` | the first tag, else the first path segment |
+
+**Options:**
+
+| Option | Description |
+|--------|-------------|
+| `--preview` | show the split without writing files |
+| `--extract-common` / `--no-extract-common` | schemas several parts share go to `MyApi_Common.yaml` (default) / stay in the base file |
+| `--min-operations <N>` | groups with fewer than N operations (default 2) are put together in an `Other` part; a single small group keeps its name |
+
+**What goes where:**
+
+- **A path is never split.** When a path's operations belong to different groups (e.g. `GET /pets` tagged `Pets`,
+  `POST /pets` tagged `Admin`), the whole path goes to the group most of its operations belong to, and the split
+  reports `ATC_API_MPT011`. The same path in two part files would be a merge conflict.
+- **A schema only one part uses** (directly, or through other schemas) moves to that part.
+- **A schema several parts use** moves to `MyApi_Common.yaml`, or stays in the base file with `--no-extract-common`.
+- **Everything else stays in the base file:** `info`, `servers`, `security`, `tags`, webhooks, extensions, every
+  other component (parameters, responses, request bodies, headers, security schemes, ...), the schemas those
+  components or the webhooks use, and schemas nothing uses.
+
+Parts are found by the `{Base}_{Part}.yaml` naming convention, so the base file needs no `x-multipart` block.
 
 ### 2. Base File Structure
 
-After splitting, the base file contains shared elements:
+After splitting, the base file contains the shared elements and no paths:
 
 ```yaml
 # MyApi.yaml (base)
@@ -54,28 +80,36 @@ info:
   version: 1.0.0
 servers:
   - url: /api/v1
-security:
-  - BearerAuth: []
-
-# Marker for multi-part configuration
-x-multipart:
-  enabled: true
-  discovery: auto
-
-paths: {}
+paths: { }
 components:
+  schemas:
+    Error:                # used by a component response below
+      type: object
+      properties:
+        message:
+          type: string
+  responses:
+    NotFound:
+      description: Not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
   securitySchemes:
     BearerAuth:
       type: http
       scheme: bearer
+security:
+  - BearerAuth: [ ]
 ```
 
 ### 3. Part File Structure
 
-Each part file contains only its domain's paths and schemas:
+Each part file contains only its domain's paths and schemas - no `info` (the merge takes it from the base file):
 
 ```yaml
 # MyApi_Users.yaml (part)
+openapi: 3.1.1
 paths:
   /users:
     get:
@@ -159,6 +193,11 @@ Configure how conflicts are handled in the marker file:
 ### Explicit Part Lists
 
 For non-standard naming, specify parts explicitly:
+
+> ⚠️ Explicit part lists (and an `x-multipart` block in the base file) are honored by the CLI - `spec merge` and
+> `generate client-typescript`. The build (source generator) finds parts by the `{Base}_{Part}.yaml` naming
+> convention only, and `generate client` copies the parts it would find; name the parts by the convention when the
+> build must see them.
 
 ```json
 {
