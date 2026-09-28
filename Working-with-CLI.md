@@ -424,15 +424,15 @@ These commands help migrate projects from the old `atc-rest-api-generator` CLI t
 Checks if a project is eligible for migration and reports what changes will be made.
 
 ```bash
-atc-rest-api-gen migrate validate -s <PATH> -p <PATH> [options]
+atc-rest-api-gen migrate validate -s <PATH> [--solution <PATH>] [options]
 ```
 
 **⚙️ Options:**
 
 | Option                   | Description                                              |
 |--------------------------|----------------------------------------------------------|
-| `-s, --solution <PATH>`  | **(Required)** Path to solution file or root directory   |
-| `-p, --spec <PATH>`      | **(Required)** Path to OpenAPI specification file        |
+| `-s, --specification <PATH>` | **(Required)** Path to OpenAPI specification file |
+| `--solution <PATH>` | Solution file (.sln/.slnx) or its directory. Default: the nearest folder with a .sln/.slnx above the specification, then above the current directory |
 | `--verbose`              | Show detailed validation output                          |
 | `--output-report <PATH>` | Save validation report to file                           |
 
@@ -440,10 +440,10 @@ atc-rest-api-gen migrate validate -s <PATH> -p <PATH> [options]
 
 ```bash
 # 🔍 Validate migration readiness
-atc-rest-api-gen migrate validate -s D:\Code\MyProject -p src\Specs\api.yaml
+atc-rest-api-gen migrate validate -s D:\Code\MyProject\src\Specs\api.yaml
 
 # 📋 Validate with detailed output
-atc-rest-api-gen migrate validate -s ./my-project -p api.yaml --verbose
+atc-rest-api-gen migrate validate -s ./my-project/api.yaml --verbose
 ```
 
 ### 🔄 migrate execute
@@ -451,15 +451,15 @@ atc-rest-api-gen migrate validate -s ./my-project -p api.yaml --verbose
 Performs the actual migration from the old CLI generator to the source generator.
 
 ```bash
-atc-rest-api-gen migrate execute -s <PATH> -p <PATH> [options]
+atc-rest-api-gen migrate execute -s <PATH> [--solution <PATH>] [options]
 ```
 
 **⚙️ Options:**
 
 | Option                  | Description                                            |
 |-------------------------|--------------------------------------------------------|
-| `-s, --solution <PATH>` | **(Required)** Path to solution file or root directory |
-| `-p, --spec <PATH>`     | **(Required)** Path to OpenAPI specification file      |
+| `-s, --specification <PATH>` | **(Required)** Path to OpenAPI specification file |
+| `--solution <PATH>` | Solution file (.sln/.slnx) or its directory. Default: the nearest folder with a .sln/.slnx above the specification, then above the current directory |
 | `--dry-run`             | Preview changes without executing                      |
 | `--force`               | Skip confirmation prompts                              |
 
@@ -467,13 +467,13 @@ atc-rest-api-gen migrate execute -s <PATH> -p <PATH> [options]
 
 ```bash
 # 👀 Preview migration changes (recommended first step)
-atc-rest-api-gen migrate execute -s ./my-project -p api.yaml --dry-run
+atc-rest-api-gen migrate execute -s ./my-project/api.yaml --dry-run
 
 # 🔄 Execute migration
-atc-rest-api-gen migrate execute -s ./my-project -p api.yaml
+atc-rest-api-gen migrate execute -s ./my-project/api.yaml
 
 # ⚡ Execute migration without prompts
-atc-rest-api-gen migrate execute -s ./my-project -p api.yaml --force
+atc-rest-api-gen migrate execute -s ./my-project/api.yaml --force
 ```
 
 **📦 What Migration Does:**

@@ -51,14 +51,23 @@ dotnet tool update -g atc-rest-api-gen
 Run the validation command to check if your project is ready for migration:
 
 ```bash
-atc-rest-api-gen migrate validate -s <solution-path> -p <spec-path>
+atc-rest-api-gen migrate validate -s <spec-path> [--solution <solution-path>]
 ```
 
 **Example:**
 
 ```bash
-atc-rest-api-gen migrate validate -s D:\Code\MyProject -p src\Specs\api.yaml
+atc-rest-api-gen migrate validate -s D:\Code\MyProject\src\Specs\api.yaml
 ```
+
+The solution (`.sln` or `.slnx`) is found by itself: the nearest folder with one, searched from the
+specification's folder upwards (here `D:\Code\MyProject`), then from the current directory upwards. Pass
+`--solution <path>` to choose it explicitly.
+
+> 💡 Like every other command, `migrate` takes the specification with `-s|--specification` (since 2.1.1).
+> Earlier versions used `-s` for the solution and `-p|--spec` for the specification. That spelling still
+> works: a `-s` that points at a `.sln`/`.slnx` file or a folder is taken as the solution, and `-p|--spec`
+> is still accepted for the specification.
 
 The validator will check:
 
@@ -111,7 +120,7 @@ This allows easy rollback if needed.
 Preview what changes will be made without executing them:
 
 ```bash
-atc-rest-api-gen migrate execute -s <solution-path> -p <spec-path> --dry-run
+atc-rest-api-gen migrate execute -s <spec-path> [--solution <solution-path>] --dry-run
 ```
 
 Review the output carefully to understand all changes.
@@ -121,7 +130,7 @@ Review the output carefully to understand all changes.
 Run the migration:
 
 ```bash
-atc-rest-api-gen migrate execute -s <solution-path> -p <spec-path>
+atc-rest-api-gen migrate execute -s <spec-path> [--solution <solution-path>]
 ```
 
 The migration will:
@@ -224,13 +233,13 @@ git reset --hard HEAD~1
 Validates a project for migration readiness.
 
 ```bash
-atc-rest-api-gen migrate validate -s <solution-path> -p <spec-path> [options]
+atc-rest-api-gen migrate validate -s <spec-path> [--solution <solution-path>] [options]
 ```
 
 | Option                   | Description                                        |
 |--------------------------|----------------------------------------------------|
-| `-s, --solution <PATH>`  | Path to solution file or root directory (required) |
-| `-p, --spec <PATH>`      | Path to OpenAPI specification file (required)      |
+| `-s, --specification <PATH>` | Path to OpenAPI specification file (required) |
+| `--solution <PATH>` | Solution file (.sln/.slnx) or its directory. Default: the nearest folder with a .sln/.slnx above the specification, then above the current directory |
 | `--verbose`              | Show detailed validation output                    |
 | `--output-report <PATH>` | Save validation report to file                     |
 
@@ -239,13 +248,13 @@ atc-rest-api-gen migrate validate -s <solution-path> -p <spec-path> [options]
 Performs the actual migration.
 
 ```bash
-atc-rest-api-gen migrate execute -s <solution-path> -p <spec-path> [options]
+atc-rest-api-gen migrate execute -s <spec-path> [--solution <solution-path>] [options]
 ```
 
 | Option                  | Description                                        |
 |-------------------------|----------------------------------------------------|
-| `-s, --solution <PATH>` | Path to solution file or root directory (required) |
-| `-p, --spec <PATH>`     | Path to OpenAPI specification file (required)      |
+| `-s, --specification <PATH>` | Path to OpenAPI specification file (required) |
+| `--solution <PATH>` | Solution file (.sln/.slnx) or its directory. Default: the nearest folder with a .sln/.slnx above the specification, then above the current directory |
 | `--dry-run`             | Preview changes without executing                  |
 | `--force`               | Skip confirmation prompts                          |
 

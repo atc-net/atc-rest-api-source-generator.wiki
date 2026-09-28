@@ -88,8 +88,8 @@ Generated code includes:
 > 🔄 **Migrating from the old CLI generator?** Use the built-in migration tool:
 >
 > ```bash
-> atc-rest-api-gen migrate validate -s ./my-project -p api.yaml
-> atc-rest-api-gen migrate execute -s ./my-project -p api.yaml
+> atc-rest-api-gen migrate validate -s ./my-project/api.yaml
+> atc-rest-api-gen migrate execute -s ./my-project/api.yaml
 > ```
 >
 > See [[Migration Guide]] for step-by-step instructions.
