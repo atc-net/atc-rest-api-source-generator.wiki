@@ -387,7 +387,7 @@ Every `{Operation}EndpointResult` now exposes **static factory methods**, one pe
 ```csharp
 GetMeteringPointsEndpointResult.Ok(content);            // 200 + body
 GetMeteringPointsEndpointResult.Unauthorized(problem);  // 401 + body
-GetMeteringPointsEndpointResult.Forbidden();            // 403, no body
+GetMeteringPointsEndpointResult.Forbidden(problem);     // 403 + body
 ```
 
 **What to do:** if you wrote a local `EndpointResultFactory` helper to make results in tests, you can delete it and call the generated factories instead.

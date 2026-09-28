@@ -442,25 +442,29 @@ paths:
 
 ## 🚨 Error Response Format
 
-The generator auto-adds 401 (Unauthorized) and 403 (Forbidden) responses to operations with security requirements. By default, the `EndpointPerOperation` client mode expects servers to return RFC 7807 `ProblemDetails` format for these errors.
+The generator auto-adds 401 (Unauthorized) and 403 (Forbidden) responses to operations with security requirements. Like every other error, they are RFC 9457 `ProblemDetails` - see [[Working with Error Responses]] for the full contract.
 
-> 💡 **Configurable Format**: If you're building a client for an external API that returns plain text or a custom error format, configure `errorResponseFormat` in your `.atc-rest-api-client` marker file. Options: `"ProblemDetails"` (default), `"PlainText"`, `"PlainTextOnly"`, or `"Custom"`. See [[Marker-Files#-error-response-formats]] for details.
+> 💡 **Configurable Format**: If you're building a client for an external API that returns plain text or a custom error format, configure `errorResponseFormat` in your `.atc-rest-api-client` marker file. Options: `"ProblemDetails"` (default), `"PlainText"`, `"PlainTextOnly"`, or `"Custom"`. It applies to error statuses the specification declares no body for. See [[Marker-Files#-error-response-formats]] for details.
 
 ### Automatic Handling with Atc.Rest.MinimalApi
 
-When using the `Atc.Rest.MinimalApi` package (the default), the generated `app.Map{ProjectName}Api()` extension automatically configures `UseGlobalErrorHandler()` middleware that converts exceptions to `ProblemDetails` format:
+When using the `Atc.Rest.MinimalApi` package (the default), the generated extensions wire everything up:
 
 ```csharp
 // Program.cs - minimal setup
+builder.Services.AddPetStoreApi();   // AddProblemDetails()
 var app = builder.Build();
-app.MapPetStoreApi(); // Automatically handles ProblemDetails conversion
+app.MapPetStoreApi();                // UseStatusCodePages() + UseGlobalErrorHandler() + endpoints
 app.Run();
 ```
 
-This middleware:
-- Converts unhandled exceptions to ProblemDetails
-- Returns proper 401/403 responses in ProblemDetails format
-- Works with both TypedClient and EndpointPerOperation modes
+- The authentication handler's 401/403 (written before your endpoint runs, without a body) become ProblemDetails
+  through `UseStatusCodePages()`.
+- The handler factories `Unauthorized(string? message = null)` / `Forbidden(string? message = null)` write a
+  ProblemDetails with the given `detail`. `Forbidden()` is a plain 403, not the authentication scheme's *forbid*
+  (no cookie redirect to an access-denied page). When the scheme's behavior matters, express the rule as roles or
+  policies in the spec, so `RequireAuthorization` forbids before the handler runs.
+- Unhandled exceptions become ProblemDetails through the global error handler.
 
 ### Manual Configuration (without Atc.Rest.MinimalApi)
 
@@ -470,14 +474,14 @@ If not using the package, configure ASP.NET Core to return ProblemDetails:
 // Program.cs
 builder.Services.AddProblemDetails();
 var app = builder.Build();
-app.UseStatusCodePages();
+app.UseStatusCodePages();   // before authentication and the endpoints
 ```
 
 ### Client Error Handling
 
 | Generation Mode | Error Handling |
 |-----------------|----------------|
-| TypedClient | Throws `HttpRequestException` on 4xx/5xx |
+| TypedClient | Throws `HttpRequestException` on 4xx/5xx (the message includes the error body) |
 | EndpointPerOperation | Depends on `errorResponseFormat` configuration (see below) |
 
 **EndpointPerOperation error types by `errorResponseFormat`:**

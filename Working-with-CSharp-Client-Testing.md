@@ -153,14 +153,14 @@ meteringPointsEndpoint
 	.Returns(ok);
 ```
 
-The factory set mirrors the OpenAPI responses for that operation. Responses that carry a body take a content argument; the rest are parameterless:
+The factory set mirrors the OpenAPI responses for that operation. Responses that carry a body take a content argument - every error status does, typed as described in [[Working with Error Responses]]; only bodyless success statuses (`NoContent()`, …) are parameterless:
 
 ```csharp
-GetMeteringPointsEndpointResult.Ok(content);                  // 200 + body
-GetMeteringPointsEndpointResult.BadRequest(validationProblem); // 400 + body
-GetMeteringPointsEndpointResult.Unauthorized(problemDetails);  // 401 + body
-GetMeteringPointsEndpointResult.Forbidden();                   // 403, no body
-GetMeteringPointsEndpointResult.InternalServerError();         // 500, no body
+GetMeteringPointsEndpointResult.Ok(content);                        // 200 + body
+GetMeteringPointsEndpointResult.BadRequest(validationProblem);      // 400 + ValidationProblemDetails
+GetMeteringPointsEndpointResult.Unauthorized(problemDetails);       // 401 + ProblemDetails
+GetMeteringPointsEndpointResult.Forbidden(problemDetails);          // 403 + ProblemDetails
+GetMeteringPointsEndpointResult.InternalServerError(problemDetails); // 500 + ProblemDetails
 ```
 
 Each factory sets the matching `IsOk` / `IsBadRequest` / `IsUnauthorized` flag, the HTTP status code, and the typed `*Content` property — so assertions against the result behave exactly like a real HTTP round-trip.

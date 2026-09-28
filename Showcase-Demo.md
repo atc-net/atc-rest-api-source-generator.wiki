@@ -525,7 +525,7 @@ The React app covers the same features as the Blazor app:
 | Notifications          | —                        | `NotificationsPage.tsx`          |
 | Notification subscriptions | —                    | `NotificationSubscriptionsPage.tsx` |
 | Webhook demo           | —                        | `WebhookDemoPage.tsx`            |
-| Exception testing      | —                        | `ExceptionTestingPage.tsx`       |
+| Exception & error-response testing | `ExceptionTesting.razor` | `ExceptionTestingPage.tsx` |
 
 ### 📂 Where to Find React Code
 

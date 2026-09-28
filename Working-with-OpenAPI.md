@@ -1654,6 +1654,10 @@ Generated Result classes use three mechanisms:
 2. **🏭 Factory Methods** - Only methods matching OpenAPI responses exist
 3. **➡️ Implicit Operators** - Clean syntax for returning models directly
 
+> 🚨 The parameter type of an error factory - and what it writes on the wire - follows what the response declares:
+> nothing → `NotFound(string? message = null)` writing a ProblemDetails, a model `T` → `NotFound(T? error = null)`.
+> See [[Working with Error Responses]].
+
 ### 📝 Example
 
 ```csharp

@@ -42,6 +42,8 @@ To provide a **production-ready, enterprise-grade** Roslyn source generator that
 | IEndpointDefinition pattern                | ✅ Done |
 | ValidationFilter<T> integration            | ✅ Done |
 | GlobalErrorHandlingMiddleware              | ✅ Done |
+| RFC 9457 ProblemDetails error contract (3.0) | ✅ Done |
+| Host wiring `AddProblemDetails` + `UseStatusCodePages` (3.0) | ✅ Done |
 | API versioning support                     | ✅ Done |
 | File upload (IFormFile)                    | ✅ Done |
 | multipart/form-data                        | ✅ Done |
@@ -115,6 +117,7 @@ To provide a **production-ready, enterprise-grade** Roslyn source generator that
 | Per-segment typed client classes                     | ✅ Done |
 | `ApiService` root orchestrator                       | ✅ Done |
 | `ApiError` + `ValidationError` classes               | ✅ Done |
+| `ApiError<TBody>` with ProblemDetails fields + `clientError` arm (3.0) | ✅ Done |
 | File upload (FormData + octet-stream)                | ✅ Done |
 | File download (Blob response)                        | ✅ Done |
 | Text response body (text/plain, text/csv, application/xml) | ✅ Done |
@@ -299,6 +302,7 @@ OpenAPI 3.1 `webhooks:` root element and operation-level `callbacks:` are suppor
 | Feature                  | Priority        | Notes               |
 |--------------------------|-----------------|---------------------|
 | Request/response logging | 💭 Nice-to-have | ILogger integration |
+| TypeScript: per-operation `x-retry-enabled: false` | 🔽 Low | The TypeScript `ApiClient` applies its retry policy to every request; opt out per client with `retryPolicy: false` |
 
 ---
 
@@ -404,6 +408,7 @@ If migrating from [atc-rest-api-generator CLI](https://github.com/atc-net/atc-re
 - ✅ OAuth Token Management
 - ✅ API Versioning
 - ✅ Server-Side Caching (Output Caching + HybridCache)
+- ✅ Every error is an RFC 9457 ProblemDetails - server, C# and TypeScript clients aligned (3.0, see [[Upgrading to v3]])
 
 **TypeScript client — foundational:**
 

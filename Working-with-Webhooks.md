@@ -342,17 +342,23 @@ The result class factory methods are generated from your `responses` definition:
 | Status Code | Factory Method | TypedResults Equivalent |
 |------------|----------------|------------------------|
 | `200` | `Ok()` | `TypedResults.Ok()` |
-| `201` | `Created()` | `TypedResults.Created()` |
-| `202` | `Accepted()` | `TypedResults.Accepted(null)` |
+| `201` | `Created()` | `TypedResults.StatusCode(201)` |
+| `202` | `Accepted()` | `TypedResults.StatusCode(202)` |
 | `204` | `NoContent()` | `TypedResults.NoContent()` |
 | `400` | `BadRequest()` | `TypedResults.BadRequest()` |
 | `401` | `Unauthorized()` | `TypedResults.Unauthorized()` |
-| `403` | `Forbidden()` | `TypedResults.Forbid()` |
+| `403` | `Forbidden()` | `TypedResults.StatusCode(403)` (a plain 403, not an authentication challenge) |
 | `404` | `NotFound()` | `TypedResults.NotFound()` |
-| `409` | `Conflict()` | `TypedResults.Conflict()` |
+| `409` | `StatusCode409()` | `TypedResults.Conflict()` |
+| `500` | `InternalServerError()` | `TypedResults.StatusCode(500)` |
+| `default` | `Error()` | `TypedResults.StatusCode(500)` |
 | Other | `StatusCode{N}()` | `TypedResults.StatusCode(N)` |
 
 If no `responses` are defined, a default `Ok()` method is generated.
+
+Webhook factories are acknowledgements without a body. With the generated host wiring (`AddProblemDetails()` +
+`UseStatusCodePages()`, on by default since 3.0), their error statuses still reach the sender as an RFC 9457
+ProblemDetails - see [[Working with Error Responses]].
 
 ## Webhooks Without a Payload
 

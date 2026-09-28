@@ -16,132 +16,58 @@ This page covers common issues, solutions, and frequently asked questions when w
 
 ### 🔐 Authentication & Authorization
 
-#### 🚨 401 Unauthorized returns plain text instead of ProblemDetails
+#### 🚨 401 Unauthorized returns plain text (or an empty body) instead of ProblemDetails
 
 **Symptoms:**
-- Server returns plain text (e.g., `"Unauthorized"`) instead of JSON for 401/403 responses
-- This happens when ASP.NET Core's authentication middleware rejects the request
+- A 401/403 from the authentication middleware has an empty or plain-text body instead of a ProblemDetails.
 
 **Root Cause:**
 
-This is **not** a source generator issue - it's ASP.NET Core's default authentication behavior.
+Authentication runs **before** your endpoint, so the endpoint's `.ProducesProblem(StatusCodes.Status401Unauthorized)`
+only documents the response - it cannot shape it. ASP.NET Core's authentication handlers write the status with no
+body.
 
-When authentication fails, ASP.NET Core's middleware intercepts the request **before** your endpoint code runs. The default authentication handler returns a plain text "Unauthorized" response, not a `ProblemDetails` JSON response.
+**Fix - v3 does it for you:**
 
-Your endpoint's `.ProducesProblem(StatusCodes.Status401Unauthorized)` only **documents** what the endpoint could return for OpenAPI/Swagger - it doesn't change what the authentication middleware returns.
+Since 3.0 the generated `Add{Project}Api()` / `Map{Project}Api()` call `services.AddProblemDetails()` and
+`app.UseStatusCodePages()` (on by default). Every error left without a body - including the authentication
+handler's 401 - becomes a ProblemDetails:
 
-**Client-Side Handling (Automatic):**
+```http
+HTTP/1.1 401 Unauthorized
+Content-Type: application/problem+json
+WWW-Authenticate: Bearer
 
-> ✅ **Good news!** The generated client (`EndpointPerOperation` mode) automatically handles this case using `ProblemDetailsFactory` when using the default `errorResponseFormat: "ProblemDetails"` configuration.
+{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.2","title":"Unauthorized","status":401,"traceId":"00-…-…-01"}
+```
 
-For all `ProblemDetails`-typed error responses (401, 403, 500, etc.), the generated client handles three cases:
-1. **JSON body** - Deserialised as `ProblemDetails` directly
-2. **Plain text body** - Creates a `ProblemDetails` with `Status`, `Title`, and `Detail` containing the plain text message
-3. **No body (null)** - Creates a `ProblemDetails` with `Status` and `Title` only (common when middleware returns a bare status code)
+If you still see an empty or text body:
+- you turned the wiring off (`UseProblemDetails` / `UseStatusCodePages` = `false`), or
+- you do not use `Map{Project}Api()` / Atc.Rest.MinimalApi - then add both calls yourself:
 
 ```csharp
-// Works even if the server returns plain text or no body at all
+builder.Services.AddProblemDetails();
+// ...
+app.UseStatusCodePages();   // before authentication and the endpoints
+```
+
+> ⚠️ `UseStatusCodePages()` **without** `AddProblemDetails()` writes `text/plain` ("Status Code: 401;
+> Unauthorized") - the generated wiring only enables it when ProblemDetails is registered.
+
+**Client side:** the generated clients cope either way. The `EndpointPerOperation` client's ProblemDetails
+accessors never throw - a text body becomes the `Detail`, an empty body a ProblemDetails with status and title:
+
+```csharp
 var result = await endpoint.ExecuteAsync();
 if (result.IsUnauthorized)
 {
-    var error = result.UnauthorizedContent; // Always returns a valid ProblemDetails
+    var error = result.UnauthorizedContent; // always a ProblemDetails
     Console.WriteLine(error.Title);         // "Unauthorized"
-    Console.WriteLine(error.Detail);        // The plain text message, or null if no body
 }
 ```
 
-> 💡 **Alternative:** If you're building a client for an external API that returns plain text errors for all responses, configure `errorResponseFormat: "PlainText"` or `"PlainTextOnly"` in your `.atc-rest-api-client` marker file. This generates string-typed error properties instead of `ProblemDetails`. See [[Marker-Files#-error-response-formats]] for details.
-
-**Server-Side Fix (Recommended):**
-
-For consistency and proper RFC 7807 compliance, configure your server to return `ProblemDetails` JSON for authentication failures.
-
-**Option A: Status Code Pages (Recommended)**
-
-Add to your `Program.cs`:
-
-```csharp
-// Add problem details service
-builder.Services.AddProblemDetails();
-
-// After app.Build() but before app.Run()
-app.UseStatusCodePages(async context =>
-{
-    var response = context.HttpContext.Response;
-
-    if (response.StatusCode is 401 or 403 &&
-        !response.HasStarted &&
-        response.ContentLength == null)
-    {
-        var problemDetails = new ProblemDetails
-        {
-            Status = response.StatusCode,
-            Title = response.StatusCode == 401 ? "Unauthorized" : "Forbidden",
-            Type = response.StatusCode == 401
-                ? "https://tools.ietf.org/html/rfc7235#section-3.1"
-                : "https://tools.ietf.org/html/rfc7231#section-6.5.3"
-        };
-
-        response.ContentType = "application/problem+json";
-        await response.WriteAsJsonAsync(problemDetails);
-    }
-});
-```
-
-**Option B: Custom JWT Bearer Events**
-
-If using JWT authentication, configure the events:
-
-```csharp
-builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-    .AddJwtBearer(options =>
-    {
-        // ... other config ...
-
-        options.Events = new JwtBearerEvents
-        {
-            OnChallenge = async context =>
-            {
-                context.HandleResponse();
-                context.Response.StatusCode = 401;
-                context.Response.ContentType = "application/problem+json";
-
-                var problemDetails = new ProblemDetails
-                {
-                    Status = 401,
-                    Title = "Unauthorized",
-                    Detail = context.ErrorDescription ?? "Authentication required",
-                    Type = "https://tools.ietf.org/html/rfc7235#section-3.1"
-                };
-
-                await context.Response.WriteAsJsonAsync(problemDetails);
-            },
-            OnForbidden = async context =>
-            {
-                context.Response.StatusCode = 403;
-                context.Response.ContentType = "application/problem+json";
-
-                var problemDetails = new ProblemDetails
-                {
-                    Status = 403,
-                    Title = "Forbidden",
-                    Detail = "You don't have permission to access this resource",
-                    Type = "https://tools.ietf.org/html/rfc7231#section-6.5.3"
-                };
-
-                await context.Response.WriteAsJsonAsync(problemDetails);
-            }
-        };
-    });
-```
-
-**Verification:**
-
-After implementing the fix:
-1. Make an unauthenticated request to a protected endpoint
-2. Verify the response has `Content-Type: application/problem+json`
-3. Verify the response body contains valid ProblemDetails JSON
-4. The client's `UnauthorizedContent` property should now work correctly
+For an external API whose undeclared errors really are text, see `errorResponseFormat` in
+[[Marker-Files#-error-response-formats]]. The full error contract is on [[Working with Error Responses]].
 
 ---
 

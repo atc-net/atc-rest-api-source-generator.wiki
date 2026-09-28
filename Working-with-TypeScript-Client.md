@@ -212,7 +212,7 @@ Every method returns `Promise<ApiResult<T>>` — a discriminated union that make
 
 ## 🎯 ApiResult Pattern
 
-Each client method returns a **per-operation discriminated union** whose arms match the response codes the OpenAPI spec actually declares. The generic `ApiResult<T>` exists too (used by `request()` internally) and carries every standard arm; the per-op alias narrows it down to only what's reachable.
+Each client method returns a **per-operation discriminated union** whose arms match the responses the server can actually produce: the codes the OpenAPI spec declares, plus the ones the generated server adds on its own. The generic `ApiResult<T>` exists too (used by `request()` internally) and carries every standard arm; the per-op alias narrows it down to only what's reachable.
 
 A typical per-op result type:
 
@@ -220,7 +220,10 @@ A typical per-op result type:
 // client/PetsClient.ts (auto-generated)
 export type GetPetResult =
   | { status: 'ok'; data: Pet; response: Response }
-  | { status: 'notFound'; error: ApiError; response: Response }
+  | { status: 'badRequest'; error: ValidationError; response: Response }
+  | { status: 'notFound'; error: ApiError<Error>; response: Response }
+  | { status: 'clientError'; error: ApiError; response: Response }
+  | { status: 'serverError'; error: ApiError; response: Response }
   | { status: 'parseError'; error: Error; response: Response };
 ```
 
@@ -232,12 +235,18 @@ The full set of arms used by the generator:
 | `created`            | 201 declared                                              | `data: TModel`   |
 | `accepted`           | 202 declared                                              | `data: TModel`   |
 | `noContent`          | 204 declared                                              | (none)           |
-| `badRequest`         | 400 declared                                              | `error: ValidationError` |
-| `unauthorized` / `forbidden` / `notFound` / `conflict` / `unprocessableEntity` / `tooManyRequests` / `serverError` / `gatewayTimeout` | 401/403/404/409/422/429/5xx declared | `error: ApiError` |
+| `badRequest`         | 400 declared, or the operation has parameters             | `error: ValidationError` |
+| `unauthorized` / `forbidden` | 401/403 declared, or the operation is secured      | `error: ApiError` |
+| `notFound` / `conflict` / `unprocessableEntity` / `tooManyRequests` | 404/409/422/429 declared, or added by the server (path parameters, `POST`/`PUT`, rate limiting) | `error: ApiError` - `ApiError<T>` when the spec declares a body `T` |
+| `clientError`        | Always - any other 4xx                                    | `error: ApiError` |
+| `serverError`        | Always - any 5xx                                          | `error: ApiError` |
 | `parseError`         | Always (synthetic) — body parsed but JSON malformed       | `error: Error`   |
 | `schemaMismatch`     | `--zod-runtime-validate` + response failed Zod parse      | `issues: ZodIssue[]`, `data: unknown` |
 
 `default:` responses in the spec fan out to the common 4xx/5xx arms so a generic PetStore-style `default: { $ref: '#/components/schemas/Error' }` still narrows correctly without listing every status code.
+
+Error bodies, `ApiError<TBody>` (`body`, `title`, `detail`, …) and how `message` is chosen are described in
+[[Working with Error Responses|Working-with-Error-Responses#-typescript-client]].
 
 ### Type Guards
 
@@ -262,7 +271,7 @@ if (isOk(result)) {
 
 ### Validation Errors
 
-400 responses with field-level errors are parsed into `ValidationError`:
+Every 400 is a `ValidationError`; its `errors` are keyed by the field names the client sent (empty when the 400 carries none):
 
 ```typescript
 if (isBadRequest(result)) {
@@ -270,7 +279,7 @@ if (isBadRequest(result)) {
   for (const [field, messages] of Object.entries(result.error.errors)) {
     console.log(`${field}: ${messages.join(', ')}`);
   }
-  // Output: "Request.FirstName: FirstName must start with an uppercase letter."
+  // Output: "firstName: FirstName must start with an uppercase letter."
 }
 ```
 
@@ -616,7 +625,11 @@ switch (result.status) {
     break;
 
   case 'unprocessableEntity':
-    toast.error(result.error.message);
+    toast.error(result.error.message); // the ProblemDetails `detail` - the server's message
+    break;
+
+  case 'clientError':
+    toast.error(result.error.message); // any other 4xx
     break;
 
   case 'serverError':
