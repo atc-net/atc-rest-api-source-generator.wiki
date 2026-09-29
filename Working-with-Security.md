@@ -493,6 +493,9 @@ app.UseStatusCodePages();   // before authentication and the endpoints
 | `PlainTextOnly` | `string` | `string` |
 | `Custom` | Custom model | Custom model |
 
+These apply to the statuses the specification lists without a body. The 401/403 the client adds itself for a secured
+operation (the framework writes them as a ProblemDetails) are `ProblemDetails` in every format except `Custom`.
+
 **Default ProblemDetails example:**
 ```csharp
 var result = await endpoint.ExecuteAsync();

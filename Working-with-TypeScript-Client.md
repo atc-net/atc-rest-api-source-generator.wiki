@@ -1069,6 +1069,47 @@ The `--naming-strategy` flag controls property and parameter casing in generated
 
 Naming strategy applies to model properties, function parameters, query types, FormData access, and path interpolation. Method names (always camelCase), hook names (React convention), and query key segment names are not affected.
 
+### The wire keeps the API's names
+
+The strategy renames what your code sees - never what goes over the wire. Parameters are sent under their spec
+names (`pageSize` → `?page_size=`), and when a model property is renamed (`user_name` → `userName`), the generated
+client renames the JSON too (since 3.0), in both directions, the way `[JsonPropertyName]` does in C#:
+
+```yaml
+Person:
+  properties:
+    user_name:   { type: string }
+    UserId:      { type: string }
+    home_address: { $ref: '#/components/schemas/Address' }
+```
+
+```typescript
+export interface Person { userName?: string; userId?: string; homeAddress?: Address; }
+
+const result = await api.people.getPerson('42');     // wire: {"user_name":"anna","UserId":"7",...}
+result.data.userName;                                  // "anna"
+
+await api.people.updatePerson('42', { userName: 'anna' });
+// sent as {"user_name":"anna"}
+```
+
+- **Responses, request bodies, declared error bodies** (`error.body`), **stream items** and **SignalR event payloads**
+  are renamed. Nested models, arrays, `oneOf` / `anyOf` members and inherited (`allOf`) properties follow.
+- **Dictionary keys** (`additionalProperties`) are data, not properties: they stay as they are - only their values
+  are renamed. Validation-error keys (`ValidationError.errors`) are the field names the client sent, and stay too.
+- `error.message` and the ProblemDetails fields (`detail`, `title`, …) are read from the body as it came over the
+  wire; `error.body` is the declared error model under the models' names.
+- Runtime Zod validation (`--zod-runtime-validate`) checks the renamed value - the schemas use the models' names.
+- MSW mock handlers answer with the API's names, like the real server, so the renaming is exercised in tests too.
+- The renaming lives in `helpers/wireNames.ts` (`fromWire` / `toWire`, exported for code of your own - e.g. a webhook
+  receiver). It is generated only when a property is renamed: for a camelCase API with the default strategy nothing
+  changes.
+
+`--naming-strategy Original` keeps the API's names in the models - then nothing is renamed at all.
+
+> ℹ️ Before 3.0 only the types were renamed: a snake_case or PascalCase API gave `undefined` for every renamed
+> property, and request bodies were sent with the models' names.
+
 ## 📅 Date/Time Handling
 
 By default, `date` and `date-time` properties are mapped to `string`. With `--convert-dates`, they are mapped to the native `Date` type:

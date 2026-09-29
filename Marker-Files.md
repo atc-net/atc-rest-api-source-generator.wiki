@@ -286,6 +286,10 @@ under any `+json` or `text/*` media type. See [[Working with Error Responses]].
 | `"PlainTextOnly"`  | Plain text error messages for all responses including 400. Uses `string` for all error responses                         |
 | `"Custom"`         | Custom error response model defined in `customErrorResponseModel` config. Requires `customErrorResponseModel` to be set  |
 
+The format applies to the error statuses the specification lists without a body. A status the client **adds by itself** (400/404/409/500/504 and, for secured or rate-limited operations,
+401/403/429 - because the framework writes those as a ProblemDetails) is read as `ProblemDetails`
+(`ValidationProblemDetails` for 400) in every format except `Custom`, which reads it as the custom model.
+
 **Example with PlainText:**
 
 ```json

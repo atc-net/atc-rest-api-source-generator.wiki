@@ -59,6 +59,10 @@ Additive changes, source compatible:
   sent (Atc.Rest.MinimalApi 3.0).
 - **Endpoint metadata** (`.Produces…`) now matches the wire, so a runtime OpenAPI document changes: errors are
   described as `application/problem+json`, declared models with their declared media type.
+- **Property names are written exactly as the specification declares them.** A property whose name already is the
+  C# name (`UserId`, `Status`) got no `[JsonPropertyName]` in v2, so ASP.NET Core's camelCase default wrote it as
+  `userId` / `status`. Clients that read the camelCase name from a v3 server must use the declared name - the
+  generated C# client reads either (case-insensitive), the generated TypeScript client the declared one.
 
 ### Host wiring (new, on by default)
 
@@ -101,6 +105,14 @@ Atc.Rest.MinimalApi), add the two lines yourself - see [[Working with Error Resp
   message text must be checked.
 - Talking to a **v2** server with the default `ProblemDetails` format: its 404/409/422 JSON strings end up in
   `Detail` - nothing throws.
+- **String error accessors** (a declared string / text, `PlainText`, `PlainTextOnly`) now give an
+  `application/problem+json` body's **message** (`detail`, else `title`) instead of the ProblemDetails' JSON text.
+  Code that parsed that JSON from the string should read `result.Content`.
+- **Non-text error bodies** (`application/xml`, `application/octet-stream`) are now in `result.Content` and the
+  typed accessors - in v2 `Content` was empty for them.
+- **Declared error-model accessors** no longer throw for a body of another shape (a proxy's page, another API's
+  error): they return the model with the shared properties filled, as the custom model already did.
+- **`TypedClient`, `Result` style, downloads:** the error body is now in `Content` (it was empty).
 
 ---
 
@@ -115,6 +127,7 @@ Atc.Rest.MinimalApi), add the two lines yourself - see [[Working with Error Resp
 | `ApiError.message` = string body → ProblemDetails `detail` → `title` → `message` → status text (v2: `title` first) | error toasts show the server's message instead of "Not Found" |
 | `ApiError<TBody>` with `body`, `type`, `title`, `detail`, `instance`; `ValidationError` passes the body on | additive; the extra constructor argument is optional |
 | The error body is read by its actual `Content-Type` (text, JSON string, `+json`) | a text error is no longer a `parseError` / `statusText` |
+| One rule for the error `body` in Fetch and Axios: JSON is parsed, text (`text/*`, `application/xml`, `+xml`) is a string, anything else is `undefined` (v2 Axios kept any string, e.g. `application/octet-stream`, and parsed a JSON-string error twice - `"42"` became the number 42; v2 Fetch dropped XML errors) | code that read an XML error from Fetch, or a binary one from Axios |
 | Hooks rethrow the client's own `ApiError` (v2: a new `ApiError`) | `error instanceof ValidationError` now works in `onError` / `query.error` |
 | **SWR hooks rebuilt** on the React Query hook model: query hooks take every path / query / header / cookie parameter and `config?: SWRConfiguration<TData, ApiError>`; mutation hooks take query / header parameters and `config?`, `trigger(arg)` takes the typed variables; mutations revalidate the segment's queries; the keys come from the shared factory (`petsKeys.petById(...)`, the old `detail(id)` is gone). v2's SWR hooks ignored parameters and did not compile under strict `tsc` | update the call sites `tsc` reports |
 | `allOf` schemas without an explicit `type` (`Person: allOf: [$ref Entity, {properties}]`) are now emitted as models (`interface Person extends Entity`) and Zod schemas; v2 left them out while clients imported them | nothing - imports that failed to resolve now work |
@@ -123,6 +136,15 @@ Atc.Rest.MinimalApi), add the two lines yourself - see [[Working with Error Resp
 | A generic pagination page whose items are an array alias (`items: $ref Accounts`) is `PaginatedResult<Account>`, as in the C# client and on the wire (v2: `PaginatedResult<Accounts>`, i.e. `Account[][]`) | code that indexed `results` twice |
 | Zod: union schemas (`oneOf` / `anyOf`) get `z.union([...])` schemas; `pattern`s with `/` are escaped in the regex literal | nothing |
 | `generate client-typescript` merges multi-part specifications (`MyApi_*.yaml`) like the build does | clients of multi-part specs now cover every part |
+| **Renamed properties are renamed on the wire too.** With the default `CamelCase` strategy over an API whose properties are not camelCase (`user_name`, `UserId`), v2 renamed only the types: every such property read `undefined` and request bodies were sent with the models' names. The client now renames responses, request bodies, error bodies, stream items and SignalR payloads (`helpers/wireNames.ts`) - see [[Working with TypeScript Client]] | nothing - code written against the camelCase types starts working. For a camelCase API nothing changes |
+| MSW mock handlers answer with the API's property names (v2: the models' names) | nothing, unless a test reads the mock's raw JSON |
+| With a `default` response, the catch-all arms (`clientError`, `serverError`) and the arms it fans out to are typed `ApiError<DefaultModel>` (v2: untyped `ApiError`) | nothing - `error.body` is now typed |
+| A spec model named `Error` no longer hides JavaScript's `Error` in the `parseError` arm (`error: globalThis.Error`) | nothing |
+| A streamed operation is sent with its own method and request body - a streamed `POST` / `QUERY` search sends its criteria (v2: always `GET`, without the body) | nothing |
+| With `--convert-dates`, Server-Sent Events items and the Axios client's error bodies get their dates converted too (v2 left them as strings) | nothing |
+| Cookie and querystring parameters compile with the `Original` and `PascalCase` naming strategies (v2 read them under camelCase names that did not exist) | nothing |
+| React Query infinite hooks take an `options` parameter (everything but `queryKey`, `queryFn`, `initialPageParam`, `getNextPageParam`), like the query hooks | nothing |
+| Query-key names are unique per segment (`listAccounts` and `list` used to both be `list`, `allAccounts` became `all` - duplicate keys that did not compile) | only for specs that hit the collision: the second key is the method name (`accountsKeys.allAccounts()`) |
 
 Regenerate the client (`atc-rest-api-gen generate client-typescript …`) and let `tsc` show the switches to update.
 
