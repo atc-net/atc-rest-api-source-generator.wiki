@@ -95,24 +95,34 @@ Atc.Rest.MinimalApi), add the two lines yourself - see [[Working with Error Resp
 
 ## 🧱 C# models (server and client)
 
-**An optional value-type property is nullable.** A property that is not in the schema's `required` list and has no
-`default` is generated as `int?`, `bool?`, `DateTimeOffset?`, `Guid?`, an enum `?`, … (v2: `int`, `bool`, …). v2 could
-not tell a property the JSON left out from a sent `0` / `false`: an update request without `isActive` read as
-`false`, and a validation `[Range(1, 10)]` passed a missing value as `0`. Optional reference types (`string`, models,
-lists) and properties with a `default` are unchanged.
+**An optional property is nullable.** A property that is not in the schema's `required` list and has no `default` is
+generated nullable - value types (`int?`, `bool?`, `DateTimeOffset?`, `Guid?`, an enum `?`) and reference types
+(`string?`, a model `?`, `List<T>?`) alike (v2: `int`, `string`, …, nullable only with `nullable: true`). A property the
+JSON leaves out **is** `null` at run time, and v2's types hid that: a value type read as `0` / `false` (an update
+request without `isActive` read as `false`, a `[Range(1, 10)]` passed a missing value as `0`), and a reference type
+was `null` behind a "never null" type - no compiler warning, then a `NullReferenceException`; with
+`JsonSerializerOptions.RespectNullableAnnotations` a legitimate `"tag": null` even threw. `required` means *present*,
+`nullable` means *may be null*; an optional property may be absent, so its C# type must allow `null`. Properties with a
+`default` keep their type - the default is what an absent property means.
 
 ```csharp
-// age: { type: integer, minimum: 0, maximum: 150 }, not required
-public sealed record Person(string Name, [property: Range(0, 150)] int? Age);   // v2: int Age
+// required: [name]; tag, owner, toys, age optional
+public sealed record Pet(
+    [property: Required] string Name,
+    string? Tag,                                  // v2: string Tag
+    Owner? Owner,                                 // v2: Owner Owner
+    List<string>? Toys,                           // v2: List<string> Toys
+    [property: Range(0, 150)] int? Age);          // v2: int Age
 ```
 
 | v2 code | Fix |
 |---------|-----|
-| reads an optional value-type property as its type (`user.IsActive ? … : …`, `metrics.Cpu.ToString("F1")`) | handle `null`: `user.IsActive == true`, `metrics.Cpu?.ToString("F1")`, `?? fallback` |
+| reads an optional property as non-null (`user.IsActive ? … : …`, `pet.Tag.Length`, `pet.Owner.Name`, `foreach (var t in pet.Toys)`) - the compiler reports CS0266 / CS8602 / CS8604 | handle `null`: `user.IsActive == true`, `pet.Tag?.Length`, `pet.Owner?.Name`, `pet.Toys ?? []` |
 | passes it on to a non-nullable parameter (`isActive: request.IsActive`) | decide what a missing value means - often "leave unchanged" on an update: `request.IsActive ?? existing.IsActive` |
 | implements an interface with it (`long Id` for an optional `id`) | an explicit implementation, or make the property required in the spec |
+| a property the API always sends, now with `?` noise everywhere | list it in the schema's `required` - that is what the specification should say |
 
-To keep a value type non-nullable, list the property in `required` or give it a `default`.
+To keep a property non-nullable, list it in `required` or give it a `default`.
 
 ---
 
@@ -289,7 +299,7 @@ Better than restoring: throw a domain exception mapped with `MapException`, or r
 1. Update `Atc.Rest.Api.SourceGenerator` and `Atc.Rest.MinimalApi` to 3.x together.
 2. Build. Fix the [source breaks](#source-breaks) the compiler reports (typically `NotFound("…")` where the spec
    declares a model).
-3. Fix the reads of optional value-type properties the compiler reports - they are nullable now
+3. Fix the reads of optional properties the compiler reports - they are nullable now
    ([C# models](#-c-models-server-and-client)).
 4. Search handler code for `Forbidden()` used as a challenge, and for exceptions thrown to get 409/401/400.
 5. Regenerate TypeScript clients; handle `clientError` and the new arms.
