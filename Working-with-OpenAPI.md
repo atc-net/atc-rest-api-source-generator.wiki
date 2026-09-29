@@ -1435,7 +1435,7 @@ public sealed record Pet(
     int? Age = null);                   // nullable, may be omitted - not in required array
 ```
 
-> 💡 **Note**: Every non-required property is nullable - value types (`int?`, `bool?`, `Guid?`, an enum `?`) and reference types (`string?`, a model `?`, `List<T>?`) - so a property the JSON leaves out is `null` rather than `0` / `false` or a `null` behind a "never null" type. A property with a `default` keeps its type: the default is the value of an absent property. A **required** property is nullable only when the schema says `nullable: true` (or `type: [..., "null"]`). To avoid `?` on a property the API always sends, list it in `required`.
+> 💡 **Note**: Every non-required property is nullable - value types (`int?`, `bool?`, `Guid?`, an enum `?`) and reference types (`string?`, a model `?`, `List<T>?`) - so a property the JSON leaves out is `null` rather than `0` / `false` or a `null` behind a "never null" type. A property with a `default` keeps its type: the default is the value of an absent property. A **required** property is nullable only when the schema says `nullable: true` (or `type: [..., "null"]`). To avoid `?` on a property the API always sends, list it in `required` - in Strict mode, ATC_API_SCH022 points at object schemas with properties but no `required` list. A required property is enforced by the server's validation (a missing one is a 400 with field errors); a C# client enforces it when reading responses with `"strictRequiredProperties": true` in its marker file (`[JsonRequired]`).
 
 ### 🔒 Nullable vs Non-Nullable
 

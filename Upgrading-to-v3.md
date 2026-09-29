@@ -127,7 +127,7 @@ public sealed record Pet(
 | implements an interface with it (`long Id` for an optional `id`) | an explicit implementation, or make the property required in the spec |
 | a property the API always sends, now with `?` noise everywhere | list it in the schema's `required` - that is what the specification should say |
 
-To keep a property non-nullable, list it in `required` or give it a `default`.
+To keep a property non-nullable, list it in `required` or give it a `default` - in Strict mode ATC_API_SCH022 (Info) lists the object schemas without a `required` list. New, opt-in: `"strictRequiredProperties": true` in the client marker makes a response that leaves out a required property fail with a `JsonException` instead of a `null` inside a non-nullable property.
 
 ---
 

@@ -170,6 +170,7 @@ Configuration summary:
 | `clientSuffix` | string | `"Endpoint"` | Suffix for client/endpoint class names |
 | `httpClientName` | string | auto | Override the `IHttpClientFactory` named client |
 | `generatePartialModels` | bool | `false` | Generate `partial` records for extensibility |
+| `strictRequiredProperties` | bool | `false` | `[JsonRequired]` on required model properties: a response missing one fails with a `JsonException` |
 | `generateOAuthTokenManagement` | bool | `false` | Generate OAuth token refresh infrastructure |
 | `useServersBasePath` | bool | `true` | Prepend base path from OpenAPI `servers[0].url` to URLs |
 | `includePaths` | string[] | `[]` | Glob patterns to include (e.g., `["/pets/*", "/users/*"]`) |

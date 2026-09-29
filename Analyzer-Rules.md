@@ -170,6 +170,7 @@ Rules validating schema definitions in OpenAPI specifications.
 | ATC_API_SCH019 | ⚠️ Warning | `components.mediaTypes` entry wraps an anonymous inline schema — use a named `$ref` instead |
 | ATC_API_SCH020 | ⚠️ Warning | Polymorphic schema has a `discriminator:` block but `propertyName` is absent |
 | ATC_API_SCH021 | ⚠️ Warning | Spec defines `ProblemDetails` / `ValidationProblemDetails` while in `EndpointPerOperation` mode — the built-in type is used and the spec schema is ignored |
+| ATC_API_SCH022 | ℹ️ Info | An object schema has properties but no `required` list - every property is optional and generated nullable with a `= null` default. Usually a specification gap: list the properties the API always sends in `required` (Strict mode only) |
 
 ---
 
