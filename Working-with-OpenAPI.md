@@ -1403,7 +1403,7 @@ This section explains how OpenAPI schema property modifiers affect the generated
 
 ### ✅ Required vs Optional Properties
 
-The `required` array in a schema determines which properties must always be present. **Non-required** properties become nullable in C# records and are placed after required properties (C# language requirement: parameters with defaults must come last).
+The `required` array in a schema determines which properties must always be present. **Non-required** value-type properties become nullable in C# records, and non-required properties are placed after required properties (C# language requirement: parameters with defaults must come last).
 
 **📄 OpenAPI YAML:**
 
@@ -1421,6 +1421,8 @@ Pet:
       type: string
     tag:
       type: string          # not in required array
+    age:
+      type: integer         # not in required array, a value type
 ```
 
 **⚙️ Generated Code:**
@@ -1429,10 +1431,11 @@ Pet:
 public sealed record Pet(
     [property: Required] long Id,
     [property: Required] string Name,
-    string? Tag);                       // nullable — not in required array
+    string Tag,                         // a reference type: follows `nullable`, not `required`
+    int? Age);                          // a value type: nullable - not in required array
 ```
 
-> 💡 **Note**: For value types (`int`, `bool`, `Guid`, etc.), non-required properties become nullable (`int?`, `bool?`, `Guid?`). Reference types (`string`, custom objects) are always nullable when not required.
+> 💡 **Note**: For value types (`int`, `bool`, `Guid`, enums, etc.), non-required properties become nullable (`int?`, `bool?`, `Guid?`), so a property the JSON leaves out is `null` rather than `0` / `false` - unless the schema gives a `default`, which is then the value. Reference types (`string`, models, lists) are nullable when the schema says `nullable: true` (or `type: [..., "null"]`), whether or not they are required.
 
 ### 🔒 Nullable vs Non-Nullable
 

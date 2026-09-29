@@ -258,13 +258,29 @@ JSON object - a proxy's page, XML - gives an empty model. Check `result.Content`
 (`application/problem+json`) whatever the specification declares for 400. The client keeps its field errors typed
 when the 400 is a ProblemDetails - nothing declared, or a declared `ProblemDetails`: `BadRequestContent` is then a
 `ValidationProblemDetails` (a `ProblemDetails` subtype), so `result.BadRequestContent is ValidationProblemDetails
-{ Errors: var errors }` works. A specification that declares its **own** model or string for 400 gets that type: the
-field errors are then only in `result.Content` (a string accessor gives the title). The TypeScript clients always
-expose them as `ValidationError.errors`.
+{ Errors: var errors }` works. A specification that declares its **own model** for 400 (or `errorResponseFormat:
+Custom`) gets that type in `BadRequestContent`, and the field errors next to it in `BadRequestValidationErrors` -
+`null` when the body has none:
+
+```csharp
+if (result.IsBadRequest)
+{
+    ApiProblem problem = result.BadRequestContent;                  // the declared model, as declared
+    if (result.BadRequestValidationErrors is { } errors)            // the ValidationFilter's field errors
+    {
+        foreach (var (field, messages) in errors) { /* "Name": ["The Name field is required."] */ }
+    }
+}
+```
+
+A 400 declared as a **string** gets the title as that string; its field errors are only in `result.Content`. The
+TypeScript clients always expose them as `ValidationError.errors`.
 
 The format applies to the statuses the specification lists **without** a body. A status the client **adds by itself** (400/404/409/500/504 and, for secured or rate-limited operations,
 401/403/429 - because the framework writes those as a ProblemDetails) is read as `ProblemDetails`
-(`ValidationProblemDetails` for 400) in every format except `Custom`, which reads it as the custom model.
+(`ValidationProblemDetails` for 400) in every format except `Custom`, which reads it as the custom model. When the
+operation declares a `default` response, a body that is not `application/problem+json` on such a status is the
+`default` body in every format - see [the `default` response](#the-default-response) below.
 
 > ⚠️ `Custom` assumes every undeclared error body **is** your model. A body of another shape fills only the
 > properties it shares with your model (a ProblemDetails fills e.g. `status`, never `detail`), and a body that is no
@@ -302,11 +318,14 @@ the client tells them apart depends on the `default` schema:
 
 | `default` declares | A generator-added status (400/401/403/404/409/429/500/504) is read as |
 |--------------------|-------------------------------------------------------------------------|
-| a model / string / text under `application/json` or `text/*` | by media type: an `application/problem+json` body is the framework's ProblemDetails, anything else is the `default` body |
+| a model / string / text under `application/json` or `text/*` | by media type: an `application/problem+json` body is the framework's ProblemDetails (with `errorResponseFormat: Custom`, the custom model), anything else is the `default` body |
 | a problem model of its own under `application/problem+json` (e.g. `ApiProblem`) | the `default` body: the media type cannot tell it from the framework's ProblemDetails |
 | the same type the client registers (e.g. `ProblemDetails` for 404) | that type, which is both |
 | `ProblemDetails`, for the validation 400 | a `ValidationProblemDetails` (with `errors`), as in v2 - `IsBadRequest`, not `IsDefaultError` |
-| (`errorResponseFormat: Custom`) | the custom model the client was told those statuses carry |
+
+`errorResponseFormat` does not change this: with `Custom`, a generator-added status carries the custom model
+instead of a ProblemDetails, and the same media-type rule applies - a declared `default` body is never read into
+the custom model.
 
 In every case the status accessors stay usable: `IsNotFound` is still true on a 404 read as the `default`
 body, and `NotFoundContent` (a `ProblemDetails` / `ValidationProblemDetails`) then reads the raw body again

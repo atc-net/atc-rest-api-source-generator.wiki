@@ -93,6 +93,29 @@ Atc.Rest.MinimalApi), add the two lines yourself - see [[Working with Error Resp
 
 ---
 
+## 🧱 C# models (server and client)
+
+**An optional value-type property is nullable.** A property that is not in the schema's `required` list and has no
+`default` is generated as `int?`, `bool?`, `DateTimeOffset?`, `Guid?`, an enum `?`, … (v2: `int`, `bool`, …). v2 could
+not tell a property the JSON left out from a sent `0` / `false`: an update request without `isActive` read as
+`false`, and a validation `[Range(1, 10)]` passed a missing value as `0`. Optional reference types (`string`, models,
+lists) and properties with a `default` are unchanged.
+
+```csharp
+// age: { type: integer, minimum: 0, maximum: 150 }, not required
+public sealed record Person(string Name, [property: Range(0, 150)] int? Age);   // v2: int Age
+```
+
+| v2 code | Fix |
+|---------|-----|
+| reads an optional value-type property as its type (`user.IsActive ? … : …`, `metrics.Cpu.ToString("F1")`) | handle `null`: `user.IsActive == true`, `metrics.Cpu?.ToString("F1")`, `?? fallback` |
+| passes it on to a non-nullable parameter (`isActive: request.IsActive`) | decide what a missing value means - often "leave unchanged" on an update: `request.IsActive ?? existing.IsActive` |
+| implements an interface with it (`long Id` for an optional `id`) | an explicit implementation, or make the property required in the spec |
+
+To keep a value type non-nullable, list the property in `required` or give it a `default`.
+
+---
+
 ## 🔌 C# client
 
 - **`EndpointPerOperation`** parses what a v3 server writes. Declared `ProblemDetails` / `ValidationProblemDetails`
@@ -266,8 +289,10 @@ Better than restoring: throw a domain exception mapped with `MapException`, or r
 1. Update `Atc.Rest.Api.SourceGenerator` and `Atc.Rest.MinimalApi` to 3.x together.
 2. Build. Fix the [source breaks](#source-breaks) the compiler reports (typically `NotFound("…")` where the spec
    declares a model).
-3. Search handler code for `Forbidden()` used as a challenge, and for exceptions thrown to get 409/401/400.
-4. Regenerate TypeScript clients; handle `clientError` and the new arms.
-5. If you use `x-retry-*`: add `x-retry-enabled: true` to the POST/PATCH operations that should still be retried,
+3. Fix the reads of optional value-type properties the compiler reports - they are nullable now
+   ([C# models](#-c-models-server-and-client)).
+4. Search handler code for `Forbidden()` used as a challenge, and for exceptions thrown to get 409/401/400.
+5. Regenerate TypeScript clients; handle `clientError` and the new arms.
+6. If you use `x-retry-*`: add `x-retry-enabled: true` to the POST/PATCH operations that should still be retried,
    and remove retry workarounds (separate clients without resilience, `retryPolicy: false` for some endpoints).
-6. Tell API consumers: errors are ProblemDetails, the message is in `detail`, validation keys are wire names.
+7. Tell API consumers: errors are ProblemDetails, the message is in `detail`, validation keys are wire names.
