@@ -218,6 +218,7 @@ Rules validating operation definitions in OpenAPI specifications.
 | ATC_API_OPR027 | ⚠️ Warning | `GET` declares an array query parameter that may not fit in the request line — consider an OpenAPI 3.2 `query:` operation |
 | ATC_API_OPR028 | ⚠️ Warning | `QUERY` operation declares no `requestBody` — it is a `GET` with a less widely understood verb |
 | ATC_API_OPR029 | ⚠️ Warning | `QUERY` operation declares a `201` or `409` response, contradicting its safe/idempotent semantics |
+| ATC_API_OPR030 | ⚠️ Warning | Operation declares an informational (`1xx`) response, which is never a final response |
 
 > 💡 **OPR008 / OPR009 — read operations only**: Both rules apply to `GET` and `QUERY` and are skipped for every other method. They enforce a *read-side* convention — whether the operationId promises one item or many, checked against what comes back. On a write the operationId names the **subject being acted on**, not the response, so a bulk action like `resendPendingDevices` that resends events for many devices and answers with one summary of counts is correctly named and is left alone. These rules used to fire on that whole category, and the only way to silence them was to pad the name until it stopped ending in `s` (`resendPendingDevicesCommand`, `resendPendingDeviceBatch`) — which made the name worse, not better.
 
@@ -240,6 +241,11 @@ Rules validating operation definitions in OpenAPI specifications.
 > The fix is either an OpenAPI 3.2 `query:` operation carrying the ids in a request body — see [[Working with OpenAPI]] → *HTTP QUERY and Custom Verbs*, and the worked example in `sample/Showcase` — or a `maxItems` that keeps the URL within the limit.
 
 > ⚠️ **OPR028 Note**: the only thing `QUERY` offers over `GET` is that the criteria travel in a body instead of the URL. A `query:` operation with no `requestBody` has given that up while keeping the cost — a verb that fewer proxies, caches, CDNs and client libraries understand than `GET`. Either add a `requestBody` or declare the operation as `get:`.
+
+> ⚠️ **OPR030 Note**: A `1xx` status (`100 Continue`, `101 Switching Protocols`, `102 Processing`, `103 Early
+> Hints`) is informational: the server sends it *before* the final response, and the protocol layer handles it (RFC
+> 9110 §15.2). A handler cannot answer with one, so no factory, endpoint metadata, C# accessor or TypeScript arm is
+> generated for it. Remove the response from the operation.
 
 > ⚠️ **OPR029 Note**: `QUERY` is **safe and idempotent**. Callers may retry it freely, and caches and proxies are entitled to treat it as changing nothing. A `201 Created` or `409 Conflict` response describes a mutation, which contradicts that contract — and the contradiction is invisible at runtime until something retries an operation that should not have been retried. Use `post:` for an operation that creates or conflicts, or drop the response if the operation really is a read.
 

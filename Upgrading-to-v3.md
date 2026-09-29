@@ -59,6 +59,16 @@ Additive changes, source compatible:
   sent (Atc.Rest.MinimalApi 3.0).
 - **Endpoint metadata** (`.Produces…`) now matches the wire, so a runtime OpenAPI document changes: errors are
   described as `application/problem+json`, declared models with their declared media type.
+- **Statuses below 400 follow RFC 9110** (v2 answered every one but 200/201/202/204 with a ProblemDetails of that
+  status): a declared 203/206/207/208/226/300 writes its declared body (`PartialContent(T response)`); 205 and 304
+  write no body; 301/302/303/307/308 take the location as a `Uri` (`SeeOther(Uri location)`) and write the
+  `Location` header; a `1xx` gets no factory at all (ATC_API_OPR030). v2 had `X(string? message = null)` for all of
+  them: a call with a message no longer compiles for a redirect (pass the location) or a JSON body (pass the model).
+  **A status declared with a text body** (`text/plain`) takes `X(string content)`, so a v2 `X(message)` call still
+  compiles - it now writes the message as the declared text body instead of a ProblemDetails.
+- **Status names use the RFC names**: 307 is `TemporaryRedirect` (v2 could produce `RedirectKeepVerb`), 303
+  `SeeOther`, 302 `Found`, 301 `MovedPermanently`, 300 `MultipleChoices` - for factories and the C# client's
+  `Is…` accessors.
 - **Property names are written exactly as the specification declares them.** A property whose name already is the
   C# name (`UserId`, `Status`) got no `[JsonPropertyName]` in v2, so ASP.NET Core's camelCase default wrote it as
   `userId` / `status`. Clients that read the camelCase name from a v3 server must use the declared name - the
@@ -110,9 +120,19 @@ Atc.Rest.MinimalApi), add the two lines yourself - see [[Working with Error Resp
   Code that parsed that JSON from the string should read `result.Content`.
 - **Non-text error bodies** (`application/xml`, `application/octet-stream`) are now in `result.Content` and the
   typed accessors - in v2 `Content` was empty for them.
+- **A declared `ProblemDetails` 400** is read as the `ValidationProblemDetails` subtype (the generated
+  `ValidationProblemDetails` now derives from `ProblemDetails`), so the ValidationFilter's field errors stay typed:
+  `BadRequestContent is ValidationProblemDetails { Errors: var errors }`. A declared model or string 400 keeps its
+  type; the field errors are then only in `result.Content`. Because `ValidationProblemDetails` is now a
+  `ProblemDetails`, test for it first: `if (x is ProblemDetails) … else if (x is ValidationProblemDetails)` never
+  reaches the second branch, and a `switch` with the arms in that order no longer compiles (CS8120).
 - **Declared error-model accessors** no longer throw for a body of another shape (a proxy's page, another API's
   error): they return the model with the shared properties filled, as the custom model already did.
 - **`TypedClient`, `Result` style, downloads:** the error body is now in `Content` (it was empty).
+- **A 3xx is no error:** a declared 300/304/305/306 is `Is…` (with `…Content` for a body), never a ProblemDetails;
+  `IsSuccess` stays 2xx-only.
+- **`TypedClient`** returns the body of an operation's only 2xx whatever it is (v2 only read 200/201: a 202-only
+  `CreateExportAsync` returned `Task`, now `Task<ExportJob>`).
 
 ---
 
@@ -127,6 +147,7 @@ Atc.Rest.MinimalApi), add the two lines yourself - see [[Working with Error Resp
 | `ApiError.message` = string body → ProblemDetails `detail` → `title` → `message` → status text (v2: `title` first) | error toasts show the server's message instead of "Not Found" |
 | `ApiError<TBody>` with `body`, `type`, `title`, `detail`, `instance`; `ValidationError` passes the body on | additive; the extra constructor argument is optional |
 | The error body is read by its actual `Content-Type` (text, JSON string, `+json`) | a text error is no longer a `parseError` / `statusText` |
+| New arms `notModified` (304) and `redirection` (300, 305, 306 - a 3xx the runtime did not follow, with its body as `data`); 205 is `noContent`; a declared 203/206/207/208/226 is `ok` with its `data` (v2: 304 and every unfollowed 3xx were `serverError`) | exhaustive switches over a union that declares a 3xx handle the new arm |
 | One rule for the error `body` in Fetch and Axios: JSON is parsed, text (`text/*`, `application/xml`, `+xml`) is a string, anything else is `undefined` (v2 Axios kept any string, e.g. `application/octet-stream`, and parsed a JSON-string error twice - `"42"` became the number 42; v2 Fetch dropped XML errors) | code that read an XML error from Fetch, or a binary one from Axios |
 | Hooks rethrow the client's own `ApiError` (v2: a new `ApiError`) | `error instanceof ValidationError` now works in `onError` / `query.error` |
 | **SWR hooks rebuilt** on the React Query hook model: query hooks take every path / query / header / cookie parameter and `config?: SWRConfiguration<TData, ApiError>`; mutation hooks take query / header parameters and `config?`, `trigger(arg)` takes the typed variables; mutations revalidate the segment's queries; the keys come from the shared factory (`petsKeys.petById(...)`, the old `detail(id)` is gone). v2's SWR hooks ignored parameters and did not compile under strict `tsc` | update the call sites `tsc` reports |
