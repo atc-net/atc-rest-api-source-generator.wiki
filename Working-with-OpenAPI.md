@@ -1431,8 +1431,8 @@ Pet:
 public sealed record Pet(
     [property: Required] long Id,
     [property: Required] string Name,
-    string? Tag,                        // nullable - not in required array
-    int? Age);                          // nullable - not in required array
+    string? Tag = null,                 // nullable, may be omitted - not in required array
+    int? Age = null);                   // nullable, may be omitted - not in required array
 ```
 
 > 💡 **Note**: Every non-required property is nullable - value types (`int?`, `bool?`, `Guid?`, an enum `?`) and reference types (`string?`, a model `?`, `List<T>?`) - so a property the JSON leaves out is `null` rather than `0` / `false` or a `null` behind a "never null" type. A property with a `default` keeps its type: the default is the value of an absent property. A **required** property is nullable only when the schema says `nullable: true` (or `type: [..., "null"]`). To avoid `?` on a property the API always sends, list it in `required`.

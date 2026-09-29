@@ -105,20 +105,25 @@ was `null` behind a "never null" type - no compiler warning, then a `NullReferen
 `nullable` means *may be null*; an optional property may be absent, so its C# type must allow `null`. Properties with a
 `default` keep their type - the default is what an absent property means.
 
+An optional property also gets a `= null` default, and the required properties come first - so code creates a model
+from the values it has (`new Pet(Name: "Rex")`), and System.Text.Json's `RespectRequiredConstructorParameters` accepts
+JSON without the optional properties, as the schema does.
+
 ```csharp
 // required: [name]; tag, owner, toys, age optional
 public sealed record Pet(
     [property: Required] string Name,
-    string? Tag,                                  // v2: string Tag
-    Owner? Owner,                                 // v2: Owner Owner
-    List<string>? Toys,                           // v2: List<string> Toys
-    [property: Range(0, 150)] int? Age);          // v2: int Age
+    string? Tag = null,                           // v2: string Tag
+    Owner? Owner = null,                          // v2: Owner Owner
+    List<string>? Toys = null,                    // v2: List<string> Toys
+    [property: Range(0, 150)] int? Age = null);   // v2: int Age
 ```
 
 | v2 code | Fix |
 |---------|-----|
 | reads an optional property as non-null (`user.IsActive ? … : …`, `pet.Tag.Length`, `pet.Owner.Name`, `foreach (var t in pet.Toys)`) - the compiler reports CS0266 / CS8602 / CS8604 | handle `null`: `user.IsActive == true`, `pet.Tag?.Length`, `pet.Owner?.Name`, `pet.Toys ?? []` |
 | passes it on to a non-nullable parameter (`isActive: request.IsActive`) | decide what a missing value means - often "leave unchanged" on an update: `request.IsActive ?? existing.IsActive` |
+| creates a model positionally (`new Pet("x", "Rex", …)`) where the spec lists an optional property before a required one - the parameter order changed | named arguments: `new Pet(Tag: "x", Name: "Rex")` |
 | implements an interface with it (`long Id` for an optional `id`) | an explicit implementation, or make the property required in the spec |
 | a property the API always sends, now with `?` noise everywhere | list it in the schema's `required` - that is what the specification should say |
 
