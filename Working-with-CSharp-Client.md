@@ -63,7 +63,7 @@ Pick **`EndpointPerOperation`** when you want to handle each status code explici
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="Atc.Rest.Client" Version="2.0.36" />
+  <PackageReference Include="Atc.Rest.Client" Version="2.1.0" />
 </ItemGroup>
 
 <ItemGroup>
