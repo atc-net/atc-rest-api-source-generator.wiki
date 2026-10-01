@@ -77,20 +77,32 @@ For an external API whose undeclared errors really are text, see `errorResponseF
 
 **Symptoms:**
 - Client sends a file upload request but receives `415 Unsupported Media Type`
-- This typically happens with `application/octet-stream` uploads
+- This typically happens with raw uploads (`application/octet-stream`, `application/pdf`, `image/png`, …)
 
 **Root Cause:**
 
-The client may be sending the wrong `Content-Type` header. For `application/octet-stream` uploads, the request body must be the raw binary stream with the correct content type.
+The request's `Content-Type` is not one the operation declares. The generated endpoint accepts exactly the declared
+media types (`.Accepts<Stream>("application/pdf", "image/png", …)`) and routing answers `415` for any other.
+
+- A **v2** server handled only `application/octet-stream` as a raw upload; a PDF or image body was not bound - regenerate
+  with v3, which accepts every declared file media type.
+- A **v2** TypeScript client always sent `application/octet-stream`. A v3 client sends the declared media type, or the
+  file's own type when the operation declares several or a wildcard.
+- A hand-written client must send the file's media type as `Content-Type`.
 
 **Solution:**
 
-Ensure your OpenAPI spec correctly defines the content type:
+Declare every media type the API accepts (or a wildcard such as `image/*`; the handler then reads the `ContentType`
+parameter - see [[Working with Files]]):
 
 ```yaml
 requestBody:
   content:
-    application/octet-stream:    # Raw binary stream
+    application/pdf:             # Raw file body
+      schema:
+        type: string
+        format: binary
+    image/png:
       schema:
         type: string
         format: binary

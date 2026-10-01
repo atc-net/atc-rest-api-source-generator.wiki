@@ -171,6 +171,7 @@ Configuration summary:
 | `httpClientName` | string | auto | Override the `IHttpClientFactory` named client |
 | `generatePartialModels` | bool | `false` | Generate `partial` records for extensibility |
 | `strictRequiredProperties` | bool | `false` | `[JsonRequired]` on required model properties: a response missing one fails with a `JsonException` |
+| `preferXml` | bool | `false` | Ask for XML first, and send XML, for an operation that offers its body as JSON and XML (see [[Working with XML]]) |
 | `generateOAuthTokenManagement` | bool | `false` | Generate OAuth token refresh infrastructure |
 | `useServersBasePath` | bool | `true` | Prepend base path from OpenAPI `servers[0].url` to URLs |
 | `includePaths` | string[] | `[]` | Glob patterns to include (e.g., `["/pets/*", "/users/*"]`) |

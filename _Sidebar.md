@@ -25,6 +25,8 @@
 - 🔢 [[Working with Versioning]]
 - ✅ [[Working with Validations]]
 - 🚨 [[Working with Error Responses]]
+- 📎 [[Working with Files]]
+- 🧾 [[Working with XML]]
 - 🔔 [[Working with Webhooks]]
 - ☁️ [[Working with Aspire]]
 - 🛣️ [[Working with Endpoint Definitions]]

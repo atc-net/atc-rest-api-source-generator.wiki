@@ -220,6 +220,7 @@ Rules validating operation definitions in OpenAPI specifications.
 | ATC_API_OPR028 | ⚠️ Warning | `QUERY` operation declares no `requestBody` — it is a `GET` with a less widely understood verb |
 | ATC_API_OPR029 | ⚠️ Warning | `QUERY` operation declares a `201` or `409` response, contradicting its safe/idempotent semantics |
 | ATC_API_OPR030 | ⚠️ Warning | Operation declares an informational (`1xx`) response, which is never a final response |
+| ATC_API_OPR031 | ⚠️ Warning | A request or response body is not generated as the specification declares it (an XML body without a mapping, a model and a file on a status other than `200`, ...) |
 
 > 💡 **OPR008 / OPR009 — read operations only**: Both rules apply to `GET` and `QUERY` and are skipped for every other method. They enforce a *read-side* convention — whether the operationId promises one item or many, checked against what comes back. On a write the operationId names the **subject being acted on**, not the response, so a bulk action like `resendPendingDevices` that resends events for many devices and answers with one summary of counts is correctly named and is left alone. These rules used to fire on that whole category, and the only way to silence them was to pad the name until it stopped ending in `s` (`resendPendingDevicesCommand`, `resendPendingDeviceBatch`) — which made the name worse, not better.
 
@@ -249,6 +250,21 @@ Rules validating operation definitions in OpenAPI specifications.
 > generated for it. Remove the response from the operation.
 
 > ⚠️ **OPR029 Note**: `QUERY` is **safe and idempotent**. Callers may retry it freely, and caches and proxies are entitled to treat it as changing nothing. A `201 Created` or `409 Conflict` response describes a mutation, which contradicts that contract — and the contradiction is invisible at runtime until something retries an operation that should not have been retried. Use `post:` for an operation that creates or conflicts, or drop the response if the operation really is a read.
+
+> ⚠️ **OPR031 Note**: The generator never drops a declared body without notice. The rule names each body it does not
+> generate as declared:
+>
+> - an XML body whose schema has no XML mapping - only a component model or a list of one is mapped, not an inline or
+>   polymorphic schema;
+> - the XML variant of a JSON body that is not the same model (the response is served and read as JSON only);
+> - an XML **list** request body (the clients send it as XML, but the generated server binds a single model from XML
+>   and reads a list as JSON only);
+> - an XML error that is not a component model (it is answered and read as a ProblemDetails);
+> - a response that declares a model **and** a file for a status other than `200` (only its model is
+>   generated - a model or a file is generated for a `200`).
+>
+> Fix the schema (a `$ref` to a component model), or remove the media type the API does not really offer. See
+> [[Working with XML]] and [[Working with Files]].
 
 ### ATC_API_OPR008
 

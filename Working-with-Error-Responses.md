@@ -20,6 +20,11 @@ declares for it:
 | `type: string` under a JSON media type | `NotFound(string? message = null)` | a JSON string (`"…"`) |
 | `type: string` under `text/*` | `NotFound(string? message = null)` | raw text, with the declared media type |
 | a `$ref` to a primitive alias (`ErrorMessage: { type: string }`, `ErrorCode: { type: integer }`) | as the primitive: `NotFound(string? message = null)`, `Conflict(int? error = null)` | a JSON string / number |
+| a component model under an XML media type only (`application/xml`, `text/xml`, `+xml`) | `NotFound(T? error = null)` | the model's XML (generated mapping), with the declared media type - see [[Working with XML]] |
+
+> 💡 A ProblemDetails is `application/problem+json`. When the specification has XML bodies, the server also answers
+> `application/problem+xml` (RFC 9457 Appendix B) - but only to a request whose `Accept` rates it above every JSON
+> media type. See [[Working with XML|Working-with-XML#-errors-problemxml-and-xml-error-models]].
 
 The status code is always the response's status - also when the handler passes a `ProblemDetails` whose
 `Status` says something else.
@@ -243,7 +248,9 @@ for an `application/problem+json` body (the host wiring's ProblemDetails when th
 
 `result.Content` holds the raw error body for **every** media type - also `application/xml` or
 `application/octet-stream`, which Atc.Rest.Client keeps as bytes; the generated client turns such an error body into
-text (by the Content-Type charset, else UTF-8), so the typed accessors read it too.
+text (by the Content-Type charset, else UTF-8), so the typed accessors read it too. Two XML bodies are read into
+types instead: an `application/problem+xml` error into the `ProblemDetails` / `ValidationProblemDetails` accessors,
+and a declared XML error model into its model (see [[Working with XML]]).
 
 A **model** accessor (a declared error model, or the custom one) never throws for a body of another shape either: the
 properties the body shares with the model are filled, the rest stay `null` (or their default), and a body that is no
@@ -361,8 +368,10 @@ else if (!result.IsSuccess)
 
 One limit of the `default` support:
 
-- Binary (`application/octet-stream`) and streaming (`x-return-async-enumerable`) operations have no result class,
-  so they get no `IsDefaultError`; their error body is in the response as before.
+- Streaming operations (`x-return-async-enumerable`, and downloads opted into `x-return-stream`) have no result
+  class, so they get no `IsDefaultError`; their error body is in the response as before (a streamed download's
+  declared error in `ErrorContentObject`). A file download has a result class with typed errors like any other
+  operation (see [[Working with Files]]).
 
 Before 3.0, `default` was not registered: an unlisted status left the raw body in `ContentObject`, and a 500
 from `Error(body)` was read as an empty ProblemDetails.
@@ -371,8 +380,8 @@ from `Error(body)` was read as an empty ProblemDetails.
 
 - `Throw` style: a non-success status throws `HttpRequestException` whose message contains the status and the
   **error body** - for every operation, GETs included.
-- `Result` style: `EndpointResponse` with `IsSuccess = false` and the raw body in `Content` - for download
-  (`application/octet-stream`) operations too, whose `ContentObject` is the file only on success.
+- `Result` style: `EndpointResponse` with `IsSuccess = false` and the raw body in `Content` - for file downloads
+  too, whose `ContentObject` is the `DownloadedFile` only on success.
 
 ---
 
@@ -436,8 +445,10 @@ export class ApiError<TBody = unknown> extends Error {
 `body` is read from the response's **actual** `Content-Type`: JSON (`application/json`, `application/problem+json`,
 any `+json`) is parsed, text (`text/*`, `application/xml`, any `+xml`) is kept as a string, and anything else -
 `application/octet-stream`, no Content-Type, or a malformed JSON body - leaves it `undefined`, in Fetch and Axios
-alike (the same text rule as for success bodies). An Axios download's error body (a `Blob`) is read the same way.
-A JSON-string body (`"Item not found"`) becomes that string.
+alike (the same text rule as for success bodies). An Axios download's error body is read the same way.
+A JSON-string body (`"Item not found"`) becomes that string. In a client generated from a specification with XML, an
+`application/problem+xml` body is read like a ProblemDetails (`message`, `ValidationError` field errors) and a
+declared XML error model into that model (see [[Working with XML]]).
 
 `message` follows one precedence - in Fetch, Axios and the hooks alike:
 

@@ -47,6 +47,13 @@ To provide a **production-ready, enterprise-grade** Roslyn source generator that
 | API versioning support                     | ✅ Done |
 | File upload (IFormFile)                    | ✅ Done |
 | multipart/form-data                        | ✅ Done |
+| Raw file uploads of any media type, `ContentType` for several (3.0) | ✅ Done |
+| File downloads with media type + file name, `Stream` metadata (3.0) | ✅ Done |
+| A response that is a model or a file (3.0) | ✅ Done |
+| XML bodies: `xml` keyword mapping, `Accept` negotiation, XML request binding (3.0) | ✅ Done |
+| `application/problem+xml` when `Accept` asks for it (3.0) | ✅ Done |
+| XML validation keys as XML names           | ⏳ Waiting on Atc.Rest.MinimalApi |
+| XML list request bodies                    | 📋 Planned |
 | Handler scaffolding with assembly scanning | ✅ Done |
 
 ### 🔐 Security & Authorization
@@ -99,8 +106,11 @@ To provide a **production-ready, enterprise-grade** Roslyn source generator that
 | PaginatedResult<T> support                 | ✅ Done |
 | EndpointPerOperation mode                  | ✅ Done |
 | Constants class with HttpClientName        | ✅ Done |
-| BinaryEndpointResponse for downloads       | ✅ Done |
-| Text response body (text/plain, text/csv, application/xml) | ✅ Done |
+| File downloads as `DownloadedFile`, typed errors (3.0) | ✅ Done |
+| Model or file: `ContentOrFile<T>` / `IsOkFile` (3.0) | ✅ Done |
+| Streamed downloads (`x-return-stream`) (3.0) | ✅ Done |
+| Text response body (text/plain, text/csv, `type: string` XML) | ✅ Done |
+| XML models, `preferXml`, problem+xml and XML error models (3.0) | ✅ Done |
 | OAuth token management                     | ✅ Done |
 | JsonSerializerOptions with enum converter  | ✅ Done |
 
@@ -118,9 +128,11 @@ To provide a **production-ready, enterprise-grade** Roslyn source generator that
 | `ApiService` root orchestrator                       | ✅ Done |
 | `ApiError` + `ValidationError` classes               | ✅ Done |
 | `ApiError<TBody>` with ProblemDetails fields + `clientError` arm (3.0) | ✅ Done |
-| File upload (FormData + octet-stream)                | ✅ Done |
-| File download (Blob response)                        | ✅ Done |
-| Text response body (text/plain, text/csv, application/xml) | ✅ Done |
+| File upload (FormData + raw body with its media type) | ✅ Done |
+| File download (Blob response, `getDownloadFileName`) | ✅ Done |
+| Model or file (`Model \| Blob`) (3.0)                | ✅ Done |
+| Text response body (text/plain, text/csv, `type: string` XML) | ✅ Done |
+| XML models (`helpers/xml.ts`), problem+xml and XML error models (3.0) | ✅ Done |
 | IAsyncEnumerable streaming (AsyncGenerator)          | ✅ Done |
 | `--watch` flag for spec file changes                 | ✅ Done |
 | `--dry-run` flag                                     | ✅ Done |

@@ -218,7 +218,9 @@ Response shapes map as follows:
 |----------|-------------|
 | JSON body | `EndpointResponse<T>` |
 | No content (`204`) | `EndpointResponse` |
-| Binary (`application/octet-stream`) | `EndpointResponse<byte[]>` |
+| A file (`application/octet-stream`, `application/pdf`, `image/png`, …) | `EndpointResponse<DownloadedFile>` |
+| A model **or** a file (a `200` declaring both) | `EndpointResponse<ContentOrFile<T>>` |
+| XML model (`application/xml` with a component schema) | `EndpointResponse<T>` - read by the generated `{Model}Xml` |
 | Text (`text/plain`) | `EndpointResponse<string>` |
 | `Location` header only | `EndpointResponse<Uri>` |
 | Streaming | `StreamingEndpointResponse<T>` |

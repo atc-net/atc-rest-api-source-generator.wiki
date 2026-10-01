@@ -1,12 +1,14 @@
 # ⬆️ Upgrading to v3
 
-> **Who needs to read this:** everyone whose API or clients handle **error responses**, or who uses **`x-retry-*`** - v3 is the release that
-> makes every error an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) ProblemDetails.
+> **Who needs to read this:** everyone whose API or clients handle **error responses**, **file downloads or
+> uploads**, or **XML**, or who uses **`x-retry-*`** - v3 is the release that makes every error an
+> [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) ProblemDetails, and that reads every body by its declared media
+> type.
 >
 > v3 requires **Atc.Rest.MinimalApi 3.0**, which makes the same move for the errors it produces (validation,
 > unhandled exceptions). Both are covered here, per consumer: [the server](#-server-handlers-and-the-wire),
-> [the C# client](#-c-client), [the TypeScript client](#-typescript-client) and
-> [what Atc.Rest.MinimalApi 3.0 changes](#-atcrestminimalapi-30).
+> [the C# client](#-c-client), [the TypeScript client](#-typescript-client),
+> [files and XML](#-files-and-xml) and [what Atc.Rest.MinimalApi 3.0 changes](#-atcrestminimalapi-30).
 >
 > The full contract is on [[Working with Error Responses]].
 
@@ -157,7 +159,8 @@ To keep a property non-nullable, list it in `required` or give it a `default` - 
   `application/problem+json` body's **message** (`detail`, else `title`) instead of the ProblemDetails' JSON text.
   Code that parsed that JSON from the string should read `result.Content`.
 - **Non-text error bodies** (`application/xml`, `application/octet-stream`) are now in `result.Content` and the
-  typed accessors - in v2 `Content` was empty for them.
+  typed accessors - in v2 `Content` was empty for them. An `application/problem+xml` error is read into the
+  ProblemDetails accessors, and a declared XML error model into its model ([files and XML](#-files-and-xml)).
 - **A declared `ProblemDetails` 400** is read as the `ValidationProblemDetails` subtype (the generated
   `ValidationProblemDetails` now derives from `ProblemDetails`), so the ValidationFilter's field errors stay typed:
   `BadRequestContent is ValidationProblemDetails { Errors: var errors }`. A declared model or string 400 keeps its
@@ -186,7 +189,7 @@ To keep a property non-nullable, list it in `required` or give it a `default` - 
 | `ApiError<TBody>` with `body`, `type`, `title`, `detail`, `instance`; `ValidationError` passes the body on | additive; the extra constructor argument is optional |
 | The error body is read by its actual `Content-Type` (text, JSON string, `+json`) | a text error is no longer a `parseError` / `statusText` |
 | New arms `notModified` (304) and `redirection` (300, 305, 306 - a 3xx the runtime did not follow, with its body as `data`); 205 is `noContent`; a declared 203/206/207/208/226 is `ok` with its `data` (v2: 304 and every unfollowed 3xx were `serverError`) | exhaustive switches over a union that declares a 3xx handle the new arm |
-| One rule for the error `body` in Fetch and Axios: JSON is parsed, text (`text/*`, `application/xml`, `+xml`) is a string, anything else is `undefined` (v2 Axios kept any string, e.g. `application/octet-stream`, and parsed a JSON-string error twice - `"42"` became the number 42; v2 Fetch dropped XML errors) | code that read an XML error from Fetch, or a binary one from Axios |
+| One rule for the error `body` in Fetch and Axios: JSON is parsed, text (`text/*`, `application/xml`, `+xml`) is a string (in a client of a specification with XML, `application/problem+xml` is read like a ProblemDetails and a declared XML error model into its model), anything else is `undefined` (v2 Axios kept any string, e.g. `application/octet-stream`, and parsed a JSON-string error twice - `"42"` became the number 42; v2 Fetch dropped XML errors) | code that read an XML error from Fetch, or a binary one from Axios |
 | Hooks rethrow the client's own `ApiError` (v2: a new `ApiError`) | `error instanceof ValidationError` now works in `onError` / `query.error` |
 | **SWR hooks rebuilt** on the React Query hook model: query hooks take every path / query / header / cookie parameter and `config?: SWRConfiguration<TData, ApiError>`; mutation hooks take query / header parameters and `config?`, `trigger(arg)` takes the typed variables; mutations revalidate the segment's queries; the keys come from the shared factory (`petsKeys.petById(...)`, the old `detail(id)` is gone). v2's SWR hooks ignored parameters and did not compile under strict `tsc` | update the call sites `tsc` reports |
 | `allOf` schemas without an explicit `type` (`Person: allOf: [$ref Entity, {properties}]`) are now emitted as models (`interface Person extends Entity`) and Zod schemas; v2 left them out while clients imported them | nothing - imports that failed to resolve now work |
@@ -213,6 +216,50 @@ Regenerate the client (`atc-rest-api-gen generate client-typescript …`) and le
 > The SWR hooks are also run in React under jsdom for both clients: parameters reach the wire, a missing path
 > parameter makes no request, errors are an `ApiError` after one request, mutations revalidate the segment's
 > queries, and the infinite hook follows the continuation token.
+
+---
+
+## 📎 Files and XML
+
+v3 reads every body by its declared media type: any file type (`application/pdf`, `image/png`, a vendor type) is a
+file, and an XML body of a component model is a model. The full picture is on [[Working with Files]] and
+[[Working with XML]].
+
+### Server
+
+| Change | Impact |
+|---|---|
+| A raw upload of any file media type is bound as `[FromBody] Stream File`, and `.Accepts<Stream>(...)` lists every declared media type (v2: only `application/octet-stream` was a raw upload) | handlers of such uploads take a `Stream` |
+| An upload that declares **several media types or a wildcard** gets a `ContentType` parameter (the request's `Content-Type`) after `File` | code that constructs the parameters record positionally (tests) adds the argument |
+| Download factories: `Ok(byte[] bytes, string? contentType = null, string? fileName = null)` plus `Ok(Stream stream, …)` - the content type defaults to the declared one, no file name sends the file `inline` | nothing - v2 calls `Ok(bytes, contentType, fileName)` compile unchanged |
+| Download metadata is `.Produces(200, typeof(System.IO.Stream), <every declared type>)` (v2: `.Produces(StatusCodes.Status200OK)` with no content type, which left the runtime OpenAPI document without content) | the runtime OpenAPI document now shows a `string` / `binary` response |
+| A `200` that declares a model and a file gets the model factory **and** the file factories; one `Produces<T>(200, <all media types>)` | nothing - additive |
+| A body offered as JSON **and** XML is negotiated by `Accept`: XML when the request rates an XML type above every JSON one (v2 always answered JSON). A request body offered as XML is bound from XML (the model gets a generated `BindAsync`; the record becomes `sealed partial`) | clients that send `Accept: application/xml` now get XML; a tie or no `Accept` stays JSON |
+| With XML in the specification, `Add{Project}Api()` registers an `XmlProblemDetailsWriter` (with its ProblemDetails wiring, on by default): a request whose `Accept` rates `application/problem+xml` above JSON gets its problem as XML | nothing for JSON clients |
+| [[ATC_API_OPR031\|Analyzer-Rules]] warns about a body that is not generated as declared | new warnings in the build output for such specs |
+
+### C# clients
+
+| Change | Impact |
+|---|---|
+| **EndpointPerOperation download:** a result class (`IsOk` / `OkContent`, typed errors such as `IsNotFound` / `NotFoundContent`, `IsDefaultError`) whose `OkContent` is a generated `DownloadedFile` (`Content`, `ContentType`, `FileName`, `ContentLength`) - v2 returned Atc.Rest.Client's `BinaryEndpointResponse` for an `application/octet-stream` download, and had no file handling for other file media types | replace `BinaryEndpointResponse` reads: `result.OkContent.Content` for the bytes, `.FileName`, `.ContentType` |
+| **TypedClient download:** `Task<DownloadedFile>` / `EndpointResponse<DownloadedFile>` (v2: `byte[]`) | `.Content` for the bytes |
+| **Model or file** (a `200` declaring both): TypedClient `Task<Report>` becomes `Task<ContentOrFile<Report>>`; EPO gets `IsOkFile` / `OkFile`. In v2 a `200` declaring JSON and `application/octet-stream` was a `BinaryEndpointResponse` in the EPO client; it now has `OkContent` (the model) and `OkFile` | branch on `IsFile` / `IsOkFile` |
+| The `Accept` header lists every declared media type of a model-or-file response; a JSON-and-XML operation sends `Accept: application/json, application/problem+json` (`"preferXml": true`: XML first) and reads the answer by its `Content-Type` | nothing |
+| An XML-only response of a component model is read into the model with the generated `{Model}Xml` | code that parsed the XML text itself can use the model |
+| Raw uploads of any file media type send the stream with the file's content type, else the declared one | nothing |
+| `x-return-stream: true` on a download makes the EPO client return `StreamBinaryEndpointResponse` with the response stream open | opt-in |
+
+### TypeScript client
+
+| Change | Impact |
+|---|---|
+| **Model or file** (a `200` declaring both): `data` is `Model \| Blob` | check `result.data instanceof Blob` |
+| **Raw uploads** send the declared media type (`contentType` request option), not always `application/octet-stream`; with several types or a wildcard, the file's own type when the declaration covers it, else the first concrete type. Axios re-types the Blob so that every adapter sends it | a server that checks `Content-Type` stops answering `415` |
+| **Axios downloads** are requested as `arraybuffer` and handed on as a `Blob` of the response media type (Node's `http` adapter corrupted them); a download's error is parsed like any error: `error.body` is the ProblemDetails object and `error.message` its `detail` or `title`, not the raw JSON string | code that parsed a download error's string body |
+| `helpers/download.ts` → `getDownloadFileName(result.response)` reads `Content-Disposition` (`filename*` first) | in browsers, expose `Content-Disposition` through CORS |
+| New: XML models - `helpers/xml.ts` reads and writes them by the specification, and reads `application/problem+xml` and declared XML error models into the error arms (`result.response` is the server's response); Node needs `setXmlParser(() => new DOMParser())` from e.g. `@xmldom/xmldom` | Node consumers of a specification with XML |
+| **Zod + `--convert-dates`:** a `date-time` validates as `z.coerce.date()` (v2: every response with a date-time failed with `schemaMismatch` when both options were on) | nothing - those responses now validate |
 
 ---
 
@@ -311,3 +358,7 @@ Better than restoring: throw a domain exception mapped with `MapException`, or r
 6. If you use `x-retry-*`: add `x-retry-enabled: true` to the POST/PATCH operations that should still be retried,
    and remove retry workarounds (separate clients without resilience, `retryPolicy: false` for some endpoints).
 7. Tell API consumers: errors are ProblemDetails, the message is in `detail`, validation keys are wire names.
+8. Downloads: replace `BinaryEndpointResponse` (EndpointPerOperation) and `byte[]` (TypedClient) with the generated
+   `DownloadedFile`; handle `ContentOrFile<T>` / `IsOkFile` / `Model | Blob` where a `200` declares a model and a
+   file ([files and XML](#-files-and-xml)).
+9. Browser clients that need a download's file name: expose `Content-Disposition` in the API's CORS policy.

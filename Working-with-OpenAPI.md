@@ -459,7 +459,7 @@ async getTextReport(): Promise<ApiResult<string>> {
 }
 ```
 
-> 💡 **Tip**: This applies to any `text/*` media type plus `application/xml`. Binary payloads (`application/octet-stream`, `image/*`, …) still go through the file-download path and are delivered as `Blob`. See [File Downloads](#️-file-downloads) below.
+> 💡 **Tip**: This applies to any `text/*` media type plus `application/xml` with a `type: string` schema. An XML body whose schema is a component model is a **model**, mapped by the `xml` keyword - see [[Working with XML]]. Binary payloads (`application/octet-stream`, `application/pdf`, `image/*`, …) go through the file-download path - see [[Working with Files]].
 
 ### ➕ POST with Request Body
 
@@ -882,7 +882,7 @@ public class UploadMultipleFilesParameters
 }
 ```
 
-> 💡 **Note:** For `application/octet-stream`, the generated parameter type is `Stream`. For `multipart/form-data`, single files use `IFormFile` and multiple files use `IFormFileCollection`.
+> 💡 **Note:** For a raw body - `application/octet-stream`, `application/pdf`, `image/png` or any other file media type - the generated parameter type is `Stream`, and `.Accepts<Stream>(...)` lists every declared media type. An upload that declares several media types or a wildcard also gets a `ContentType` parameter (see [[Working with Files]]). For `multipart/form-data`, single files use `IFormFile` and multiple files use `IFormFileCollection`.
 
 ### 📦 Complex Multipart Schemas
 
@@ -959,12 +959,21 @@ paths:
 **⚙️ Generated Server Code:**
 
 ```csharp
-public class GetFileByIdResult : IResult
+public sealed class GetFileByIdResult : IResult
 {
-    public static GetFileByIdResult Ok(Stream content, string contentType, string? fileName = null) => ...
-    public static GetFileByIdResult NotFound() => ...
+    public static GetFileByIdResult Ok(byte[] bytes, string? contentType = null, string? fileName = null) => ...
+    public static GetFileByIdResult Ok(Stream stream, string? contentType = null, string? fileName = null) => ...
+    public static GetFileByIdResult NotFound(string? message = null) => ...
 }
+
+// Endpoint metadata: the runtime OpenAPI document shows a string/binary response
+.Produces(StatusCodes.Status200OK, typeof(System.IO.Stream), "application/octet-stream")
 ```
+
+The content type defaults to the declared one; a file name is sent in `Content-Disposition` (RFC 5987 `filename*`). The
+C# clients return a `DownloadedFile` (bytes, content type, file name), the TypeScript client a `Blob`. Downloads of
+several media types, a response that is a model **or** a file, and streamed downloads (`x-return-stream`) are on
+[[Working with Files]].
 
 ---
 
@@ -1746,6 +1755,8 @@ The generator supports custom `x-*` OpenAPI extensions for fine-grained control:
 | `x-pagination` | Schema | `boolean` | Explicitly marks a schema as pagination (`true`) or not (`false`). Overrides heuristic detection. Absent = heuristic fallback |
 | `x-operation-response-cardinality` | Operation | `single` \| `array` | Asserts response cardinality for [[ATC_API_OPR008 / OPR009\|Analyzer Rules]] on a `GET` or `QUERY`. Overrides the name-based heuristic when the operationId is ambiguous (e.g. `getTotalDownloads` — plural-looking but aggregate). Absent = heuristic fallback. Has no effect on write methods, which those rules no longer check |
 | `x-implements` | Schema | `string` or `string[]` | Adds interface implementations to generated records (e.g., `x-implements: ISerializable`) |
+| `x-return-async-enumerable` | Operation | `boolean` | Streams the response's items as `IAsyncEnumerable<T>` (see [IAsyncEnumerable Streaming](#-return-200---iasyncenumerable-streaming)) |
+| `x-return-stream` | Operation | `boolean` | A file download that the EndpointPerOperation client returns as an open stream instead of bytes (see [[Working with Files]]) |
 | `x-retry-*` | Document, Path, Operation | various | Configures retry/resilience policies (see [[Working with Resilience]]) |
 | `x-ratelimit-*` | Document, Path, Operation | various | Configures rate limiting policies (see [[Working with Rate Limiting]]) |
 | `x-cache-*` | Path | various | Configures caching policies (see [[Working with Caching]]) |

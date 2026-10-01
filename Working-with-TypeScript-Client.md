@@ -783,14 +783,19 @@ function CreateUserForm() {
 
 ## 📁 File Uploads
 
-The generated client handles `multipart/form-data` and `application/octet-stream` automatically.
+The generated client handles `multipart/form-data` and raw file bodies (`application/octet-stream`, `application/pdf`,
+`image/png`, …) automatically.
 
-### Single file (octet-stream)
+### Single file (raw body)
 
 ```typescript
 const file = document.getElementById('fileInput') as HTMLInputElement;
 const result = await api.files.uploadSingleFileAsFormData(file.files![0]);
 ```
+
+A raw file is sent with the declared media type as its `Content-Type` (the `contentType` request option). When the
+operation declares several media types or a wildcard, the file's own `type` is sent if the declaration covers it, else
+the first declared concrete type - see [[Working with Files]].
 
 ### File with metadata (multipart/form-data)
 
@@ -815,18 +820,29 @@ const result = await api.files.uploadMultiFilesAsFormData(
 Endpoints that return binary content use `responseType: 'blob'`:
 
 ```typescript
+import { getDownloadFileName } from './api/helpers/download';
+
 const result = await api.files.getFileById(fileId);
 
 if (isOk(result)) {
-  // result.data is typed as Blob
+  // result.data is a Blob of the response's media type
   const url = URL.createObjectURL(result.data);
   const link = document.createElement('a');
   link.href = url;
-  link.download = 'file.pdf';
+  link.download = getDownloadFileName(result.response) ?? 'file.pdf';   // Content-Disposition, filename* first
   link.click();
   URL.revokeObjectURL(url);
 }
 ```
+
+> ⚠️ In a browser, `getDownloadFileName` can only read the header when the API sends
+> `Access-Control-Expose-Headers: Content-Disposition`.
+
+The Axios client asks for an `arraybuffer` and hands on a `Blob` of the response media type, so the bytes are the same
+on every adapter. A download's error is parsed like any other (`error.body`, `error.message`).
+
+A `200` that declares a model **and** a file is typed `Model | Blob` - check `result.data instanceof Blob`. See
+[[Working with Files]].
 
 ## 📝 Text Responses
 
@@ -856,8 +872,9 @@ The client's `responseType` union is `'json' | 'blob' | 'text'`. The branch is p
 | OpenAPI response media type             | Generated `responseType` | `result.data` type |
 |-----------------------------------------|--------------------------|--------------------|
 | `application/json` (default)            | `'json'`                 | the model          |
-| `application/octet-stream`, `image/*`, … | `'blob'`                 | `Blob`             |
+| `application/octet-stream`, `application/pdf`, `image/*`, … | `'blob'` | `Blob`             |
 | `text/plain`, `text/csv`, `application/xml` (+ `type: string`) | `'text'` | `string`           |
+| `application/xml` (+ a component model)  | `'json'` with the `xml` option | the model, read by `helpers/xml.ts` - see [[Working with XML]] |
 
 > 💡 **Tip**: The underlying transport branches accordingly — the fetch variant calls `await response.text()`; the axios variant sets `responseType: 'text'`. Both strip the JSON code path so content types like `text/csv` round-trip without being mangled by a JSON parser.
 

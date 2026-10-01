@@ -119,7 +119,7 @@ The Showcase API demonstrates a variety of patterns. All endpoints are registere
 | Method | Endpoint | Description | Features |
 |--------|----------|-------------|----------|
 | 📋 GET | `/api/v1/users` | List users | Query filters |
-| 🔍 GET | `/api/v1/users/{id}` | Get user | Nested `Address` object |
+| 🔍 GET | `/api/v1/users/{userId}` | Get user | Nested `Address` object; JSON **or XML** by `Accept` |
 | ➕ POST | `/api/v1/users` | Create user | `UserRole` enum |
 | ✏️ PUT | `/api/v1/users/{id}` | Update user | Profile image (base64) |
 | 🗑️ DELETE | `/api/v1/users/{id}` | Delete user | Confirmation |
@@ -135,12 +135,25 @@ The Showcase API demonstrates a variety of patterns. All endpoints are registere
 
 | Method | Endpoint | Description | Features |
 |--------|----------|-------------|----------|
-| ⬆️ POST | `/api/v1/files/upload` | Single file | `application/octet-stream` |
-| ⬆️ POST | `/api/v1/files/upload-multiple` | Multiple files | `multipart/form-data` |
-| ⬆️ POST | `/api/v1/files/upload-with-metadata` | File + metadata | Mixed form data |
-| ⬇️ GET | `/api/v1/files/{id}` | Download file | `BinaryEndpointResponse` |
+| ⬆️ POST | `/api/v1/files/form-data/singleFile` | Single file | `application/octet-stream` (raw body) |
+| ⬆️ POST | `/api/v1/files/form-data/multiFile` | Multiple files | `multipart/form-data` |
+| ⬆️ POST | `/api/v1/files/form-data/singleObject` | File + metadata | Mixed form data |
+| ⬆️ POST | `/api/v1/files/form-data/singleObjectMultiFile` | Files + metadata | Mixed form data |
+| ⬇️ GET | `/api/v1/files/{id}` | Download file | A `DownloadedFile` (bytes, content type, file name) |
 
-> 💡 **Binary Downloads**: The `GET /api/v1/files/{id}` endpoint returns `BinaryEndpointResponse` directly from the `Atc.Rest.Client` library.
+### 📄 Documents
+
+| Method | Endpoint | Description | Features |
+|--------|----------|-------------|----------|
+| ⬆️ POST | `/api/v1/documents?fileName=…` | Upload a document | Raw PDF, Excel, PNG or JPEG body; the handler reads `ContentType` |
+| 📋 GET | `/api/v1/documents` | List documents | |
+| ⬇️ GET | `/api/v1/documents/{documentId}` | Download a document | Its own media type and file name (`Content-Disposition`, `filename*`) |
+| 🗂️ GET | `/api/v1/documents/{documentId}/summary` | A summary | A model **or** a file: JSON, or `?printable=true` as a PDF |
+
+> 💡 **Documents page**: Blazor, React (Fetch) and React (Axios) each upload, list, download and preview files, and show
+> a summary as JSON or as a PDF. The API exposes `Content-Disposition` through CORS so the browsers can read the file
+> name. The user details page has a **View as XML** button that asks for `application/xml` and reads the answer back
+> with the generated `UserXml` / `readUser`. See [[Working with Files]] and [[Working with XML]].
 
 ---
 
@@ -162,6 +175,7 @@ The nav menu is organized by API path segment:
 - ✅ Tasks
 - 👥 Users
 - 📁 Files
+- 📄 Documents
 
 ### 🧩 Component Patterns
 
@@ -513,18 +527,20 @@ The React app covers the same features as the Blazor app:
 
 | Feature                | Blazor Page              | React Page                       |
 |------------------------|--------------------------|----------------------------------|
-| Account list           | `AccountsPage.razor`     | `AccountsPage.tsx`               |
-| Paginated accounts     | *(same page)*            | `AccountsPaginatedPage.tsx`      |
-| Streaming accounts     | *(same page)*            | `AccountsStreamingPage.tsx`      |
-| Task list              | `TasksPage.razor`        | `TasksPage.tsx`                  |
-| User list              | `UsersPage.razor`        | `UsersPage.tsx`                  |
+| Account list           | `Accounts.razor`         | `AccountsPage.tsx`               |
+| Paginated accounts     | `AccountsPaginated.razor` | `AccountsPaginatedPage.tsx`     |
+| Streaming accounts     | `AccountsAsyncEnumerable.razor` | `AccountsStreamingPage.tsx` |
+| Task list              | `Tasks.razor`            | `TasksPage.tsx`                  |
+| User list              | `Users.razor`            | `UsersPage.tsx`                  |
 | User detail            | `UserDetails.razor`      | `UserDetailsPage.tsx`            |
 | User create/edit       | `UserForm.razor`         | `UserFormPage.tsx`               |
-| File downloads         | `FilesPage.razor`        | `FilesPage.tsx`                  |
-| File uploads           | *(same page)*            | `FilesUploadPage.tsx`            |
-| Notifications          | —                        | `NotificationsPage.tsx`          |
-| Notification subscriptions | —                    | `NotificationSubscriptionsPage.tsx` |
-| Webhook demo           | —                        | `WebhookDemoPage.tsx`            |
+| File downloads         | `Files.razor`            | `FilesPage.tsx`                  |
+| File uploads           | `FilesUpload.razor`      | `FilesUploadPage.tsx`            |
+| Documents (upload, download, preview, model or file) | `Documents.razor` | `DocumentsPage.tsx` |
+| User as XML            | `UserDetails.razor`      | `UserXmlView.tsx` (on `UserDetailsPage.tsx`) |
+| Notifications          | `Notifications.razor`    | `NotificationsPage.tsx`          |
+| Notification subscriptions | `NotificationSubscriptions.razor` | `NotificationSubscriptionsPage.tsx` |
+| Webhook demo           | `WebhookDemo.razor`      | `WebhookDemoPage.tsx`            |
 | Exception & error-response testing | `ExceptionTesting.razor` | `ExceptionTestingPage.tsx` |
 
 ### 📂 Where to Find React Code
