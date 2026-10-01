@@ -413,6 +413,13 @@ return GetChunkResult.PartialContent(chunk);
 - Status names use the RFC names, not the `HttpStatusCode` aliases: 300 `MultipleChoices`, 301
   `MovedPermanently`, 302 `Found`, 303 `SeeOther`, 307 `TemporaryRedirect`.
 - An operation declares one 2xx (ATC_API_OPR018); the TypedClient returns the body of whichever it is.
+- A followed redirect ends in the target's `200`, a status the redirecting operation does not declare: in C# its
+  body is in `Content` (no typed accessor), in TypeScript it is the `ok` arm's untyped `data`.
+
+> 💡 The Showcase proves a 303 and a 304 live in Blazor, React (Fetch) and React (Axios): `POST /documents/{id}/copy`
+> answers `CopyDocumentResult.SeeOther(...)` to the copy's summary, which the browser follows; the summary answers
+> `GetDocumentSummaryResult.NotModified()` when the `If-None-Match` header (a generated header parameter) matches its
+> `ETag`. The Playwright test checks the wire: the POST's 303, the followed GET, and the 304. See [[Showcase Demo]].
 
 ---
 

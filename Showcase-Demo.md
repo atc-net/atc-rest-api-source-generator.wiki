@@ -149,7 +149,8 @@ The Showcase API demonstrates a variety of patterns. All endpoints are registere
 | ⬆️ POST | `/api/v1/documents?fileName=…` | Upload a document | Raw PDF, Excel, PNG or JPEG body; the handler reads `ContentType` |
 | 📋 GET | `/api/v1/documents` | List documents | |
 | ⬇️ GET | `/api/v1/documents/{documentId}` | Download a document | Its own media type and file name (`Content-Disposition`, `filename*`) |
-| 🗂️ GET | `/api/v1/documents/{documentId}/summary` | A summary | A model **or** a file: JSON, or `?printable=true` as a PDF |
+| 🗂️ GET | `/api/v1/documents/{documentId}/summary` | A summary | A model **or** a file: JSON, or `?printable=true` as a PDF; an `ETag`, and **304 Not Modified** for an unchanged `If-None-Match` |
+| 📑 POST | `/api/v1/documents/{documentId}/copy` | Copy a document | **303 See Other** to the copy's summary (post / redirect / get) |
 
 > 💡 **Documents page**: Blazor, React (Fetch) and React (Axios) each upload, list, download and preview files, and show
 > a summary as JSON or as a PDF. The API exposes `Content-Disposition` through CORS so the browsers can read the file
