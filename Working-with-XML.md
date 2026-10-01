@@ -161,6 +161,38 @@ public partial record Pet
 .Accepts<Pet>("application/json", "application/xml")   // any other Content-Type is a 415
 ```
 
+A **list** offered as XML is bound the same way, into a generated `RequestBodyList<T>` - a `List<T>` with a
+`BindAsync` (an ASP.NET Core binder cannot be added to `List<T>` itself). The handler reads it as the list it is; each
+item is validated, and an error names the item (`Request[1].name`):
+
+```yaml
+requestBody:
+  content:
+    application/json:
+      schema: { type: array, items: { $ref: '#/components/schemas/Pet' } }
+    application/xml:
+      schema: { type: array, xml: { name: pets }, items: { $ref: '#/components/schemas/Pet' } }
+```
+
+```csharp
+public sealed record AddPetsParameters(
+    [property: Required] RequestBodyList<Pet> Request);
+
+.Accepts<List<Pet>>("application/json", "application/xml")
+```
+
+```csharp
+public Task<AddPetsResult> ExecuteAsync(AddPetsParameters parameters, CancellationToken cancellationToken = default)
+{
+    List<Pet> pets = parameters.Request;   // a RequestBodyList<Pet> is a List<Pet>
+    ...
+}
+```
+
+The items are read by the item model's element name, so `<pets><pet>…</pet></pets>` and another producer's
+`<ArrayOfPet><pet>…</pet></ArrayOfPet>` both bind. A test builds the parameters with
+`new AddPetsParameters(new RequestBodyList<Pet>(pets))`.
+
 ### Host wiring
 
 When the specification has XML, `Add{Project}Api()` registers the generated `XmlProblemDetailsWriter` ahead of the JSON
@@ -273,10 +305,8 @@ See [[Working with Error Responses]] for the error contract.
 
 ## ⚠️ Limits
 
-- **Validation keys** for an XML request body are not yet the XML names. They wait on Atc.Rest.MinimalApi treating a
-  `BindAsync` body as the body.
-- An XML **list** request body is sent as XML by the clients, but the generated server binds a list as JSON only
-  ([[ATC_API_OPR031|Analyzer-Rules]]). Offer the list as JSON.
+- **Validation keys** for an XML request body are not yet the XML names (`Request.name`, in a list
+  `Request[1].name`). They wait on Atc.Rest.MinimalApi treating a `BindAsync` body as the body.
 - `format: date` is a `DateTimeOffset`, so JSON and XML both write a date-time.
 - The EndpointPerOperation client reads `text/xml` as text: a document that declares an encoding other than the
   `charset` parameter (or UTF-8) is not honoured there. The TypedClient reads the bytes.

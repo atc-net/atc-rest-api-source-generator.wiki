@@ -257,8 +257,6 @@ Rules validating operation definitions in OpenAPI specifications.
 > - an XML body whose schema has no XML mapping - only a component model or a list of one is mapped, not an inline or
 >   polymorphic schema;
 > - the XML variant of a JSON body that is not the same model (the response is served and read as JSON only);
-> - an XML **list** request body (the clients send it as XML, but the generated server binds a single model from XML
->   and reads a list as JSON only);
 > - an XML error that is not a component model (it is answered and read as a ProblemDetails);
 > - a response that declares a model **and** a file for a status other than `200` (only its model is
 >   generated - a model or a file is generated for a `200`).

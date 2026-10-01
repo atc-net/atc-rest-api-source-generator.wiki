@@ -53,7 +53,7 @@ To provide a **production-ready, enterprise-grade** Roslyn source generator that
 | XML bodies: `xml` keyword mapping, `Accept` negotiation, XML request binding (3.0) | ✅ Done |
 | `application/problem+xml` when `Accept` asks for it (3.0) | ✅ Done |
 | XML validation keys as XML names           | ⏳ Waiting on Atc.Rest.MinimalApi |
-| XML list request bodies                    | 📋 Planned |
+| XML list request bodies (`RequestBodyList<T>`) (3.0) | ✅ Done |
 | Handler scaffolding with assembly scanning | ✅ Done |
 
 ### 🔐 Security & Authorization

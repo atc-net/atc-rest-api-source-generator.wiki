@@ -121,6 +121,7 @@ The Showcase API demonstrates a variety of patterns. All endpoints are registere
 | 📋 GET | `/api/v1/users` | List users | Query filters |
 | 🔍 GET | `/api/v1/users/{userId}` | Get user | Nested `Address` object; JSON **or XML** by `Accept` |
 | ➕ POST | `/api/v1/users` | Create user | `UserRole` enum |
+| 📥 POST | `/api/v1/users/import` | Import users | A list as JSON **or XML**, every user validated |
 | ✏️ PUT | `/api/v1/users/{id}` | Update user | Profile image (base64) |
 | 🗑️ DELETE | `/api/v1/users/{id}` | Delete user | Confirmation |
 
@@ -153,7 +154,9 @@ The Showcase API demonstrates a variety of patterns. All endpoints are registere
 > 💡 **Documents page**: Blazor, React (Fetch) and React (Axios) each upload, list, download and preview files, and show
 > a summary as JSON or as a PDF. The API exposes `Content-Disposition` through CORS so the browsers can read the file
 > name. The user details page has a **View as XML** button that asks for `application/xml` and reads the answer back
-> with the generated `UserXml` / `readUser`. See [[Working with Files]] and [[Working with XML]].
+> with the generated `UserXml` / `readUser`, and the users page has an **Import users as XML** panel: a list written by
+> the generated `CreateUserRequestXml.ListToXml` / `writeCreateUserRequestList`, bound by the server into a
+> `RequestBodyList<CreateUserRequest>` and validated user by user. See [[Working with Files]] and [[Working with XML]].
 
 ---
 
@@ -538,6 +541,7 @@ The React app covers the same features as the Blazor app:
 | File uploads           | `FilesUpload.razor`      | `FilesUploadPage.tsx`            |
 | Documents (upload, download, preview, model or file) | `Documents.razor` | `DocumentsPage.tsx` |
 | User as XML            | `UserDetails.razor`      | `UserXmlView.tsx` (on `UserDetailsPage.tsx`) |
+| Import users as XML    | `Shared/UsersImport.razor` (on `Users.razor`) | `UsersImport.tsx` (on `UsersPage.tsx`) |
 | Notifications          | `Notifications.razor`    | `NotificationsPage.tsx`          |
 | Notification subscriptions | `NotificationSubscriptions.razor` | `NotificationSubscriptionsPage.tsx` |
 | Webhook demo           | `WebhookDemo.razor`      | `WebhookDemoPage.tsx`            |
