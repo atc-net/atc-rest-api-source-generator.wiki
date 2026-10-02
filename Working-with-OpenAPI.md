@@ -1044,12 +1044,22 @@ EventType:
 public enum EventType
 {
     [EnumMember(Value = "user-created")]
+    [JsonStringEnumMemberName("user-created")]
     UserCreated,
 
     [EnumMember(Value = "monta:ocpp:RequestResponse")]
+    [JsonStringEnumMemberName("monta:ocpp:RequestResponse")]
     MontaOcppRequestResponse,
 }
+
+// Next to every string enum: the value as the specification writes it, for a path, a query string, a header or a cookie
+public static class EventTypeExtensions
+{
+    public static string ToWireValue(this EventType value) => ...;
+}
 ```
+
+> The value in the specification is what travels: `"user-created"` in JSON (`[JsonStringEnumMemberName]`; System.Text.Json does not read `[EnumMember]`) and in a path, a query string, a header or a cookie (the clients write `ToWireValue()`, the server maps it before binding).
 
 ### 🔢 Inline Enum Definitions
 
@@ -1904,8 +1914,10 @@ Accepted values are `single` and `array` (case-insensitive). The annotation over
 | `query`      | `[FromQuery]`  |
 | `path`       | `[FromRoute]`  |
 | `header`     | `[FromHeader]` |
-| `cookie`     | `[FromCookie]` |
+| `cookie`     | `[FromHeader]` of a header the generated pre-binding step fills from the cookie |
 | `body`       | `[FromBody]`   |
+
+> 💡 **How the server binds what the framework cannot.** Every endpoint with parameters gets `.WithWireBinding<...>()`, a generated step that runs before ASP.NET Core binds the parameters record: an enum value is mapped from the value in the specification (`dark-blue`) to the member the binder reads, a cookie is copied to the header its property is bound from, an array query parameter's items are handed over as sent (a repeated key is one item each; a declared `explode: false`, `pipeDelimited` or `spaceDelimited` is honored), and a value that does not parse answers a validation problem naming the parameter.
 
 ### ✅ Validation Attribute Mapping
 
