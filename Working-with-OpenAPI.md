@@ -359,6 +359,8 @@ public record PaginatedResult<T>(
 
 > 💡 **Supported Pagination Property Names**: The generator recognizes these property names for the pagination array: `results`, `items`, `data`, `values`, `content`. Use any of these with `items: {}` to create a generic `T[]` property.
 
+> 💡 **A named page.** A component can extend the generic page: `AccountPage: allOf [PaginatedResult, { results: Account[] }]` generates `record AccountPage(...) : PaginatedResult<Account>(...)`. An inline `allOf` over a base that has no untyped array of its own is not a generic page; it becomes one model named after the operation (`ListItemPagesResponse`) with the properties of every part.
+
 ### 🌊 Return 200 - IAsyncEnumerable Streaming
 
 Stream large datasets efficiently.
@@ -393,6 +395,19 @@ public interface IListAccountsAsAsyncEnumerableHandler
         CancellationToken cancellationToken = default);
 }
 ```
+
+> 💡 **What the schema means on a streamed operation.** An array schema streams its items. Any other schema is the element itself: `x-return-async-enumerable` on a response that is an object (a page, say) streams a sequence of that object, on the server and in every client. Under a streaming media type (`text/event-stream`, `application/jsonl`, `application/json-seq`) the `schema` is that framing's element, so Server-Sent Events can be declared without OpenAPI 3.2's `itemSchema`:
+>
+> ```yaml
+> x-return-async-enumerable: true
+> responses:
+>   '200':
+>     description: Events
+>     content:
+>       text/event-stream:
+>         schema:
+>           $ref: '#/components/schemas/OrderStatusUpdate'
+> ```
 
 ### 📝 Return 200 - Plain Text / CSV / XML
 
