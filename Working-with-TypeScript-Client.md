@@ -210,6 +210,23 @@ if (result.status === 'ok') {
 
 Every method returns `Promise<ApiResult<T>>` — a discriminated union that makes response handling type-safe.
 
+**Required parameters are required.** Query parameters are passed as one `query` object and header parameters as
+one `headers` object. A parameter the specification marks `required` has no `?`, and the object that holds it
+cannot be left out — in the client methods and in the React Query and SWR hooks:
+
+```typescript
+// customerId: required, status: optional
+listOrders(query: { customerId: string; status?: string })
+
+listOrders();                          // does not compile
+listOrders({ customerId: 'c-1' });     // ok
+```
+
+A required parameter with a `default` stays optional (`pageSize?: number /* default: 10 */`): the default is what a
+missing value means, as in the C# clients. When an optional argument comes before a required one, it keeps its
+position and takes `undefined` explicitly — `listItems(query: { limit?: number } | undefined, headers: { 'x-tenant': string })`
+is called as `listItems(undefined, { 'x-tenant': 't-1' })`.
+
 ## 🎯 ApiResult Pattern
 
 Each client method returns a **per-operation discriminated union** whose arms match the responses the server can actually produce: the codes the OpenAPI spec declares, plus the ones the generated server adds on its own. The generic `ApiResult<T>` exists too (used by `request()` internally) and carries every standard arm; the per-op alias narrows it down to only what's reachable.
