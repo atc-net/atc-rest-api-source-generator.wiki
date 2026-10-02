@@ -220,7 +220,7 @@ Rules validating operation definitions in OpenAPI specifications.
 | ATC_API_OPR028 | ⚠️ Warning | `QUERY` operation declares no `requestBody` — it is a `GET` with a less widely understood verb |
 | ATC_API_OPR029 | ⚠️ Warning | `QUERY` operation declares a `201` or `409` response, contradicting its safe/idempotent semantics |
 | ATC_API_OPR030 | ⚠️ Warning | Operation declares an informational (`1xx`) response, which is never a final response |
-| ATC_API_OPR031 | ⚠️ Warning | A request or response body is not generated as the specification declares it (an XML body without a mapping, a model and a file on a status other than `200`, ...) |
+| ATC_API_OPR031 | ⚠️ Warning | A request or response body is not generated as the specification declares it (an XML body without a mapping, a model and a file on a status other than `200`, an `application/x-www-form-urlencoded` request body, ...) |
 
 > 💡 **OPR008 / OPR009 — read operations only**: Both rules apply to `GET` and `QUERY` and are skipped for every other method. They enforce a *read-side* convention — whether the operationId promises one item or many, checked against what comes back. On a write the operationId names the **subject being acted on**, not the response, so a bulk action like `resendPendingDevices` that resends events for many devices and answers with one summary of counts is correctly named and is left alone. These rules used to fire on that whole category, and the only way to silence them was to pad the name until it stopped ending in `s` (`resendPendingDevicesCommand`, `resendPendingDeviceBatch`) — which made the name worse, not better.
 
@@ -259,7 +259,10 @@ Rules validating operation definitions in OpenAPI specifications.
 > - the XML variant of a JSON body that is not the same model (the response is served and read as JSON only);
 > - an XML error that is not a component model (it is answered and read as a ProblemDetails);
 > - a response that declares a model **and** a file for a status other than `200` (only its model is
->   generated - a model or a file is generated for a `200`).
+>   generated - a model or a file is generated for a `200`);
+> - an `application/x-www-form-urlencoded` request body: URL-encoded form bodies are not generated on any side, so
+>   the operation gets no request body (or, next to a JSON body, is sent and bound as JSON only). Declare the body
+>   as `application/json` or `multipart/form-data`.
 >
 > Fix the schema (a `$ref` to a component model), or remove the media type the API does not really offer. See
 > [[Working with XML]] and [[Working with Files]].

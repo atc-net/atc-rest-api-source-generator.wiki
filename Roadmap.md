@@ -255,13 +255,12 @@ To provide a **production-ready, enterprise-grade** Roslyn source generator that
 | Version                     | Status                    |
 |-----------------------------|---------------------------|
 | OpenAPI 3.0.x (3.0.0-3.0.4) | ✅ Supported              |
-| OpenAPI 3.1.x               | ⚠️ Partial support        |
-| OpenAPI 3.2.x               | ⚠️ Partial support        |
+| OpenAPI 3.1.x               | ✅ Supported (limits below) |
+| OpenAPI 3.2.x               | ✅ Supported (limits below) |
 | OpenAPI 2.0 (Swagger)       | 🚫 Blocked (VAL002 error) |
 
 **⚠️ OpenAPI 3.1 specific features not yet supported:**
 
-- Nullable type arrays (`type: [string, null]`)
 - `$ref` with sibling properties
 - JSON Schema 2020-12
 

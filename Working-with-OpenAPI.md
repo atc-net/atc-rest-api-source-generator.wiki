@@ -1381,6 +1381,42 @@ public record User(
 
 > ⚠️ **Note**: For polymorphic types (schemas with `oneOf`/`anyOf`), nullable references via `allOf` generate `object?` since polymorphic base types require discriminator handling for proper deserialization.
 
+### 🧮 Tuples (`prefixItems`, OpenAPI 3.1)
+
+An array whose positions are typed one by one is a tuple. It is a JSON array on the wire and a record with named
+members in C#; the generated converter maps the two.
+
+```yaml
+components:
+  schemas:
+    Coordinate:
+      type: array
+      description: A geographic coordinate with latitude and longitude
+      prefixItems:
+        - type: number
+          description: Latitude
+        - type: number
+          description: Longitude
+```
+
+```csharp
+[JsonConverter(typeof(CoordinateJsonConverter))]
+public sealed record Coordinate(
+    double Latitude,
+    double Longitude);
+```
+
+```json
+[55.67, 12.57]
+```
+
+- The member names come from each item's `description` (`Item1`, `Item2`, … without one).
+- With `items` next to `prefixItems` (a tuple followed by more values) the record gets a trailing
+  `AdditionalItems` array; without it, extra values in a received array are ignored.
+- A received array with fewer values than the tuple names is a `JsonException` that names the missing item.
+- A property may reference a tuple schema; the validator does not ask for `items` on it.
+- The TypeScript client types the same schema as `[number, number]`.
+
 ### 📖 AdditionalProperties (Dictionary Types)
 
 **📄 OpenAPI YAML:**
@@ -1836,7 +1872,7 @@ Accepted values are `single` and `array` (case-insensitive). The annotation over
 | `number`     |             | `double`               |
 | `number`     | `decimal`   | `decimal`              |
 | `string`     |             | `string`               |
-| `string`     | `date`      | `DateTimeOffset`       |
+| `string`     | `date`      | `DateOnly`             |
 | `string`     | `date-time` | `DateTimeOffset`       |
 | `string`     | `uuid`      | `Guid`                 |
 | `string`     | `guid`      | `Guid`                 |

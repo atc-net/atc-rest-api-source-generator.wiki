@@ -53,6 +53,8 @@ Additive changes, source compatible:
 
 ### Behavior changes you cannot see at compile time
 
+- **A multi-part specification is validated.** v2 validated a single file only: a specification split into `{Base}_{Part}.yaml` files went from merge straight to generation, whatever `validateSpecificationStrategy` said. The merged document is now validated like a single file, so a multi-part project can report `ATC_API_*` diagnostics it never saw before (and an error stops generation). Fix the specification, or lower the strategy.
+- **`includePaths` / `excludePaths` no longer stick.** Removing a path filter from a marker brings the paths back on the next build (v2 kept them filtered until the specification changed or the compiler process restarted).
 - **Content-Type** of errors is `application/problem+json`. Clients that compare the header to `application/json`
   exactly must compare the media type and accept `+json`.
 - **A 404/409/422 body is an object**, not a string. A client that read `"Item not found"` now reads
@@ -97,6 +99,16 @@ Atc.Rest.MinimalApi), add the two lines yourself - see [[Working with Error Resp
 
 ## 🧱 C# models (server and client)
 
+**`format: date` is a `DateOnly`.** A property or parameter declared `type: string, format: date` is a calendar date: `DateOnly` in the models and parameters (v2: `DateTimeOffset`) and `1990-02-28` on the wire - in JSON, XML, a path, a query string and a header (v2 wrote `1990-02-28T00:00:00+00:00`, and a client that built the value from local midnight sent the day before in UTC). `format: date-time` is unchanged: a `DateTimeOffset`, an RFC 3339 timestamp. The server answers 400 for anything that is not `yyyy-MM-dd`. Replace `new DateTimeOffset(...)` / `.DateTime` on such properties with `DateOnly` (`DateOnly.FromDateTime(...)`, `.ToDateTime(TimeOnly.MinValue)`).
+
+**Nullable and alias component schemas.** A component declared with the OpenAPI 3.1 type array - `type: [object, 'null']`, `[string, 'null']` with `enum`, `[array, 'null']` - is generated like its non-null form, and a property that references it is nullable (v2 generated nothing for it, and the models that referenced it did not compile). A `null` entry in an `enum` list is not a member. A property that references a component which only names an array or a primitive (`TagList: array of string`, `ExternalId: string/uuid`) takes that type itself - `List<string>`, `Guid` (v2 referenced a type that was never generated).
+
+**Names that are no identifier.** A schema named `Note-Size`, `3DModel` or `Company.Api.Thing` becomes `Note_Size`, `_3DModel`, `Company_Api_Thing` (every character an identifier cannot hold is an underscore, a leading digit gets one in front). A property named `$id` or `2fa` becomes `Id` / `_2fa` and keeps its name on the wire through `[JsonPropertyName]`. **No property is dropped any more:** two properties that give the same C# name (`user_name` and `userName`) are both generated, the second with a numeric suffix (`UserName`, `UserName2`), each with its own wire name - v2 silently left the second one out. An integer enum with a value outside the range of an `int` is an `enum : long` (v2 truncated the value). An integer `minimum` / `maximum` written as a decimal (`1.0`, `1e3`) is accepted (v2 failed the whole generation with *input string was not in a correct format*).
+
+**A model named like its path segment compiles.** With `/pet` and a schema `Pet` (the Swagger petstore), the namespace `…Generated.Pet` shadowed the type and nothing compiled (`'Pet' is a namespace but is used like a type`). Such a model is now written fully qualified where it is used (`PetStore.Generated.Pet.Models.Pet`). **Tuples** (`prefixItems`) are generated for a real OpenAPI 3.1 / 3.2 document and are a JSON array on the wire - v2 generated no type for them, so every reference failed to compile. A `float` or `decimal` default gets its literal suffix (`1.5f`, `9.95m`). A segment whose only models are inline (anonymous) schemas imports them in the TypedClient too.
+
+**Enum members and text from the specification.** An enum value that is not a valid C# identifier (`it's`, `1.0`, `a/b`, a keyword) gets a valid member name (`Its`, `Value1_0`, `AB`) and keeps its value on the wire through `[EnumMember]`; two values that give the same name get a numeric suffix. Summaries, defaults and enum values are written as escaped C# literals and descriptions as escaped XML documentation, so a backslash, a quote or a line break in the specification no longer breaks the build.
+
 **An optional property is nullable.** A property that is not in the schema's `required` list and has no `default` is
 generated nullable - value types (`int?`, `bool?`, `DateTimeOffset?`, `Guid?`, an enum `?`) and reference types
 (`string?`, a model `?`, `List<T>?`) alike (v2: `int`, `string`, …, nullable only with `nullable: true`). A property the
@@ -135,6 +147,12 @@ To keep a property non-nullable, list it in `required` or give it a `default` - 
 
 ## 🔌 C# client
 
+- **Parameter values are culture-independent.** A date (`yyyy-MM-dd`), a date-time (RFC 3339, for example
+  `2026-10-01T12:30:00+02:00`) and a decimal number in a path, a query string or a header are written the same on
+  every machine. v2 used the current culture for several of them: under a Danish culture the EndpointPerOperation
+  client sent a path date as `28.02.1990 12.30.00 +02:00` and `1.5` as `1,5`, and the TypedClient did not compile for
+  a date or date-time header parameter. The date-time text has no fraction when it is zero (v2 EndpointPerOperation
+  query values always had seven digits).
 - **`EndpointPerOperation`** parses what a v3 server writes. Declared `ProblemDetails` / `ValidationProblemDetails`
   map to the built-in types, a declared model / string / text to that type under any `+json` or text media type.
   `errorResponseFormat` now only applies to statuses with **nothing** declared.
@@ -190,6 +208,10 @@ To keep a property non-nullable, list it in `required` or give it a `default` - 
 | The error body is read by its actual `Content-Type` (text, JSON string, `+json`) | a text error is no longer a `parseError` / `statusText` |
 | New arms `notModified` (304) and `redirection` (300, 305, 306 - a 3xx the runtime did not follow, with its body as `data`); 205 is `noContent`; a declared 203/206/207/208/226 is `ok` with its `data` (v2: 304 and every unfollowed 3xx were `serverError`) | exhaustive switches over a union that declares a 3xx handle the new arm |
 | One rule for the error `body` in Fetch and Axios: JSON is parsed, text (`text/*`, `application/xml`, `+xml`) is a string (in a client of a specification with XML, `application/problem+xml` is read like a ProblemDetails and a declared XML error model into its model), anything else is `undefined` (v2 Axios kept any string, e.g. `application/octet-stream`, and parsed a JSON-string error twice - `"42"` became the number 42; v2 Fetch dropped XML errors) | code that read an XML error from Fetch, or a binary one from Axios |
+| **Path parameters are percent-encoded** (`encodeURIComponent`). v2 put the raw value in the URL: an id such as `a/b?c` addressed another endpoint | callers that encoded a path value themselves must stop - it would be encoded twice |
+| A component that only names a primitive or a numeric enum (`ExternalId: string`, `Priority: 1 | 2 | 3`) is emitted as a type alias (and Zod schema); v2 imported a file that did not exist. Descriptions cannot end a JSDoc comment, enum values are escaped string literals, and `--enum-style Enum` member names are valid identifiers | nothing - such specifications now compile |
+| Schema names that are no identifier (`Note-Size`, `3DModel`, `Company.Api.Thing`) are renamed like in C# (`Note_Size`, `_3DModel`, `Company_Api_Thing`) for types, files and imports; a property name that is no identifier is quoted (`'2fa'?: boolean`); when two properties give the same name under the naming strategy, the converted one keeps its name from the specification | nothing - such specifications did not compile in v2 |
+| A relative base URL (`new ApiClient('/api')`, or `''`) resolves against the page's origin (v2 threw `Invalid URL`) | apps served from the same origin as their API no longer need to build an absolute URL |
 | Hooks rethrow the client's own `ApiError` (v2: a new `ApiError`) | `error instanceof ValidationError` now works in `onError` / `query.error` |
 | **SWR hooks rebuilt** on the React Query hook model: query hooks take every path / query / header / cookie parameter and `config?: SWRConfiguration<TData, ApiError>`; mutation hooks take query / header parameters and `config?`, `trigger(arg)` takes the typed variables; mutations revalidate the segment's queries; the keys come from the shared factory (`petsKeys.petById(...)`, the old `detail(id)` is gone). v2's SWR hooks ignored parameters and did not compile under strict `tsc` | update the call sites `tsc` reports |
 | `allOf` schemas without an explicit `type` (`Person: allOf: [$ref Entity, {properties}]`) are now emitted as models (`interface Person extends Entity`) and Zod schemas; v2 left them out while clients imported them | nothing - imports that failed to resolve now work |
@@ -273,6 +295,8 @@ file, and an XML body of a component model is a model. The full picture is on [[
 | The base file no longer gets an `x-multipart` block: the parts are found by the `{Base}_{Part}.yaml` convention, which the build also uses | nothing |
 | `--min-operations` now works (it was ignored), and `--no-extract-common` turns the Common file off; `--pattern` was removed - it was ignored, and the build only finds `{Base}_{Part}.yaml` | remove `--pattern` from scripts |
 | `spec merge` keeps `externalDocs`, `info.summary`, `info` extensions, `components.mediaTypes` (3.2) and schema keywords such as `prefixItems` (v2 lost the first four and wrote the last nested under `unrecognizedKeywords`) | nothing |
+| `spec split` part file names keep only letters and digits of the tag or path segment (a tag with a quote or a backslash gave an invalid file name) | nothing |
+| `migrate execute --dry-run` changes no file (it rewrote three `GlobalUsings.cs` files), and a real run keeps hand-written C# files found in the old generated folders and lists them (it deleted them); when the renamed project folder already exists, the old folder is only removed if nothing but `bin` / `obj` is left in it (v2 deleted it with everything in it) | move the listed files to where they belong |
 
 ---
 
@@ -363,3 +387,5 @@ Better than restoring: throw a domain exception mapped with `MapException`, or r
    `DownloadedFile`; handle `ContentOrFile<T>` / `IsOkFile` / `Model | Blob` where a `200` declares a model and a
    file ([files and XML](#-files-and-xml)).
 9. Browser clients that need a download's file name: expose `Content-Disposition` in the API's CORS policy.
+10. Properties and parameters declared `format: date` are `DateOnly` now: fix the code that built or read them as
+    `DateTimeOffset`, and tell API consumers the wire value is `yyyy-MM-dd`.
