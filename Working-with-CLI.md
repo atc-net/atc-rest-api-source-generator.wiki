@@ -16,8 +16,10 @@ dotnet run --project src/Atc.Rest.Api.Generator.Cli/Atc.Rest.Api.Generator.Cli.c
 
 ```bash
 atc-rest-api-gen
-├── validate
-│   └── schema          # ✅ Validate an OpenAPI specification file
+├── spec
+│   ├── validate        # ✅ Validate an OpenAPI specification file
+│   ├── merge           # 🧩 Merge a multi-part specification into one file
+│   └── split           # ✂️ Split a specification into part files
 ├── generate
 │   ├── server          # 🖥️ Generate server contracts and domain handler scaffolds
 │   ├── client          # 📱 Generate a C# client project
@@ -32,31 +34,96 @@ atc-rest-api-gen
 
 ---
 
-## ✅ Validate Commands
+## 📄 Spec Commands
 
-### validate schema
+### ✅ spec validate
 
 Validates an OpenAPI specification file against the ATC validation rules.
 
 ```bash
-atc-rest-api-gen validate schema -s <PATH> [--no-strict]
+atc-rest-api-gen spec validate -s <PATH> [--no-strict] [--multi-part]
+atc-rest-api-gen spec validate --files <LIST> [--no-strict]
 ```
 
 **⚙️ Options:**
 
-| Option                       | Description                                                          |
-|------------------------------|----------------------------------------------------------------------|
-| `-s, --specification <PATH>` | **(Required)** Path to the OpenAPI specification file (YAML or JSON) |
-| `--no-strict`                | Disable strict validation mode                                       |
+| Option                       | Description                                                                                       |
+|------------------------------|---------------------------------------------------------------------------------------------------|
+| `-s, --specification <PATH>` | Path to the OpenAPI specification file (YAML or JSON). Required unless `--files` is given          |
+| `--no-strict`                | Disable strict validation mode (skip the additional naming convention checks)                     |
+| `--multi-part`               | Find the part files (`{Base}_*.yaml`) next to the specification and merge them before validating  |
+| `--files <LIST>`             | Comma-separated list of files to validate as one multi-part specification (no auto-discovery)     |
 
 **📝 Examples:**
 
 ```bash
 # ✅ Validate with strict mode (default)
-atc-rest-api-gen validate schema -s api.yaml
+atc-rest-api-gen spec validate -s api.yaml
 
 # 📋 Validate with standard mode (less strict)
-atc-rest-api-gen validate schema -s api.yaml --no-strict
+atc-rest-api-gen spec validate -s api.yaml --no-strict
+
+# 🧩 Validate a multi-part specification
+atc-rest-api-gen spec validate -s api.yaml --multi-part
+atc-rest-api-gen spec validate --files api.yaml,api_Users.yaml,api_Orders.yaml
+```
+
+### 🧩 spec merge
+
+Merges a multi-part specification into one file. See [[Working with Multi-Part Specs]].
+
+```bash
+atc-rest-api-gen spec merge -s <PATH> -o <PATH> [options]
+```
+
+**⚙️ Options:**
+
+| Option                       | Description                                                                                            |
+|------------------------------|--------------------------------------------------------------------------------------------------------|
+| `-s, --specification <PATH>` | The base specification; its part files are found by naming convention                                   |
+| `-o, --output <PATH>`        | Output file for the merged specification                                                                |
+| `--files <LIST>`             | Comma-separated list of files to merge (no auto-discovery)                                              |
+| `--strategy <STRATEGY>`      | Duplicates: `ErrorOnDuplicate` (default), `MergeIfIdentical`, `AppendUnique`, `FirstWins`, `LastWins`   |
+| `--format <FORMAT>`          | `yaml` (default) or `json`                                                                              |
+| `--validate`                 | Validate the merged specification                                                                       |
+| `--preview`                  | Show the merged output without writing the file                                                         |
+
+**📝 Examples:**
+
+```bash
+atc-rest-api-gen spec merge -s api.yaml -o merged.yaml
+atc-rest-api-gen spec merge -s api.yaml -o merged.yaml --validate
+atc-rest-api-gen spec merge --files api.yaml,api_Users.yaml,api_Orders.yaml -o merged.yaml
+atc-rest-api-gen spec merge -s api.yaml --preview
+```
+
+### ✂️ spec split
+
+Splits a specification into a base file and part files. See [[Working with Multi-Part Specs]].
+
+```bash
+atc-rest-api-gen spec split -s <PATH> -o <PATH> [options]
+```
+
+**⚙️ Options:**
+
+| Option                       | Description                                                                          |
+|------------------------------|--------------------------------------------------------------------------------------|
+| `-s, --specification <PATH>` | The specification to split                                                            |
+| `-o, --output <PATH>`        | Output directory for the split files                                                  |
+| `--strategy <STRATEGY>`      | `ByTag` (default), `ByPathSegment` or `ByDomain`                                      |
+| `--extract-common`           | Put schemas used by several parts in a `{Base}_Common.yaml` file (the default)        |
+| `--no-extract-common`        | Keep schemas used by several parts in the base file                                   |
+| `--min-operations <N>`       | Minimum operations per part file; smaller groups go to an `Other` part (default `2`)   |
+| `--preview`                  | Show the split without writing files                                                  |
+
+**📝 Examples:**
+
+```bash
+atc-rest-api-gen spec split -s api.yaml -o ./parts
+atc-rest-api-gen spec split -s api.yaml -o ./parts --strategy ByPathSegment
+atc-rest-api-gen spec split -s api.yaml -o ./parts --no-extract-common
+atc-rest-api-gen spec split -s api.yaml --preview
 ```
 
 ---
@@ -221,6 +288,8 @@ atc-rest-api-gen generate client -s <PATH> -o <PATH> -n <NAME> [options]
 | `--client-name <NAME>`     | Explicit client type name (used verbatim; requires `Single`) |
 | `--client-suffix <SUFFIX>` | Suffix for HTTP client class name          |
 | `--no-oauth`               | Disable OAuth2 token management generation |
+| `--client-project <NAME>`  | Override the client project name           |
+| `--client-namespace <NS>`  | Override the client namespace (written to the marker file) |
 
 **📝 Examples:**
 
@@ -462,6 +531,8 @@ atc-rest-api-gen migrate execute -s <PATH> [--solution <PATH>] [options]
 | `--solution <PATH>` | Solution file (.sln/.slnx) or its directory. Default: the nearest folder with a .sln/.slnx above the specification, then above the current directory |
 | `--dry-run`             | Preview changes without executing                      |
 | `--force`               | Skip confirmation prompts                              |
+| `--client-project-suffix <SUFFIX>` | Client project suffix. Default `ApiClient`; use `Api.Client` for dot-separated names |
+| `--http-client-name <NAME>` | The `httpClientName` written to the client marker file (HttpClientFactory registration) |
 
 **📝 Examples:**
 

@@ -122,16 +122,19 @@ components:
 Before generating, validate your OpenAPI spec:
 
 ```bash
-atc-rest-api-gen validate schema -s PetStore.yaml
+atc-rest-api-gen spec validate -s PetStore.yaml
 ```
 
-**Expected output:**
+**Expected output** (after the banner):
 
 ```text
-✅ Specification is valid
-   Paths: 2
-   Operations: 3
-   Schemas: 1
+Validation mode: Strict
+Multi-part mode: No
+
+Specification:
+.../PetStore.yaml
+
+✓ Validation passed - no issues found.
 ```
 
 If validation fails, fix the reported issues before proceeding.
@@ -374,10 +377,10 @@ dotnet tool install -g atc-rest-api-gen
 
 ### ❓ Validation errors?
 
-Run with verbose output to see details:
+Each finding is listed with its rule id, the message, the file and a link to the rule's documentation ([[Analyzer Rules]]). `--no-strict` skips the naming convention checks:
 
 ```bash
-atc-rest-api-gen validate schema -s PetStore.yaml
+atc-rest-api-gen spec validate -s PetStore.yaml --no-strict
 ```
 
 Common issues:
@@ -408,7 +411,7 @@ Common issues:
 
 ```bash
 # Validate specification
-atc-rest-api-gen validate schema -s api.yaml
+atc-rest-api-gen spec validate -s api.yaml
 
 # Generate server (3-project structure)
 atc-rest-api-gen generate server -s api.yaml -o ./output -n MyApi
