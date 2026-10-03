@@ -178,6 +178,8 @@ ASP.NET Core's JWT bearer handler remaps well-known JWT claim types by default (
 >
 > Behind a reverse proxy, `ip` partitioning also needs forwarded headers honored (`app.UseForwardedHeaders()`) — otherwise `RemoteIpAddress` is always the proxy's address and every caller looks like the same client.
 
+> With `user` partitioning the generated `Map{Project}Api()` runs `UseAuthentication()` **before** `UseRateLimiter()` (the limiter reads `HttpContext.User`); otherwise the limiter stays in front of authentication, where a rejected request costs no token validation. The security and rate-limit matrix in the test suite proves both orders - a second user has its own budget, and a `429` reaches every generated client as `IsTooManyRequests` / `tooManyRequests` with its `Retry-After`.
+
 ### 🔗 One policy name = one limiter
 
 A policy name is the **unit of limiter registration** in ASP.NET Core's `RateLimiterOptions`: `AddApiRateLimiting` registers exactly one limiter per name, and `.RequireRateLimiting(RateLimitPolicies.LogsRead)` attaches that one limiter. A single name therefore cannot hold two permit limits, two algorithms, or two partition strategies — this is a framework constraint, not a generator limitation.

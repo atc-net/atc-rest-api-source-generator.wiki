@@ -318,6 +318,49 @@ public static class SecurityPolicies
 }
 ```
 
+**⚙️ Generated Code:** every operation requires its policy next to the authentication - a caller without the
+scope gets a 403:
+
+```csharp
+pets
+    .MapGet("/", ListPets)
+    .RequireAuthorization(policy => policy
+        .AddAuthenticationSchemes("oauth2")
+        .RequireAuthenticatedUser())
+    .RequireAuthorization(SecurityPolicies.Oauth2PetsRead);
+```
+
+`AddApiSecurityPolicies()` registers each policy. A scope is matched the way token handlers deliver it: one
+claim per scope, or one space-separated claim (`scope`, `scp`, or the claim type Microsoft.Identity.Web maps
+`scp` to), so a JWT with `"scope": "pets:read pets:write"` carries both.
+
+#### 🔀 Alternatives (OR)
+
+Several entries in `security` are alternatives - any one of them lets the caller in:
+
+```yaml
+  /pets/{id}:
+    get:
+      operationId: getPetById
+      security:
+        - api_key: []              # the key alone is enough
+        - oauth2: [pets:read]      # or a token with the scope
+```
+
+The operation gets one policy for the whole set - `SecurityPolicies.ApiKeyOrOauth2PetsRead` (`"api_key|oauth2:pets:read"`) -
+which asks each scheme itself whether it authenticated the caller:
+
+```csharp
+options.AddPolicy(SecurityPolicies.ApiKeyOrOauth2PetsRead, policy =>
+    policy.RequireAssertion(async context =>
+        await AuthenticatedWith(context, "api_key") ||
+        (await AuthenticatedWith(context, "oauth2") && HasScope(context.User, "pets:read"))));
+```
+
+So a key holder is not asked for the scopes a token would need, and a token without the scope is a 403 even
+though it is authenticated. A handler built on `AuthenticationHandler<T>` answers once per request, so the
+extra question costs nothing.
+
 ---
 
 ### 🔑 API Key Authentication

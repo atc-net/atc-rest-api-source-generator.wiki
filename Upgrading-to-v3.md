@@ -113,6 +113,15 @@ Atc.Rest.MinimalApi), add the two lines yourself - see [[Working with Error Resp
 
 **A stream of something that is not an array.** `x-return-async-enumerable` on a response whose schema is an object means a sequence of that object: the server handler returns `IAsyncEnumerable<T>` and the TypeScript client an `AsyncGenerator<T>`, as before, and both C# clients now read the same stream (typed client: `IAsyncEnumerable<T>`; EndpointPerOperation: `StreamingEndpointResponse<T>`). In v2 the typed client returned `Task<T>` and read one object from what the server sends as a sequence, and the EndpointPerOperation endpoint did not compile. A `schema` under `text/event-stream`, `application/jsonl` or `application/json-seq` on such an operation is read as that framing's element - the way to declare Server-Sent Events before OpenAPI 3.2's `itemSchema`.
 
+**Scopes are enforced.** An operation whose `security` names scopes (`oauth2: [orders:read]`) now requires them: next to
+the authentication, the endpoint gets `.RequireAuthorization(SecurityPolicies.Oauth2OrdersRead)` - the policy
+`AddApiSecurityPolicies()` already registered in v2, but no endpoint referenced. A caller without the scope is a 403.
+Scopes are matched one claim per scope **or** as one space-separated claim (`scope`, `scp`); v2 used
+`RequireClaim("scope", ...)`, which never matched a JWT that carries `"scope": "a b"`. Alternatives (several entries
+in `security`) get one any-of policy (`api_key|oauth2:orders:read`): a key holder gets in without the scopes, a token
+needs them. With `x-ratelimit-partition: user`, `Map{Project}Api()` now runs authentication before the rate limiter,
+so each user has its own budget (v2 fell back to one bucket per IP).
+
 **Parameters on the wire: what the specification says.** Every generated side now sends and binds a parameter as the specification writes it - proven by the request-binding matrix, in which the generated server echoes what it bound to every generated client:
 
 - **An enum by its value.** `enum: [red, dark-blue]` travels as `dark-blue` in the path, the query string, a header, a cookie and a JSON body. v2 wrote and read the C# member name (`DarkBlue`) everywhere - which worked only between two generated C# sides and broke against the TypeScript client and any other peer. The server binds the wire value through a step that runs before the framework binds the parameters (`.WithWireBinding<...>()` on every endpoint with parameters, generated), and every string enum gets `ToWireValue()` next to it.
