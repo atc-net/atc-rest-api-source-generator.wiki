@@ -845,6 +845,17 @@ const result = await api.files.uploadMultiFilesAsFormData(
 );
 ```
 
+### URL-encoded forms (application/x-www-form-urlencoded)
+
+A body declared as `application/x-www-form-urlencoded` takes the model, like a JSON body, and is sent as a
+`URLSearchParams` with the declared media type - every field as its text, a list as one field per item, a `Date`
+(with `--convert-dates`) as its ISO text:
+
+```typescript
+const result = await api.auth.login({ user: 'anna', password: 's3cret', remember: true });
+// user=anna&password=s3cret&remember=true
+```
+
 ## ⬇️ File Downloads
 
 Endpoints that return binary content use `responseType: 'blob'`:

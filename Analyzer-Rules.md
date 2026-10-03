@@ -280,9 +280,11 @@ Rules validating operation definitions in OpenAPI specifications.
 > - an XML error that is not a component model (it is answered and read as a ProblemDetails);
 > - a response that declares a model **and** a file for a status other than `200` (only its model is
 >   generated - a model or a file is generated for a `200`);
-> - an `application/x-www-form-urlencoded` request body: URL-encoded form bodies are not generated on any side, so
->   the operation gets no request body (or, next to a JSON body, is sent and bound as JSON only). Declare the body
->   as `application/json` or `multipart/form-data`.
+> - a form (`application/x-www-form-urlencoded`, `multipart/form-data`) next to a JSON body: the body is sent and
+>   bound as JSON only;
+> - a form field that is an object, or a list of objects: a form is flat, so the generated clients send the
+>   field's text, not its properties. Declare it as a scalar, a list of scalars or a file, or declare the body as
+>   `application/json`.
 >
 > Fix the schema (a `$ref` to a component model), or remove the media type the API does not really offer. See
 > [[Working with XML]] and [[Working with Files]].

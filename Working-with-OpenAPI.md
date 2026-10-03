@@ -899,9 +899,11 @@ public class UploadMultipleFilesParameters
 
 > 💡 **Note:** For a raw body - `application/octet-stream`, `application/pdf`, `image/png` or any other file media type - the generated parameter type is `Stream`, and `.Accepts<Stream>(...)` lists every declared media type. An upload that declares several media types or a wildcard also gets a `ContentType` parameter (see [[Working with Files]]). For `multipart/form-data`, single files use `IFormFile` and multiple files use `IFormFileCollection`.
 
-### 📦 Complex Multipart Schemas
+### 📦 Form bodies: multipart with metadata, and URL-encoded forms
 
-When your multipart/form-data schema includes both files and other properties, the generator uses **form binding flattening** to handle mixed content:
+A request body declared as a form - `multipart/form-data` with fields beside the files, or
+`application/x-www-form-urlencoded` (a login form, an OAuth token request) - is a component model whose
+properties are the form's fields:
 
 **📄 OpenAPI YAML:**
 
@@ -914,43 +916,77 @@ When your multipart/form-data schema includes both files and other properties, t
         multipart/form-data:
           schema:
             $ref: '#/components/schemas/FileUploadRequest'
+/login:
+  post:
+    operationId: login
+    requestBody:
+      content:
+        application/x-www-form-urlencoded:
+          schema:
+            $ref: '#/components/schemas/Credentials'
 
 components:
   schemas:
     FileUploadRequest:
       type: object
       properties:
-        description:
-          type: string
-        tags:
-          type: array
-          items:
-            type: string
-        files:
-          type: array
-          items:
-            type: string
-            format: binary
+        description: { type: string }
+        tags: { type: array, items: { type: string } }
+        files: { type: array, items: { type: string, format: binary } }
+    Credentials:
+      type: object
+      required: [user, password]
+      properties:
+        user: { type: string }
+        password: { type: string }
+        remember: { type: boolean }
 ```
 
-**⚙️ Generated Server Code:**
+**⚙️ Generated server code** - the endpoint binds the form **field by field** (ASP.NET Core Minimal APIs cannot
+bind a wrapped model from a form) and builds the model for the handler, whose signature is the usual
+`{Operation}Parameters` with a `Request`:
 
 ```csharp
-// Flattened form binding parameters
-public class UploadFileWithMetadataFormBinding
+internal static async Task<IResult> Login(
+    [FromServices] ILoginHandler handler,
+    [FromForm(Name = "user")] string? user,
+    [FromForm(Name = "password")] string? password,
+    [FromForm(Name = "remember")] bool? remember,
+    CancellationToken cancellationToken)
 {
-    [FromForm(Name = "description")]
-    public string? Description { get; set; }
-
-    [FromForm(Name = "tags")]
-    public List<string>? Tags { get; set; }
-
-    [FromForm(Name = "files")]
-    public IFormFileCollection? Files { get; set; }
+    var request = new Credentials(User: user ?? string.Empty, Password: password ?? string.Empty, Remember: remember);
+    var parameters = new LoginParameters(request);
+    ...
 }
+
+// The route
+.MapPost("login", Login)
+.WithWireFormBinding(("user", typeof(string), true, false), ("password", typeof(string), true, false), ("remember", typeof(bool), false, false))
+.Accepts<Credentials>("application/x-www-form-urlencoded")
+.DisableAntiforgery()
 ```
 
-> 💡 **Note:** The `IFormFileCollection` is automatically converted to `List<IFormFile>` when passed to handler methods that expect `List<IFormFile>`.
+- A **file** is an `IFormFile` (`IFormFileCollection` for a list, converted to the `List<IFormFile>` the model takes).
+- A **list** of scalars is one field per item (`tags=a&tags=b`), bound through the generated `ParsableList<T>`.
+- An **enum** is read by its wire value (`dark-blue`), as a query parameter is.
+- The `WithWireFormBinding` step answers a **missing required field** and a **value that does not parse** with a
+  `400` ValidationProblem that names the field, before the framework binds. Form binding opts an endpoint into
+  antiforgery validation, so it is disabled as for a file upload; a request of another media type is a `415`.
+- A body declared as a form **and** JSON is bound as JSON (and the clients send JSON); `ATC_API_OPR031` says so.
+- A field that is an **object** has no form encoding: `ATC_API_OPR031` reports it. Declare it as a scalar, a list
+  of scalars or a file.
+
+**📤 Generated clients** send the form as declared - the C# clients a `MultipartFormDataContent` /
+`FormUrlEncodedContent` with every field as its wire text (a number and a date in the invariant culture, an enum
+by its wire value, a boolean lowercase), the TypeScript clients a `FormData` / `URLSearchParams`:
+
+```csharp
+await client.LoginAsync(new LoginParameters(new Credentials("anna", "s3cret", Remember: true)));
+```
+
+```typescript
+await api.auth.login({ user: 'anna', password: 's3cret', remember: true });
+```
 
 ### ⬇️ File Downloads
 
