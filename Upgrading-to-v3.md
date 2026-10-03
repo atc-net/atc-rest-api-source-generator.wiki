@@ -327,7 +327,7 @@ file, and an XML body of a component model is a model. The full picture is on [[
 
 ---
 
-## 🛠️ CLI: `spec split` and `spec merge`
+## 🛠️ CLI: `spec split`, `spec merge` and the options file
 
 | Change | Impact |
 |---|---|
@@ -338,6 +338,9 @@ file, and an XML body of a component model is a model. The full picture is on [[
 | `spec merge` keeps `externalDocs`, `info.summary`, `info` extensions, `components.mediaTypes` (3.2) and schema keywords such as `prefixItems` (v2 lost the first four and wrote the last nested under `unrecognizedKeywords`) | nothing |
 | `spec split` part file names keep only letters and digits of the tag or path segment (a tag with a quote or a backslash gave an invalid file name) | nothing |
 | `migrate execute --dry-run` changes no file (it rewrote three `GlobalUsings.cs` files), and a real run keeps hand-written C# files found in the old generated folders and lists them (it deleted them); when the renamed project folder already exists, the old folder is only removed if nothing but `bin` / `obj` is left in it (v2 deleted it with everything in it) | move the listed files to where they belong |
+| **`ApiGeneratorOptions.json` is used in full.** `generate server` and `generate client` now use `server.namespace`, `client.namespace` and every `scaffolding` project name, namespace and `aspire` from the file (v2 used only the matching flags), and `--host-namespace` sets the host project's `RootNamespace` (v2 ignored it) | check that the values in your file are the ones you want; see [[Working with Configuration]] |
+| An options file that is not valid JSON or has an unknown enum value stops `generate server` and `generate client` with an error naming the file (v2 used the defaults silently); `options validate` warns about unknown properties | fix the file; `options validate` shows what is wrong |
+| `scaffolding.testFramework` and `scaffolding.removeNamespaceGroupSeparatorInGlobalUsings` were removed - neither had an effect | use `general.removeNamespaceGroupSeparatorInGlobalUsings`; `options validate` lists the old names as unknown |
 
 ---
 

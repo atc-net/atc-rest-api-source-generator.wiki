@@ -1,12 +1,34 @@
 # ⚙️ Working with Configuration
 
-This guide covers the `ApiGeneratorOptions.json` configuration file and the CLI commands for managing it.
+This guide covers the `ApiGeneratorOptions.json` file and the CLI commands that manage it.
 
 ---
 
 ## 📄 ApiGeneratorOptions.json
 
-The `ApiGeneratorOptions.json` file controls how the generator behaves. It's auto-discovered from your project directory, or you can specify it explicitly with `--options`.
+`ApiGeneratorOptions.json` holds the defaults for the CLI's `generate server` and `generate client` commands. Those
+commands write the values into the marker files (`.atc-rest-api-server`, `.atc-rest-api-server-handlers`,
+`.atc-rest-api-client`), and the build reads only the marker files. The source generator never reads the options file.
+
+```
+ApiGeneratorOptions.json ──► atc-rest-api-gen generate server/client ──► marker files ──► dotnet build
+          (optional)              (CLI flags win over the file)          (the generator's only input)
+```
+
+> 💡 To change a project that is already set up, edit its marker file. See [[Marker Files]] for every marker setting,
+> including the ones the options file does not have (health checks, `includePaths`, `strictRequiredProperties`,
+> `preferXml`, ...). `generate client-typescript` does not read the options file.
+
+### 🔍 Where the CLI looks for it
+
+1. The path given with `--options` (a file, or a folder that contains `ApiGeneratorOptions.json`)
+2. The folder of the specification (`-s`)
+3. The current directory
+4. The folder of the CLI tool
+
+When no file is found, the defaults below are used. When a file is found but cannot be read (not valid JSON, or a value
+of the wrong type such as an unknown enum value), or `--options` points to a file that does not exist, the command
+stops with an error that names the file. It does not fall back to the defaults.
 
 ### 📝 Creating a Configuration File
 
@@ -23,47 +45,59 @@ atc-rest-api-gen options create -o . --force
 
 ### 📋 Default Configuration
 
+This is what `options create` writes:
+
 ```json
 {
   "general": {
-    "validateSpecificationStrategy": "Standard",
-    "includeDeprecated": false
+    "validateSpecificationStrategy": "Strict",
+    "includeDeprecated": false,
+    "removeNamespaceGroupSeparatorInGlobalUsings": false
+  },
+  "scaffolding": {
+    "projectStructure": "ThreeProjects",
+    "noCodingRules": false,
+    "targetFramework": "net10.0",
+    "hostUi": "Scalar",
+    "hostUiMode": "DevelopmentOnly",
+    "aspire": false
   },
   "server": {
-    "namespace": null,
-    "subFolderStrategy": "BySegment",
+    "subFolderStrategy": "FirstPathSegment",
+    "useMinimalApiPackage": "Auto",
+    "useValidationFilter": "Auto",
+    "useGlobalErrorHandler": "Auto",
     "versioningStrategy": "None",
     "defaultApiVersion": "1.0",
+    "versionQueryParameterName": "api-version",
+    "versionHeaderName": "X-Api-Version",
+    "versionRouteSegmentTemplate": "v{version:apiVersion}",
     "reportApiVersions": true,
     "assumeDefaultVersionWhenUnspecified": true,
-    "useServersBasePath": false,
-    "useGlobalErrorHandler": "Auto",
-    "useMinimalApiPackage": "Auto",
     "domain": {
-      "generateHandlersOutput": "Handlers",
+      "generateHandlersOutput": "ApiHandlers",
+      "subFolderStrategy": "None",
       "handlerSuffix": "Handler",
-      "stubImplementation": "NotImplementedException"
+      "stubImplementation": "throw-not-implemented"
     }
   },
   "client": {
-    "namespace": null,
-    "generationMode": "EndpointPerOperation",
-    "clientSuffix": "Endpoint",
-    "httpClientName": null,
-    "generatePartialModels": false,
-    "generateOAuthTokenManagement": false,
-    "useServersBasePath": true,
-    "includePaths": [],
-    "excludePaths": []
+    "generationMode": "TypedClient",
+    "clientSuffix": "Client",
+    "clientGranularity": "PerArea",
+    "generateOAuthTokenManagement": true
   }
 }
 ```
+
+Settings that have no value (`server.namespace`, `client.namespace`, `client.clientName` and the project names and
+namespaces under `scaffolding`) are left out; add them when you need them.
 
 ---
 
 ## ✅ Validating Configuration
 
-The `options validate` command checks your configuration file for errors and displays a summary:
+`options validate` checks the file and prints a summary:
 
 ```bash
 # Validate options file in current directory
@@ -75,128 +109,145 @@ atc-rest-api-gen options validate -o ./config/ApiGeneratorOptions.json
 
 ### 🔍 What Gets Validated
 
-| Check | Description |
-|-------|-------------|
-| 📄 **File exists** | Verifies the JSON file is found at the specified path |
-| 🔧 **JSON syntax** | Validates the file is well-formed JSON |
-| 📋 **Known properties** | Warns about unrecognized property names (typos) |
-| 🔢 **Valid enum values** | Checks that strategy/mode values are valid (e.g., `EndpointPerOperation`, `TypedClient`) |
-| 🔗 **Namespace format** | Validates namespace strings follow C# naming rules |
-| 📁 **Path references** | Checks that referenced paths/directories are valid |
+| Check | Result |
+|-------|--------|
+| 📄 **File exists** | Error when the file is not found |
+| 🔧 **JSON and value types** | Error when the file is not valid JSON or a value has the wrong type, including an unknown enum value (for example `"subFolderStrategy": "BySegment"`) |
+| 📋 **Known properties** | Warning for every property the options file does not have, with its path (a misspelled name would otherwise be ignored) |
+| 🔢 **`server.defaultApiVersion`** | Warning when it is not `major.minor` |
+| 🏗️ **`server.domain.stubImplementation`** | Warning when it is not `throw-not-implemented`, `error-501` or `default-value` |
+| ✏️ **Required names** | Warning when `server.domain.generateHandlersOutput`, `server.domain.handlerSuffix` or `client.clientSuffix` is empty |
+
+Warnings do not fail the validation; errors do.
 
 ### 📊 Output Example
 
 ```
-✓ Validation passed - options file is valid
+! Validation passed with 1 warning(s):
+  Unknown property 'server.domain.handlerSufix' is ignored.
 
 Configuration summary:
-┌─────────────────┬──────────────────────────────────┬───────────────────────────┐
-│ Section        │ Setting                        │ Value                   │
-├─────────────────┼──────────────────────────────────┼───────────────────────────┤
-│ general        │ validateSpecificationStrategy  │ Standard                │
-│ general        │ includeDeprecated              │ False                   │
-│ server         │ namespace                      │ (auto-detect)           │
-│ server         │ subFolderStrategy              │ BySegment               │
-│ server         │ versioningStrategy             │ None                    │
-│ server         │ defaultApiVersion              │ 1.0                     │
-│ server.domain  │ generateHandlersOutput         │ Handlers                │
-│ server.domain  │ handlerSuffix                  │ Handler                 │
-│ server.domain  │ stubImplementation             │ NotImplementedException │
-│ client         │ namespace                      │ (auto-detect)           │
-│ client         │ generationMode                 │ EndpointPerOperation    │
-│ client         │ clientSuffix                   │ Endpoint                │
-│ client         │ generateOAuthTokenManagement   │ False                   │
-└─────────────────┴──────────────────────────────────┴───────────────────────────┘
+┌───────────────┬───────────────────────────────┬───────────────────────┐
+│ Section       │ Setting                       │ Value                 │
+├───────────────┼───────────────────────────────┼───────────────────────┤
+│ general       │ validateSpecificationStrategy │ Strict                │
+│ general       │ includeDeprecated             │ False                 │
+│ server        │ namespace                     │ (auto-detect)         │
+│ server        │ subFolderStrategy             │ FirstPathSegment      │
+│ server        │ versioningStrategy            │ None                  │
+│ server        │ defaultApiVersion             │ 1.0                   │
+│ server.domain │ generateHandlersOutput        │ ApiHandlers           │
+│ server.domain │ handlerSuffix                 │ Handler               │
+│ server.domain │ stubImplementation            │ throw-not-implemented │
+│ client        │ namespace                     │ (auto-detect)         │
+│ client        │ generationMode                │ TypedClient           │
+│ client        │ clientSuffix                  │ Client                │
+│ client        │ clientGranularity             │ PerArea               │
+│ client        │ clientName                    │ (derived)             │
+│ client        │ generateOAuthTokenManagement  │ True                  │
+└───────────────┴───────────────────────────────┴───────────────────────┘
 ```
 
 ---
 
 ## 🔧 Configuration Reference
 
+The **CLI flag** column names the flag of `generate server` / `generate client` that overrides the setting. A flag
+always wins over the file.
+
 ### 📋 General Section
 
-| Setting | Type | Default | Description |
-|---------|------|---------|-------------|
-| `validateSpecificationStrategy` | enum | `Standard` | `None`, `Minimal`, `Standard`, `Strict` — how strictly to validate the OpenAPI spec |
-| `includeDeprecated` | bool | `false` | Whether to include deprecated operations and schemas |
+| Setting | Type | Default | CLI flag | Description |
+|---------|------|---------|----------|-------------|
+| `validateSpecificationStrategy` | enum | `Strict` | `--no-strict` (sets `Standard`) | `None` (no checks), `Standard` (the OpenAPI parser's errors and structural checks), `Strict` (also the ATC rules: naming, security, schemas, operations) |
+| `includeDeprecated` | bool | `false` | `--include-deprecated` | Generate deprecated operations and schemas |
+| `removeNamespaceGroupSeparatorInGlobalUsings` | bool | `false` | – | Remove the blank lines between namespace groups in `GlobalUsings.cs` |
+
+### 🏗️ Scaffolding Section (`generate server`, `generate client`)
+
+| Setting | Type | Default | CLI flag | Description |
+|---------|------|---------|----------|-------------|
+| `projectStructure` | enum | `ThreeProjects` | `--project-structure` | `SingleProject`, `TwoProjects` (host + contracts, domain) or `ThreeProjects` (host, contracts, domain) |
+| `noCodingRules` | bool | `false` | `--no-coding-rules` | Do not add the ATC coding rules files |
+| `targetFramework` | string | `net10.0` | – | Target framework of the generated projects |
+| `hostProjectName` | string | `{Name}.Api` | `--host-project` | Host project name (`ThreeProjects`) |
+| `contractsProjectName` | string | `{Name}.Api.Contracts` (`{Name}.Api` for one or two projects) | `--contracts-project` | Contracts project name |
+| `domainProjectName` | string | `{Name}.Domain` | `--domain-project` | Domain project name (`TwoProjects`, `ThreeProjects`) |
+| `hostNamespace` | string | the project name | `--host-namespace` | `RootNamespace` of the host project |
+| `contractsNamespace` | string | see [Namespaces](#-namespaces) | `--contracts-namespace` | Namespace written to the server marker |
+| `domainNamespace` | string | see [Namespaces](#-namespaces) | `--domain-namespace` | Namespace written to the handlers marker |
+| `hostUi` | enum | `Scalar` | `--host-ui` | `None`, `Swagger` or `Scalar` |
+| `hostUiMode` | enum | `DevelopmentOnly` | `--host-ui-mode` | `DevelopmentOnly` or `Always` |
+| `aspire` | bool | `false` | `--aspire` | Also create an Aspire AppHost project (`{Name}.Aspire`) |
+| `clientProjectName` | string | `--name` | `--client-project` | Project name used by `generate client` |
+| `clientNamespace` | string | see [Namespaces](#-namespaces) | `--client-namespace` | Namespace written to the client marker by `generate client` |
 
 ### 🖥️ Server Section
 
-| Setting | Type | Default | Description |
-|---------|------|---------|-------------|
-| `namespace` | string | auto | Override the generated namespace (defaults to project name) |
-| `subFolderStrategy` | enum | `BySegment` | How to organize generated files in subfolders |
-| `versioningStrategy` | enum | `None` | `None`, `QueryString`, `UrlSegment`, `Header` |
-| `defaultApiVersion` | string | `"1.0"` | Default API version when unspecified |
-| `reportApiVersions` | bool | `true` | Include version info in response headers |
-| `assumeDefaultVersionWhenUnspecified` | bool | `true` | Use default version when client doesn't specify |
-| `useServersBasePath` | bool | `false` | Prepend base path from OpenAPI `servers[0].url` to routes |
-| `useGlobalErrorHandler` | enum | `Auto` | `Auto`, `Enabled`, `Disabled` — GlobalErrorHandlingMiddleware |
-| `useMinimalApiPackage` | enum | `Auto` | `Auto`, `Enabled`, `Disabled` — Atc.Rest.MinimalApi package |
+| Setting | Type | Default | CLI flag | Description |
+|---------|------|---------|----------|-------------|
+| `namespace` | string | derived from `--name` | `--namespace` | Namespace written to the server and handlers markers, see [Namespaces](#-namespaces) |
+| `subFolderStrategy` | enum | `FirstPathSegment` | `--sub-folder-strategy` | `None`, `FirstPathSegment` or `OpenApiTag` |
+| `useMinimalApiPackage` | enum | `Auto` | – | `Auto`, `Enabled` or `Disabled`: use `Atc.Rest.MinimalApi` (`Auto` detects the package reference) |
+| `useValidationFilter` | enum | `Auto` | – | `Auto`, `Enabled` or `Disabled`: the validation filter on endpoints with parameters |
+| `useGlobalErrorHandler` | enum | `Auto` | – | `Auto`, `Enabled` or `Disabled`: the `GlobalErrorHandlingMiddleware` setup |
+| `versioningStrategy` | enum | `None` | `--versioning-strategy` | `None`, `QueryString`, `UrlSegment` or `Header` (see [[Working with Versioning]]) |
+| `defaultApiVersion` | string | `"1.0"` | `--default-api-version` | Default API version (`major.minor`) |
+| `versionQueryParameterName` | string | `"api-version"` | – | Query parameter for `QueryString` versioning |
+| `versionHeaderName` | string | `"X-Api-Version"` | – | Header for `Header` versioning |
+| `versionRouteSegmentTemplate` | string | `"v{version:apiVersion}"` | – | Route segment for `UrlSegment` versioning |
+| `reportApiVersions` | bool | `true` | – | Report the supported and deprecated versions in response headers |
+| `assumeDefaultVersionWhenUnspecified` | bool | `true` | – | Use the default version when a request has none (`QueryString` and `Header`) |
 
-### 🏥 Health Check Section
+### 🏢 Server Domain Section (`server.domain`)
 
-| Setting | Type | Default | Description |
-|---------|------|---------|-------------|
-| `healthChecks.enabled` | bool | `false` | Generate health check endpoints |
-| `healthChecks.path` | string | `"/health"` | Base path for health endpoints |
-| `healthChecks.includeLiveness` | bool | `true` | Generate `/health/live` liveness probe |
-| `healthChecks.includeReadiness` | bool | `true` | Generate `/health/ready` readiness probe |
-| `healthChecks.security` | string | `"none"` | `"none"` or `"apiKey"` (query param + header) |
-| `healthChecks.apiKeyQueryParameterName` | string | `"api-key"` | Query parameter name for API key |
-| `healthChecks.apiKeyHeaderName` | string | `"X-Health-Api-Key"` | Header name for API key |
-
-> 💡 When `security: "apiKey"`, the API key is read from `IConfiguration["HealthChecks:ApiKey"]` at runtime. If the config value is empty, the filter passes through (no security).
-
-> ⚠️ If your OpenAPI spec already defines paths under the health check base path (e.g., `/health`), the generator emits a `ATC_API_DEP009` warning about duplicate endpoint registration.
-
-### 🖥️ Server Domain Section
-
-| Setting | Type | Default | Description |
-|---------|------|---------|-------------|
-| `generateHandlersOutput` | string | `"Handlers"` | Directory for generated handler scaffolds |
-| `handlerSuffix` | string | `"Handler"` | Suffix for handler class names |
-| `stubImplementation` | string | `"NotImplementedException"` | Default stub: `NotImplementedException` or `TodoComment` |
-| `injectLogger` | bool | `false` | Inject `ILogger<T>` constructor parameter into handler scaffolds |
-| `injectTracing` | bool | `false` | Inject `ActivitySource` for OpenTelemetry distributed tracing |
-| `maxLineLength` | int | `80` | Max line length for code formatting. Match `dotnet_diagnostic.ATC201.max_line_length` in `.editorconfig` |
+| Setting | Type | Default | CLI flag | Description |
+|---------|------|---------|----------|-------------|
+| `generateHandlersOutput` | string | `"ApiHandlers"` | – | Folder for the handler scaffolds, relative to the domain project |
+| `subFolderStrategy` | enum | `None` | – | `None`, `FirstPathSegment` or `OpenApiTag` for the handler files |
+| `handlerSuffix` | string | `"Handler"` | `--handler-suffix` | Suffix of the handler class names |
+| `stubImplementation` | string | `"throw-not-implemented"` | `--stub-implementation` | Body of a new handler: `throw-not-implemented`, `error-501` or `default-value` |
 
 ### 🔌 Client Section
 
-| Setting | Type | Default | Description |
-|---------|------|---------|-------------|
-| `namespace` | string | auto | Override the generated namespace |
-| `generationMode` | enum | `EndpointPerOperation` | `EndpointPerOperation` or `TypedClient` |
-| `clientSuffix` | string | `"Endpoint"` | Suffix for client/endpoint class names |
-| `httpClientName` | string | auto | Override the `IHttpClientFactory` named client |
-| `generatePartialModels` | bool | `false` | Generate `partial` records for extensibility |
-| `strictRequiredProperties` | bool | `false` | `[JsonRequired]` on required model properties: a response missing one fails with a `JsonException` |
-| `preferXml` | bool | `false` | Ask for XML first, and send XML, for an operation that offers its body as JSON and XML (see [[Working with XML]]) |
-| `generateOAuthTokenManagement` | bool | `false` | Generate OAuth token refresh infrastructure |
-| `useServersBasePath` | bool | `true` | Prepend base path from OpenAPI `servers[0].url` to URLs |
-| `includePaths` | string[] | `[]` | Glob patterns to include (e.g., `["/pets/*", "/users/*"]`) |
-| `excludePaths` | string[] | `[]` | Glob patterns to exclude (e.g., `["/internal/*"]`) |
+| Setting | Type | Default | CLI flag | Description |
+|---------|------|---------|----------|-------------|
+| `namespace` | string | derived from `--name` | `--namespace` | Namespace written to the client marker, see [Namespaces](#-namespaces) |
+| `generationMode` | enum | `TypedClient` | `--generation-mode` | `TypedClient` or `EndpointPerOperation` (see [[Working with CSharp Client]]) |
+| `clientSuffix` | string | `"Client"` | `--client-suffix` | Suffix of the client class names |
+| `clientGranularity` | enum | `PerArea` | `--client-granularity` | `PerArea` (one client per area) or `Single` (one client for the whole spec) |
+| `clientName` | string | derived | `--client-name` | Client type name, used as-is (with `Single`) |
+| `generateOAuthTokenManagement` | bool | `true` | `--no-oauth` (sets `false`) | Generate the OAuth2 token provider, handler and DI extensions |
+
+### 🏷️ Namespaces
+
+The namespace written to each marker is the first one that is set:
+
+| Marker | Order |
+|--------|-------|
+| Server (`.atc-rest-api-server`) | `--contracts-namespace` → `scaffolding.contractsNamespace` → `--namespace` → `server.namespace` → derived from `--name` |
+| Handlers (`.atc-rest-api-server-handlers`) | `--domain-namespace` → `scaffolding.domainNamespace` → `--namespace` → `server.namespace` → derived from `--name` |
+| Client (`.atc-rest-api-client`) | `--client-namespace` → `scaffolding.clientNamespace` → `--namespace` → `client.namespace` → derived from `--name` |
+
+"Derived from `--name`" drops the common project suffixes: `-n PizzaPlanet.Api.Contracts` gives `PizzaPlanet`.
 
 ---
 
 ## 🔄 Marker Files vs Options File
 
-The generator supports two configuration approaches:
-
-| Approach | Best For | How It Works |
-|----------|----------|-------------|
-| **Marker files** (`.atc-rest-api-server`, etc.) | Simple projects | JSON config embedded in the marker file, per-project |
-| **ApiGeneratorOptions.json** | Multi-project solutions | Shared config file, referenced by marker files or auto-discovered |
-
-Marker file settings **override** options file settings when both are present.
-
-> 💡 See [[Marker Files]] for the complete marker file reference.
+| | Marker files | ApiGeneratorOptions.json |
+|---|---|---|
+| **Read by** | The source generator, on every build | The CLI, when it creates or updates projects |
+| **Scope** | One project each | Every project the CLI command creates |
+| **Settings** | All generator settings ([[Marker Files]]) | The subset above, plus the scaffolding choices |
+| **To change a generated project** | Edit the marker file and build | Has no effect until the CLI runs again |
 
 ---
 
 ## 🔗 Related Guides
 
 - [[Marker Files]] — Marker file configuration reference
+- [[Working with CLI]] — Every CLI command and flag
 - [[Working with OpenAPI]] — OpenAPI specification patterns
 - [[Working with Versioning]] — API versioning configuration
 - [[Working with Security]] — Security scheme configuration

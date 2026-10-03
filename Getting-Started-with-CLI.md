@@ -377,7 +377,7 @@ dotnet tool install -g atc-rest-api-gen
 
 ### ❓ Validation errors?
 
-Each finding is listed with its rule id, the message, the file and a link to the rule's documentation ([[Analyzer Rules]]). `--no-strict` skips the naming convention checks:
+Each finding is listed with its rule id, the message, the file and a link to the rule's documentation ([[Analyzer Rules]]). `--no-strict` validates with the OpenAPI parser's checks only and skips the ATC rules:
 
 ```bash
 atc-rest-api-gen spec validate -s PetStore.yaml --no-strict

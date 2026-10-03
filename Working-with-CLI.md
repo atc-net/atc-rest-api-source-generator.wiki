@@ -50,7 +50,7 @@ atc-rest-api-gen spec validate --files <LIST> [--no-strict]
 | Option                       | Description                                                                                       |
 |------------------------------|---------------------------------------------------------------------------------------------------|
 | `-s, --specification <PATH>` | Path to the OpenAPI specification file (YAML or JSON). Required unless `--files` is given          |
-| `--no-strict`                | Disable strict validation mode (skip the additional naming convention checks)                     |
+| `--no-strict`                | Only the OpenAPI parser's errors and structural checks, not the ATC rules                      |
 | `--multi-part`               | Find the part files (`{Base}_*.yaml`) next to the specification and merge them before validating  |
 | `--files <LIST>`             | Comma-separated list of files to validate as one multi-part specification (no auto-discovery)     |
 
@@ -160,7 +160,7 @@ atc-rest-api-gen generate server -s <PATH> -o <PATH> -n <NAME> [options]
 | Option                             | Description                                                  |
 |------------------------------------|--------------------------------------------------------------|
 | `--sub-folder-strategy <STRATEGY>` | `None`, `FirstPathSegment`, or `OpenApiTag`                  |
-| `--versioning-strategy <STRATEGY>` | `None`, `QueryString`, `Header`, `UrlSegment`, or `Combined` |
+| `--versioning-strategy <STRATEGY>` | `None`, `QueryString`, `UrlSegment` or `Header` |
 | `--default-api-version <VERSION>`  | Default API version (e.g., `1.0`)                            |
 | `--domain-output <PATH>`           | Output path for domain handler scaffolds                     |
 | `--handler-suffix <SUFFIX>`        | Suffix for handler class names                               |
@@ -353,7 +353,7 @@ atc-rest-api-gen generate client-typescript -s <PATH> -o <PATH> [options]
 | `--scaffold`           | Generate `package.json` and `tsconfig.json` for npm package            |             |
 | `--package-name`       | Override package name (default: derived from OpenAPI `info.title`)     |             |
 | `--package-version`    | Override package version                                                | `0.1.0`     |
-| `--no-strict`          | Disable strict validation mode (skip naming convention checks)          |             |
+| `--no-strict`          | Only the OpenAPI parser's errors and structural checks, not the ATC rules|             |
 | `--include-deprecated` | Include deprecated operations and schemas in generated code             |             |
 | `--report`             | Generate a `.generation-report.md` file in the output directory         |             |
 | `--dry-run`            | Preview what would be generated without writing any files               |             |
@@ -560,111 +560,7 @@ atc-rest-api-gen migrate execute -s ./my-project/api.yaml --force
 
 ## 📋 ApiGeneratorOptions.json Configuration
 
-The `ApiGeneratorOptions.json` file provides centralized configuration for all code generation settings. The CLI auto-discovers this file in:
-
-1. 📍 Explicitly specified via `--options <PATH>`
-2. 📂 Same directory as the OpenAPI specification
-3. 📁 Parent directory of the specification
-4. 📂 Current working directory
-
-### 📄 Full Configuration Schema
-
-```json
-{
-  "general": {
-    "validateSpecificationStrategy": "Strict",
-    "includeDeprecated": false,
-    "removeNamespaceGroupSeparatorInGlobalUsings": false
-  },
-  "scaffolding": {
-    "projectStructure": "ThreeProjects",
-    "noCodingRules": false,
-    "testFramework": "xunit",
-    "targetFramework": "net10.0",
-    "hostUi": "Scalar",
-    "hostUiMode": "DevelopmentOnly"
-  },
-  "server": {
-    "namespace": null,
-    "subFolderStrategy": "FirstPathSegment",
-    "useMinimalApiPackage": "auto",
-    "useValidationFilter": "auto",
-    "useGlobalErrorHandler": "auto",
-    "versioningStrategy": "None",
-    "defaultApiVersion": "1.0",
-    "domain": {
-      "generateHandlersOutput": "ApiHandlers",
-      "subFolderStrategy": "None",
-      "handlerSuffix": "Handler",
-      "stubImplementation": "throw-not-implemented",
-      "injectLogger": false
-    }
-  },
-  "client": {
-    "namespace": null,
-    "generationMode": "TypedClient",
-    "clientSuffix": "Client",
-    "generateOAuthTokenManagement": true
-  }
-}
-```
-
-### 📚 Configuration Options Reference
-
-#### 🔧 General Options
-
-| Option                                      | Type | Default    | Description                                                  |
-|---------------------------------------------|------|------------|--------------------------------------------------------------|
-| `validateSpecificationStrategy`             | enum | `"Strict"` | `None`, `Standard`, or `Strict`                              |
-| `includeDeprecated`                         | bool | `false`    | Include deprecated operations                                |
-| `removeNamespaceGroupSeparatorInGlobalUsings` | bool | `false`    | Remove blank lines between namespace groups in GlobalUsings.cs |
-
-#### 🏗️ Scaffolding Options
-
-| Option             | Type   | Default             | Description                                        |
-|--------------------|--------|---------------------|----------------------------------------------------|
-| `projectStructure` | enum   | `"ThreeProjects"`   | `SingleProject`, `TwoProjects`, or `ThreeProjects` |
-| `noCodingRules`    | bool   | `false`             | Skip ATC coding rules files                        |
-| `testFramework`    | string | `"xunit"`           | Test framework for generated test project          |
-| `targetFramework`  | string | `"net10.0"`         | Target framework                                   |
-| `hostUi`           | enum   | `"Scalar"`          | `None`, `Swagger`, or `Scalar`                     |
-| `hostUiMode`       | enum   | `"DevelopmentOnly"` | `DevelopmentOnly` or `Always`                      |
-
-#### 🖥️ Server Options
-
-| Option                 | Type    | Default              | Description                                               |
-|------------------------|---------|----------------------|-----------------------------------------------------------|
-| `namespace`            | string? | `null`               | Custom namespace (null = auto-detect)                     |
-| `subFolderStrategy`    | enum    | `"FirstPathSegment"` | `None`, `FirstPathSegment`, `OpenApiTag`                  |
-| `versioningStrategy`   | enum    | `"None"`             | `None`, `QueryString`, `Header`, `UrlSegment`, `Combined` |
-| `defaultApiVersion`    | string  | `"1.0"`              | Default API version                                       |
-| `useMinimalApiPackage` | enum    | `"auto"`             | `auto`, `enabled`, `disabled`                             |
-| `useValidationFilter`  | enum    | `"auto"`             | `auto`, `enabled`, `disabled`                             |
-
-#### 🏢 Server Domain Options
-
-| Option                   | Type   | Default                   | Description                                           |
-|--------------------------|--------|---------------------------|-------------------------------------------------------|
-| `generateHandlersOutput` | string | `"ApiHandlers"`           | Output folder for handlers                            |
-| `subFolderStrategy`      | enum   | `"None"`                  | `None`, `FirstPathSegment`, `OpenApiTag`              |
-| `handlerSuffix`          | string | `"Handler"`               | Handler class name suffix                             |
-| `stubImplementation`     | string | `"throw-not-implemented"` | `throw-not-implemented`, `error-501`, `default-value` |
-| `injectLogger`           | bool   | `false`                   | Inject `ILogger<T>` into handler constructors         |
-| `injectTracing`          | bool   | `false`                   | Inject `ActivitySource` for distributed tracing       |
-| `maxLineLength`          | int    | `80`                      | Max line length for formatting (match ATC201 setting) |
-
-#### 📱 Client Options
-
-| Option                         | Type    | Default         | Description                             |
-|--------------------------------|---------|-----------------|-----------------------------------------|
-| `namespace`                    | string? | `null`          | Custom namespace (null = auto-detect)   |
-| `generationMode`               | enum    | `"TypedClient"` | `TypedClient` or `EndpointPerOperation` |
-| `clientGranularity`            | enum    | `"PerArea"`     | `PerArea` or `Single`                   |
-| `clientName`                   | string? | `null`          | Explicit client type name (verbatim)    |
-| `clientSuffix`                 | string  | `"Client"`      | HTTP client class name suffix           |
-| `generateOAuthTokenManagement` | bool    | `true`          | Generate OAuth2 token management        |
-
-> 💡 **Tip**: `clientGranularity` and `clientName` are written into the `.atc-rest-api-client` marker file and applied by the source generator at build time. See [[Marker Files]] for the resulting namespace layout.
+`generate server` and `generate client` take their defaults from an optional `ApiGeneratorOptions.json` (looked up via `--options`, then next to the specification, the current directory and the tool's folder; a CLI flag wins over the file). `options create` writes one with every default and `options validate` checks it. The file, every setting, its CLI flag and the namespace rules are described in [[Working with Configuration]].
 
 ---
 
