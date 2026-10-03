@@ -1169,8 +1169,8 @@ The generator supports three strategies for `oneOf`/`anyOf` schemas, chosen auto
 
 | Strategy | When used | Generated output |
 |----------|-----------|------------------|
-| **Explicit discriminator** | `discriminator.propertyName` defined in spec | `abstract record` + `[JsonPolymorphic]` / `[JsonDerivedType]` |
-| **Auto-detected discriminator** | All variants share a common `string` property | Same as explicit (detected automatically) |
+| **Explicit discriminator** | `discriminator.propertyName` defined in spec | `abstract record` + `[JsonPolymorphic]` / `[JsonDerivedType]` - or, when a variant declares the discriminator as a property of its own (the usual shape), `[JsonConverter]` with a generated discriminator converter: System.Text.Json refuses a `[JsonPolymorphic]` discriminator that is also a property of a derived type |
+| **Auto-detected discriminator** | All variants share a common `string` property | The generated discriminator converter (the property is a real property on every variant) |
 | **Union type (no discriminator)** | No common string property across variants | `sealed record` wrapper + `JsonConverter<T>` with try-parse |
 
 #### Explicit Discriminator
@@ -1197,14 +1197,18 @@ components:
 **⚙️ Generated Code:**
 
 ```csharp
-[JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
-[JsonDerivedType(typeof(CreditCard), "credit_card")]
-[JsonDerivedType(typeof(BankTransfer), "bank_transfer")]
+// The variants declare "type" themselves, so the base is read and written by a generated converter
+[JsonConverter(typeof(PaymentMethodJsonConverter))]
 public abstract record PaymentMethod;
 
-public record CreditCard(...) : PaymentMethod;
-public record BankTransfer(...) : PaymentMethod;
+public record CreditCard([property: Required] string Type, ...) : PaymentMethod;
+public record BankTransfer([property: Required] string Type, ...) : PaymentMethod;
 ```
+
+The converter dispatches on the discriminator value and deserializes the variant; a value no mapping names is a
+`JsonException` (with `discriminator.defaultMapping`, OpenAPI 3.2, it is the default variant instead). Writing a
+variant writes its own properties, discriminator included. When no variant declares the property, the base gets
+`[JsonPolymorphic]` / `[JsonDerivedType]` and System.Text.Json writes the discriminator itself.
 
 #### Auto-Detected Discriminator
 
@@ -1225,9 +1229,7 @@ components:
 **⚙️ Generated Code:**
 
 ```csharp
-[JsonPolymorphic(TypeDiscriminatorPropertyName = "kind")]
-[JsonDerivedType(typeof(EmailNotification), "EmailNotification")]
-[JsonDerivedType(typeof(SmsNotification), "SmsNotification")]
+[JsonConverter(typeof(NotificationJsonConverter))]   // dispatches on "kind"; the first variant is the fallback
 public abstract record Notification;
 ```
 
