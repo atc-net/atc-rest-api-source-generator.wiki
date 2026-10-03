@@ -335,7 +335,7 @@ One page with every end-to-end result of the suite, generated from real runs - n
 dotnet test --project test/Atc.Rest.Api.SourceGenerator.Tests -c Release --filter-method "*Report_EndToEndErrorBodyMatrix" --explicit only
 ```
 
-It writes three files to `docs/`, all tracked in git - commit them together with the change they report on, from a clean tree: `test-suite-report.html` (the page), `test-suite-report.json` (the same data, indented) and `test-suite-report.history.jsonl` (the run's verdict per cell - what "Changes since previous run" is computed from; overwritten each run, so a new run is compared with the last committed one and git keeps the older ones). CI uploads all three as the `test-suite-report` artifact of every run. Node is required (the TypeScript clients run on it); a run takes a few minutes.
+It writes three files to `docs/`, all tracked in git - commit them together with the change they report on, from a clean tree: `test-suite-report.html` (the page), `test-suite-report.json` (the same data, indented) and `test-suite-report.history.jsonl` (the run's verdict per cell - what "Changes since previous run" is computed from; overwritten each run, so a new run is compared with the last committed one and git keeps the older ones). CI uploads all three as the `test-suite-report` artifact of every run. Node is required (the TypeScript clients run on it); a run takes a few minutes. It also reads three inputs from `docs/`, tracked too: `test-suite-report.readiness.html` and `test-suite-report.review.html` (hand-written notes shown on the 3.0 readiness tab and under the design review) and `test-suite-report.tsc-matrix.json` (left by `TypeScriptScenarioTscMatrixGateTests`).
 
 | Tab | What it is | Produced by |
 |-----|------------|-------------|
@@ -345,7 +345,7 @@ It writes three files to `docs/`, all tracked in git - commit them together with
 | Request binding | Path, query, header, cookie and body values bound by the server; the requests no client can send | `EndToEnd_EveryClientSendsWhatTheServerBinds` |
 | Security & rate limiting | 401 / 403 / 429 with the retry policy's handling of a 429 | `EndToEnd_EveryClientIsGuardedAsTheSpecificationSays` |
 | Features | Streaming (SSE, JSON Lines, JSON array) to the end, failing mid-stream and cancelled; pagination; `oneOf` + discriminator and multi-level `allOf`; enums; dates; a 304 - through every client including the hooks | `EndToEnd_EveryClientRunsEveryFeature` |
-| Feature support | Every scenario through every C# generator (compile errors and warnings), by OpenAPI version; the strict `tsc` matrix when `TypeScriptScenarioTscMatrixGateTests` has run (it leaves `issues/report-data/tsc-matrix.json`) | the compile gate |
+| Feature support | Every scenario through every C# generator (compile errors and warnings), by OpenAPI version; the strict `tsc` matrix when `TypeScriptScenarioTscMatrixGateTests` has run (it leaves `docs/test-suite-report.tsc-matrix.json`) | the compile gate |
 | Diagnostics coverage | Every `ATC_API_*` id: tested, tested elsewhere, untested with the reason | `RuleCoverageTests` |
 | Playwright | The Showcase apps, when `npx playwright test` has run in `test/Showcase.E2ETests` (its JSON reporter writes `test-results/results.json`) | Playwright |
 | Changes since previous run | Cells whose verdict changed, new cells, cells gone - against the previous line of the history file | the history file |
