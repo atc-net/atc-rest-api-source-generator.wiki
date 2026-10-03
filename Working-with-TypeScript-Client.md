@@ -91,12 +91,25 @@ The generator maps OpenAPI types to TypeScript as follows:
 | `string`    | `uri`             | `string`                           |
 | `string`    | `binary`          | `Blob \| File`                     |
 | `string`    | `enum`            | Union type or `enum`               |
-| `integer`   | `int32` / `int64` | `number`                           |
+| `integer`   | `int32` / `int64` | `number` (an `int64` above 2^53 loses precision - see below) |
 | `number`    | `float` / `double`| `number`                           |
 | `boolean`   | —                 | `boolean`                          |
 | `array`     | —                 | `T[]`                              |
-| `object`    | —                 | `interface` or `Record<string, unknown>` |
+| `object`    | —                 | `interface`; with `additionalProperties` an index signature or `Record<string, V>` (see below) |
 | nullable    | —                 | `T \| null`                        |
+
+**`int64` is a `number`.** JSON carries an integer as a number and `JSON.parse` yields a `number`, so a `bigint` or
+`string` type would describe a value the client never receives. A value above 2^53 (9,007,199,254,740,991) loses
+precision in every JavaScript client - an API whose ids need the full 64 bits should declare them `type: string`.
+
+**Dictionaries (`additionalProperties`)** follow JSON Schema:
+
+| Schema | TypeScript | Zod |
+|--------|------------|-----|
+| `type: object` + `additionalProperties: V`, no `properties` | `export type Labels = Record<string, V>;` | `z.record(z.string(), VSchema)` |
+| `properties` + `additionalProperties: V` | an index signature: `readonly [key: string]: V` when every declared property is required and of type `V` (localized strings: `{ default: string; [key: string]: string }`), otherwise `unknown` - an index signature must admit every declared property | `.catchall(VSchema)` |
+| `properties` + `additionalProperties: {}` | `readonly [key: string]: unknown` | `.passthrough()` |
+| `additionalProperties: true` or absent | nothing - JSON Schema allows extra keys by default, and the parser reports both the same way | `z.object` strips unknown keys |
 
 ## 📂 Generated Output Structure
 
@@ -1199,8 +1212,8 @@ export const UserSchema = z.object({
 | `nullable`             | `.nullable()`            |
 | `default`              | `.default()`             |
 | `allOf` / `$ref`       | `.extend()`              |
-| `oneOf`                | `z.union()`              |
-| `additionalProperties` | `z.record()`             |
+| `oneOf` / `anyOf`      | `z.union()`; `z.discriminatedUnion()` with a `discriminator` |
+| `additionalProperties` | `z.record()`, `.catchall()` or `.passthrough()` (see the type mapping) |
 
 ### Usage
 
@@ -1544,7 +1557,9 @@ const { connectionState, isConnected, connect, disconnect } = useNotificationsHu
 
 ## 🎭 Discriminated `oneOf` / `anyOf` Unions
 
-When a schema uses `oneOf` or `anyOf` (with or without `discriminator`), the generator emits a parent union type so TypeScript narrows correctly:
+When a schema uses `oneOf` or `anyOf`, the generator emits a parent union type. With a `discriminator`, each
+variant's discriminator property is the literal the union names it by, so TypeScript narrows on it and Zod
+dispatches on it:
 
 ```yaml
 Payment:
@@ -1566,7 +1581,18 @@ export interface PayPal { type: 'paypal'; /* ... */ }
 export type Payment = CreditCard | BankTransfer | PayPal;
 ```
 
-Each leaf gets its discriminator key narrowed to a literal type so consumers can write:
+The literal is the `mapping` key that names the variant, or the variant's schema name when the mapping leaves it
+out (OpenAPI's implicit mapping) - the same values the generated C# converter dispatches on. A variant in two
+unions under different keys gets the union of its literals. Only a plain `type: string` property is narrowed: a
+discriminator declared as an enum reference keeps the enum type. Without a `discriminator` block nothing in the
+specification fixes the value, so the variants keep `kind: string` and the union is a plain `A | B`.
+
+With `--zod`, the union's schema is `z.discriminatedUnion('type', [CreditCardSchema, ...])` and each variant has
+`type: z.literal('credit_card')`: a mismatch is reported against the variant the value names instead of against
+every variant. (The union falls back to `z.union` when a variant is in a reference cycle, inherits the
+discriminator from an `allOf` base, or does not require it.)
+
+Consumers can write:
 
 ```typescript
 function describe(payment: Payment): string {
