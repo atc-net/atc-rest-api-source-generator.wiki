@@ -62,13 +62,33 @@ Rules related to required package and assembly references.
 | ATC_API_DEP001 | ❌ Error   | Server generator requires ASP.NET Core                  | `Microsoft.AspNetCore.App`                      |
 | ATC_API_DEP002 | ❌ Error   | Domain generator requires ASP.NET Core                  | `Microsoft.AspNetCore.App`                      |
 | ATC_API_DEP003 | ❌ Error   | EndpointPerOperation mode requires Atc.Rest.Client      | `Atc.Rest.Client`                               |
-| ATC_API_DEP004 | ⚠️ Warning | Rate limiting extensions detected                       | `Microsoft.AspNetCore.RateLimiting`             |
 | ATC_API_DEP005 | ⚠️ Warning | Resilience extensions detected                          | `Microsoft.Extensions.Http.Resilience`          |
-| ATC_API_DEP006 | ⚠️ Warning | JWT Bearer security scheme detected                     | `Microsoft.AspNetCore.Authentication.JwtBearer` |
+| ATC_API_DEP006 | ℹ️ Info    | A bearer security scheme needs a handler registered as `"Bearer"`, and no package that provides one is referenced (a hand-written handler is fine) | `Microsoft.AspNetCore.Authentication.JwtBearer` or `Microsoft.Identity.Web` |
 | ATC_API_DEP007 | ❌ Error   | useMinimalApiPackage enabled but package not referenced | `Atc.Rest.MinimalApi`                           |
-| ATC_API_DEP008 | ⚠️ Warning | injectLogger enabled but logging abstractions not available | `Microsoft.Extensions.Logging.Abstractions` or `Microsoft.AspNetCore.App` |
+| ATC_API_DEP008 | ⚠️ Warning | injectLogger enabled but logging abstractions not available | `Microsoft.Extensions.Logging.Abstractions` (part of `Microsoft.AspNetCore.App`) |
 | ATC_API_DEP009 | ⚠️ Warning | healthChecks config conflicts with health paths in OpenAPI spec | Remove health paths from spec or disable healthChecks |
 | ATC_API_DEP010 | ℹ️ Info    | healthChecks enabled — structured JSON responses available | `Atc.Rest.HealthChecks` (recommended)           |
+
+---
+
+## 🧩 Multi-Part Rules (MPT)
+
+Rules of the merge of a base file with its part files (`MyApi.yaml` + `MyApi_Users.yaml`, ...). See [[Working with Multi-Part Specs]].
+
+| Rule ID        | Severity   | Description                                                                                   |
+|----------------|------------|-----------------------------------------------------------------------------------------------|
+| ATC_API_MPT001 | ❌ Error   | A path is defined in two files (`errorOnDuplicate`, the default)                              |
+| ATC_API_MPT002 | ❌ Error   | A schema is defined in two files                                                              |
+| ATC_API_MPT003 | ⚠️ Warning | A part file has a section only the base file may have (`servers`, `securitySchemes`, ...)      |
+| ATC_API_MPT004 | ℹ️ Info    | The merge succeeded, with the number of part files                                            |
+| ATC_API_MPT006 | ⚠️ Warning | A `$ref` in the merged document points at nothing                                             |
+| ATC_API_MPT007 | ⚠️ Warning | A part file has an `info` section - it is ignored, the merge takes `info` from the base file  |
+| ATC_API_MPT008 | ❌ Error   | The base file does not exist                                                                  |
+| ATC_API_MPT009 | ❌ Error   | A parameter is defined in two files                                                           |
+| ATC_API_MPT010 | ❌ Error   | Two files define the same element differently                                                 |
+| ATC_API_MPT011 | ⚠️ Warning | One path's operations are split over files of different groups                                |
+
+> `ATC_API_MPT005` (part file not found) no longer exists: part files are discovered next to the base file, never referenced by it. `ATC_API_DEP004` (rate limiting package) no longer exists either: `Microsoft.AspNetCore.RateLimiting` is part of the shared framework.
 
 ---
 

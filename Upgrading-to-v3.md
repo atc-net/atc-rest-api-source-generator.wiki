@@ -113,6 +113,8 @@ Atc.Rest.MinimalApi), add the two lines yourself - see [[Working with Error Resp
 
 **A stream of something that is not an array.** `x-return-async-enumerable` on a response whose schema is an object means a sequence of that object: the server handler returns `IAsyncEnumerable<T>` and the TypeScript client an `AsyncGenerator<T>`, as before, and both C# clients now read the same stream (typed client: `IAsyncEnumerable<T>`; EndpointPerOperation: `StreamingEndpointResponse<T>`). In v2 the typed client returned `Task<T>` and read one object from what the server sends as a sequence, and the EndpointPerOperation endpoint did not compile. A `schema` under `text/event-stream`, `application/jsonl` or `application/json-seq` on such an operation is read as that framing's element - the way to declare Server-Sent Events before OpenAPI 3.2's `itemSchema`.
 
+**Diagnostics.** `ATC_API_DEP004` and `ATC_API_MPT005` are gone (never reported: rate limiting is in the shared framework, part files are discovered rather than referenced). `ATC_API_DEP006` is now reported - as information - when a bearer scheme has no handler package (JwtBearer, Microsoft.Identity.Web) referenced; `ATC_API_DEP008` (`injectLogger` without logging abstractions) is now reachable. Every remaining `DEP`, `GEN`, `MPT`, `CLT` and `VAL` id has a test that produces it.
+
 **Scopes are enforced.** An operation whose `security` names scopes (`oauth2: [orders:read]`) now requires them: next to
 the authentication, the endpoint gets `.RequireAuthorization(SecurityPolicies.Oauth2OrdersRead)` - the policy
 `AddApiSecurityPolicies()` already registered in v2, but no endpoint referenced. A caller without the scope is a 403.
