@@ -54,7 +54,7 @@ Additive changes, source compatible:
 ### Behavior changes you cannot see at compile time
 
 - **A multi-part specification is validated.** v2 validated a single file only: a specification split into `{Base}_{Part}.yaml` files went from merge straight to generation, whatever `validateSpecificationStrategy` said. The merged document is now validated like a single file, so a multi-part project can report `ATC_API_*` diagnostics it never saw before (and an error stops generation). Fix the specification, or lower the strategy.
-- **`includePaths` / `excludePaths` no longer stick.** Removing a path filter from a marker brings the paths back on the next build (v2 kept them filtered until the specification changed or the compiler process restarted).
+- **`includePaths` / `excludePaths` no longer stick.** Removing a path filter from a marker brings the paths back on the next build (v2 kept them filtered until the specification changed or the compiler process restarted). The handler-scaffold generator applies the filter too (v2 scaffolded every operation, so a filtered server left scaffolds implementing interfaces it never generated).
 - **Content-Type** of errors is `application/problem+json`. Clients that compare the header to `application/json`
   exactly must compare the media type and accept `+json`.
 - **A 404/409/422 body is an object**, not a string. A client that read `"Item not found"` now reads
