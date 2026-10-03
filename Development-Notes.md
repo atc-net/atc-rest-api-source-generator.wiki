@@ -329,24 +329,27 @@ dotnet verify accept --file "path/to/test.cs"
 
 ### 📊 The test-suite report
 
-One page for coworkers with every end-to-end result of the suite, generated from real runs - never written by hand:
+One page with every end-to-end result of the suite, generated from real runs - never written by hand. It is written for three readers: a newcomer judging the tool (the state of the run and what it proves, in plain words), a maintainer (what needs attention, the ratchets, the changes since the previous run, the lossy cells to assess) and an AI agent (the **For agents** tab: the machine summary, where the data is, the shape of the JSON, the commands and the conventions). The README links to it.
 
 ```bash
 dotnet test --project test/Atc.Rest.Api.SourceGenerator.Tests -c Release --filter-method "*Report_EndToEndErrorBodyMatrix" --explicit only
 ```
 
-It writes `issues/return-body-report.html` (open it in a browser), `issues/return-body-report.json` (the data) and appends one line to `issues/return-body-report.history.jsonl`. The `issues/` folder is local and git-ignored; CI uploads the page as the `test-suite-report` artifact of every run. Node is required (the TypeScript clients run on it); a run takes a few minutes.
+It writes three files to `docs/`, all tracked in git - commit them together with the change they report on, from a clean tree: `test-suite-report.html` (the page), `test-suite-report.json` (the same data, indented) and `test-suite-report.history.jsonl` (the run's verdict per cell - what "Changes since previous run" is computed from; overwritten each run, so a new run is compared with the last committed one and git keeps the older ones). CI uploads all three as the `test-suite-report` artifact of every run. Node is required (the TypeScript clients run on it); a run takes a few minutes.
 
 | Tab | What it is | Produced by |
 |-----|------------|-------------|
-| Overview, Matrix | Every HTTP status × every way a spec declares it × every client | `EndToEnd_EveryClientReadsWhatTheServerWrites` |
+| Overview | The state of the run (green, known failures, regressions), the headline numbers, a start per reader, what needs attention, the verdict legend and the error-body findings | `summary` and `ratchet` in the data |
+| Error bodies | Every HTTP status × every way a spec declares it × every client | `EndToEnd_EveryClientReadsWhatTheServerWrites` |
 | Body media types | Files, uploads, XML, model-or-file through every client | `EndToEnd_EveryClientReadsEveryBodyMediaType` |
 | Request binding | Path, query, header, cookie and body values bound by the server; the requests no client can send | `EndToEnd_EveryClientSendsWhatTheServerBinds` |
 | Security & rate limiting | 401 / 403 / 429 with the retry policy's handling of a 429 | `EndToEnd_EveryClientIsGuardedAsTheSpecificationSays` |
+| Features | Streaming (SSE, JSON Lines, JSON array) to the end, failing mid-stream and cancelled; pagination; `oneOf` + discriminator and multi-level `allOf`; enums; dates; a 304 - through every client including the hooks | `EndToEnd_EveryClientRunsEveryFeature` |
 | Feature support | Every scenario through every C# generator (compile errors and warnings), by OpenAPI version; the strict `tsc` matrix when `TypeScriptScenarioTscMatrixGateTests` has run (it leaves `issues/report-data/tsc-matrix.json`) | the compile gate |
 | Diagnostics coverage | Every `ATC_API_*` id: tested, tested elsewhere, untested with the reason | `RuleCoverageTests` |
 | Playwright | The Showcase apps, when `npx playwright test` has run in `test/Showcase.E2ETests` (its JSON reporter writes `test-results/results.json`) | Playwright |
 | Changes since previous run | Cells whose verdict changed, new cells, cells gone - against the previous line of the history file | the history file |
+| For agents | The machine summary (`REPORT.summary`), where the data is, the shape of the JSON, the commands per matrix and the conventions (adding a case, recording a known failure) | the data |
 
 Each tab ends with what it does **not** exercise; those lists live next to the cases in the test code (`*NotExercised` arrays), and a test keeps them from naming anything a case covers. A banner warns when the run came from an uncommitted working tree or is more than two weeks old.
 
@@ -540,7 +543,10 @@ For a complete reference of all diagnostic rules, see [[Analyzer Rules]].
 - ✅ Use `#nullable enable` in all generated code
 - 📝 Use records for models, classes for services
 - ➡️ Prefer expression-bodied members
-- 📖 XML documentation on public APIs
+- 📖 XML documentation on every public type and member of the libraries under `src/` - a missing comment is a build error there (CS1591 is only suppressed for the test projects and for `Atc.CodeGeneration.CSharp`, which is kept as it is and left out of these conventions)
+- 🔝 Public members before internal and private ones in every type (StyleCop SA1202 is on; SA1203 keeps constants first within an access level) - the public surface of a type reads first
+- 🧩 Extension methods are C# 14 extension members: `extension(OpenApiDocument document) { public bool HasX() ... }` with the receiver's `<param>` on the block (see `src/Atc.OpenApi/Extensions`)
+- 🧪 Every public method has at least one unit test that calls it and asserts on real behaviour; no unused members - a member nothing calls is deleted, not kept "for later"
 - 🔤 camelCase for private fields (no underscore prefix)
 
 ---
