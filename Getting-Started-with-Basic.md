@@ -409,6 +409,9 @@ var builder = WebApplication.CreateBuilder(args);
 // Add OpenAPI/Swagger support
 builder.Services.AddOpenApi();
 
+// RFC 9457 ProblemDetails for every error (Atc.Rest.MinimalApi's AddPetStoreApi() does this for you)
+builder.Services.AddProblemDetails();
+
 // Register all handler implementations from Domain project
 builder.Services.AddApiHandlersFromDomain();
 
@@ -416,6 +419,9 @@ builder.Services.AddApiHandlersFromDomain();
 builder.Services.AddSingleton<IPetRepository, InMemoryPetRepository>();
 
 var app = builder.Build();
+
+// A ProblemDetails body for error responses that have none (first in the pipeline)
+app.UseStatusCodePages();
 
 // Enable Swagger UI for development
 if (app.Environment.IsDevelopment())
