@@ -326,6 +326,29 @@ dotnet verify accept --file "path/to/test.cs"
     A new scenario is expected to **compile**. Only add it to `KnownNonCompilingCombinations` when it reproduces a known open generator defect, and say which one in a comment — the list is a ratchet that should be shrinking, not a parking space for new debt.
 
 > 💡 Snapshot files are written under `{Scenario}/{MasterFolder}/` for the four C# master folders. Delete a stale `.verified.cs` when a type stops being generated; `Snapshots_HaveNoOrphans` will fail until you do.
+
+### 📊 The test-suite report
+
+One page for coworkers with every end-to-end result of the suite, generated from real runs - never written by hand:
+
+```bash
+dotnet test --project test/Atc.Rest.Api.SourceGenerator.Tests -c Release --filter-method "*Report_EndToEndErrorBodyMatrix" --explicit only
+```
+
+It writes `issues/return-body-report.html` (open it in a browser), `issues/return-body-report.json` (the data) and appends one line to `issues/return-body-report.history.jsonl`. The `issues/` folder is local and git-ignored; CI uploads the page as the `test-suite-report` artifact of every run. Node is required (the TypeScript clients run on it); a run takes a few minutes.
+
+| Tab | What it is | Produced by |
+|-----|------------|-------------|
+| Overview, Matrix | Every HTTP status × every way a spec declares it × every client | `EndToEnd_EveryClientReadsWhatTheServerWrites` |
+| Body media types | Files, uploads, XML, model-or-file through every client | `EndToEnd_EveryClientReadsEveryBodyMediaType` |
+| Request binding | Path, query, header, cookie and body values bound by the server; the requests no client can send | `EndToEnd_EveryClientSendsWhatTheServerBinds` |
+| Security & rate limiting | 401 / 403 / 429 with the retry policy's handling of a 429 | `EndToEnd_EveryClientIsGuardedAsTheSpecificationSays` |
+| Feature support | Every scenario through every C# generator (compile errors and warnings), by OpenAPI version; the strict `tsc` matrix when `TypeScriptScenarioTscMatrixGateTests` has run (it leaves `issues/report-data/tsc-matrix.json`) | the compile gate |
+| Diagnostics coverage | Every `ATC_API_*` id: tested, tested elsewhere, untested with the reason | `RuleCoverageTests` |
+| Playwright | The Showcase apps, when `npx playwright test` has run in `test/Showcase.E2ETests` (its JSON reporter writes `test-results/results.json`) | Playwright |
+| Changes since previous run | Cells whose verdict changed, new cells, cells gone - against the previous line of the history file | the history file |
+
+Each tab ends with what it does **not** exercise; those lists live next to the cases in the test code (`*NotExercised` arrays), and a test keeps them from naming anything a case covers. A banner warns when the run came from an uncommitted working tree or is more than two weeks old.
 
 ---
 
