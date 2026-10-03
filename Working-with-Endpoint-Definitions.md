@@ -17,7 +17,7 @@ Generated/
     ├── PetsEndpointDefinition.cs
     ├── UsersEndpointDefinition.cs
     ├── EndpointDefinitionExtensions.cs  # One Map{Segment}Endpoints() per segment
-    └── EndpointMappingExtensions.cs     # MapApiEndpoints() — maps all segments
+    └── EndpointMappingExtensions.cs     # MapEndpoints() — maps all segments
 ```
 
 ## ⚙️ Generated Code
@@ -122,7 +122,7 @@ public static class EndpointDefinitionExtensions
 ```csharp
 public static class EndpointMappingExtensions
 {
-    public static WebApplication MapApiEndpoints(this WebApplication app)
+    public static WebApplication MapEndpoints(this WebApplication app)
     {
         app.MapPetsEndpoints();
         app.MapUsersEndpoints();
@@ -131,7 +131,7 @@ public static class EndpointMappingExtensions
 }
 ```
 
-> 💡 Call `MapApiEndpoints()` to register everything, or call an individual `Map{Segment}Endpoints()` when you need to map only part of the API.
+> 💡 Call `MapEndpoints()` to register everything, or call an individual `Map{Segment}Endpoints()` when you need to map only part of the API. When the segment adds nothing (the spec has only one path segment, or the segment repeats the last part of the root namespace) the operations are mapped by `MapApiEndpoints()` instead, which `MapEndpoints()` calls as well - so `MapEndpoints()` is the one call that always works.
 
 ## 🔧 Configuration
 
@@ -175,7 +175,7 @@ builder.Services.AddApiHandlersFromDomain();
 var app = builder.Build();
 
 // Map all generated endpoints
-app.MapApiEndpoints();
+app.MapEndpoints();
 
 app.Run();
 ```

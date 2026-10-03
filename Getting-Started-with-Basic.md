@@ -425,7 +425,7 @@ if (app.Environment.IsDevelopment())
 }
 
 // Map all generated endpoints with single call
-app.MapApiEndpoints();
+app.MapEndpoints();
 
 app.Run();
 ```
@@ -510,5 +510,5 @@ Visit:
 | Extension Method             | Purpose                                                 |
 |------------------------------|---------------------------------------------------------|
 | `AddApiHandlersFromDomain()` | Register all handler implementations                    |
-| `MapApiEndpoints()`          | Map all generated endpoints                             |
+| `MapEndpoints()`             | Map all generated endpoints                             |
 | `AddPetStoreEndpoints()`     | Register client endpoint DI (EndpointPerOperation mode) |

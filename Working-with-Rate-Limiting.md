@@ -439,7 +439,7 @@ var app = builder.Build();
 
 app.UseRateLimiter();  // ✅ Enable rate limiting middleware
 
-app.MapApiEndpoints();
+app.MapEndpoints();
 app.Run();
 ```
 

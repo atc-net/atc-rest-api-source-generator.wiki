@@ -228,7 +228,7 @@ public static IServiceCollection AddApiOutputCaching(this IServiceCollection ser
 ```csharp
 builder.Services.AddApiOutputCaching();
 app.UseOutputCache();
-app.MapApiEndpoints();
+app.MapEndpoints();
 ```
 
 ### 🔀 HybridCache

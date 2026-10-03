@@ -292,7 +292,7 @@ var app = builder.Build();
 app.MapMyApiWebhooks();
 
 // Map regular API endpoints
-app.MapApiEndpoints();
+app.MapEndpoints();
 
 app.Run();
 ```

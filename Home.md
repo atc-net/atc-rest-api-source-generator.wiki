@@ -76,7 +76,7 @@ Generated code includes:
 - 📦 **Models** - C# records with validation attributes
 - 🎯 **Handler Interfaces** - `IListPetsHandler`, `ICreatePetHandler`, etc.
 - 🛣️ **Endpoints** - Minimal API `MapGet`, `MapPost`, etc.
-- 💉 **DI Extensions** - `AddApiHandlersFromDomain()`, `MapApiEndpoints()`
+- 💉 **DI Extensions** - `AddApiHandlersFromDomain()`, `MapEndpoints()`
 
 > 💡 **Tip**: Use the CLI tool to scaffold complete projects automatically!
 >
