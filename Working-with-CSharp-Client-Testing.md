@@ -351,8 +351,9 @@ handler.Request(0).GetPath().Should().Be("/foos");
 |--------|-------------|
 | `new FakeHttpMessageHandler(params Func<HttpResponseMessage>[])` | Queue of responses, replayed in order |
 | `FromRequests(params Func<HttpRequestMessage, HttpResponseMessage>[])` | Queue where each response can inspect the incoming request |
-| `RespondTo(string pathSuffix, Func<HttpResponseMessage>)` | Route a response by path - chainable, ideal for multi-call flows |
-| `Requests` | Every recorded `HttpRequestMessage` |
+| `RespondTo(string pathSuffix, Func<HttpResponseMessage>)` | Route a response by path, whatever the method - chainable, ideal for multi-call flows |
+| `RespondTo(HttpMethod method, string pathSuffix, Func<HttpResponseMessage>)` | Route a response by method and path; wins over a path-only route |
+| `Requests` | Every recorded `HttpRequestMessage` (a snapshot; concurrent requests are all recorded) |
 | `Request(int index)` | Indexed accessor with a helpful failure message |
 | `ResponseGate` | Awaited before answering - lets a test hold a request open |
 | `CreateClient(string baseAddress = "https://localhost")` | An `HttpClient` bound to this handler |
@@ -379,7 +380,13 @@ HttpResponseMessageFactory.NoContent();                                    // 20
 HttpResponseMessageFactory.ProblemDetails(
 	HttpStatusCode.BadRequest,
 	title: "Validation failed",
-	detail: "'id' must be greater than zero");                             // RFC 7807
+	detail: "'id' must be greater than zero");                             // RFC 9457, problem+json
+HttpResponseMessageFactory.ValidationProblem(
+	new Dictionary<string, string[]> { ["name"] = ["The name is required."] }); // 400 with errors, as the validation filter answers
+HttpResponseMessageFactory.Xml("<pet><name>Fido</name></pet>");           // application/xml
+HttpResponseMessageFactory.ProblemXml(HttpStatusCode.NotFound, detail: "No pet 7"); // application/problem+xml
+HttpResponseMessageFactory.File(bytes, "application/pdf", "report.pdf");   // a download with its file name
+HttpResponseMessageFactory.ServerSentEvents(new[] { item1, item2 });       // text/event-stream, one data: event per item
 ```
 
 > 💡 `RawJson` is how you reproduce payloads a strongly typed model cannot express - an unexpected `null`, an extra property, or a field the real API returns in the wrong shape.
@@ -416,6 +423,8 @@ var model = await request.ReadBodyAsAsync<CreateFooRequest>();
 ```
 
 > 💡 `GetHeader` falls back to `Content.Headers`, so `Content-Type` and friends resolve too. All helpers return values rather than asserting, so they work with any assertion library.
+>
+> 💡 Generated clients dispose the request after sending it. `FakeHttpMessageHandler` keeps each body as it was sent, so `ReadBodyAsync` / `ReadBodyAsAsync` work on a recorded request afterwards.
 
 ### `TypedClient` transport test ✅
 
