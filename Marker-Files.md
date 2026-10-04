@@ -22,7 +22,7 @@ Configuration for server-side code generation including models, parameters, resu
 |-----------------------------------------------|-----------|------------|--------------------------------------------------------------------------------------------------|
 | `generate`                                    | `boolean` | `true`     | Enable/disable code generation                                                                   |
 | `validateSpecificationStrategy`               | `enum`    | `"Strict"` | OpenAPI specification validation level (see [Validation Strategies](#-validation-strategies))    |
-| `includeDeprecated`                           | `boolean` | `false`    | Include deprecated operations and schemas in generated code                                      |
+| `includeDeprecated`                           | `boolean` | `false`    | Include deprecated operations and schemas in generated code; deprecated schemas and properties are `[Obsolete]` |
 | `namespace`                                   | `string?` | `null`     | Custom namespace prefix (`null` = auto-detect from project name)                                 |
 | `useServersBasePath`                          | `boolean` | `true`     | Extract base path from OpenAPI `servers[0].url` and prepend to routes (e.g., `/api/v1/accounts`) |
 | `removeNamespaceGroupSeparatorInGlobalUsings` | `boolean` | `false`    | Remove blank lines between namespace groups in generated GlobalUsings.cs                         |
@@ -174,7 +174,7 @@ Configuration for client-side code generation including HTTP client and models.
 |-----------------------------------------------|-----------|------------|-------------------------------------------------------------------------------------------------------------|
 | `generate`                                    | `boolean` | `true`     | Enable/disable code generation                                                                              |
 | `validateSpecificationStrategy`               | `enum`    | `"Strict"` | OpenAPI specification validation level (see [Validation Strategies](#-validation-strategies))               |
-| `includeDeprecated`                           | `boolean` | `false`    | Include deprecated operations and schemas in generated code                                                 |
+| `includeDeprecated`                           | `boolean` | `false`    | Include deprecated operations and schemas in generated code; deprecated operations, parameters, schemas and properties are `[Obsolete]` |
 | `namespace`                                   | `string?` | `null`     | Custom namespace prefix (`null` = auto-detect from project name)                                            |
 | `useServersBasePath`                          | `boolean` | `true`     | Extract base path from OpenAPI `servers[0].url` and prepend to HTTP request URLs (e.g., `/api/v1/accounts`) |
 | `removeNamespaceGroupSeparatorInGlobalUsings` | `boolean` | `false`    | Remove blank lines between namespace groups in generated GlobalUsings.cs                                    |

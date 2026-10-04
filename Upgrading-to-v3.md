@@ -103,7 +103,7 @@ Atc.Rest.MinimalApi), add the two lines yourself - see [[Working with Error Resp
 
 **Nullable and alias component schemas.** A component declared with the OpenAPI 3.1 type array - `type: [object, 'null']`, `[string, 'null']` with `enum`, `[array, 'null']` - is generated like its non-null form, and a property that references it is nullable (v2 generated nothing for it, and the models that referenced it did not compile). A `null` entry in an `enum` list is not a member. A property that references a component which only names an array or a primitive (`TagList: array of string`, `ExternalId: string/uuid`) takes that type itself - `List<string>`, `Guid` (v2 referenced a type that was never generated).
 
-**Property descriptions are documentation; deprecated models are `[Obsolete]`.** A property's `description` is now the record's `<param>` doc for it (IntelliSense shows it; once one property of a record has a description, the others get a plain line). A property marked `deprecated: true` - and a schema marked `deprecated: true` that is generated with `includeDeprecated` - is `[Obsolete("Deprecated in the OpenAPI specification.")]`. *Action:* code that still uses a deprecated property gets warning CS0618; with `TreatWarningsAsErrors` that fails the build until you move off the property or suppress CS0618 where you use it.
+**Property descriptions are documentation; deprecated models are `[Obsolete]`.** A property's `description` is now the record's `<param>` doc for it (IntelliSense shows it; once one property of a record has a description, the others get a plain line, and the docs follow the parameter order). A property marked `deprecated: true` - and a schema marked `deprecated: true` that is generated with `includeDeprecated` - is `[Obsolete("Deprecated in the OpenAPI specification.")]`. A deprecated property is declared in the record's body (`public string? Nickname { get; init; } = Nickname;`): the compiler does not warn on `[property: Obsolete]` of a positional parameter in the same compilation. The generated code uses these members itself, so the generated files of a specification that marks anything deprecated carry `#pragma warning disable CS0618` - your own files do not. *Action:* code that still uses a deprecated property gets warning CS0618; with `TreatWarningsAsErrors` that fails the build until you move off the property or suppress CS0618 where you use it.
 
 **Component schemas no operation uses are generated.** v2 left out a schema under `components` that no operation or webhook referred to (the old CLI generated it), so types kept for events or messages went missing. v3 generates them in the shared `{root}.Generated.Models` namespace, with the schemas they refer to - a model that one area and such a schema both use moves from the area's namespace to the shared one. *Action:* nothing, unless you declared a type of the same name yourself; a hand-written file that names a model which moved needs `using {root}.Generated.Models;`.
 
@@ -235,6 +235,11 @@ To keep a property non-nullable, list it in `required` or give it a `default` - 
   `IsSuccess` stays 2xx-only.
 - **`TypedClient`** returns the body of an operation's only 2xx whatever it is (v2 only read 200/201: a 202-only
   `CreateExportAsync` returned `Task`, now `Task<ExportJob>`).
+- **Deprecated operations and parameters are `[Obsolete]`** (generated with `includeDeprecated`): a deprecated
+  operation's `TypedClient` method (interface and class) and its `EndpointPerOperation` endpoint interface and class,
+  and a deprecated parameter's property on the client's parameters record. *Action:* code that calls them gets
+  warning CS0618. The server is not marked: it still implements a deprecated operation and binds a deprecated
+  parameter, and an `[Obsolete]` handler interface would warn every implementation.
 
 ---
 
