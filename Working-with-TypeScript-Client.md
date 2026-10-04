@@ -238,6 +238,18 @@ missing value means, as in the C# clients. When an optional argument comes befor
 position and takes `undefined` explicitly — `listItems(query: { limit?: number } | undefined, headers: { 'x-tenant': string })`
 is called as `listItems(undefined, { 'x-tenant': 't-1' })`.
 
+**Cancellation.** Every method takes an `AbortSignal` as its last argument. Aborting it cancels the request, so the
+server sees the cancellation too, not just the caller:
+
+```typescript
+const controller = new AbortController();
+const pending = api.accounts.getAccount('abc-123', controller.signal);
+controller.abort(); // pending rejects with an AbortError (a CanceledError with Axios)
+```
+
+The React Query hooks pass React Query's own signal, so you don't have to. If an operation has a parameter called
+`signal`, the cancellation parameter is named `abortSignal` instead.
+
 ## 🎯 ApiResult Pattern
 
 Each client method returns a **per-operation discriminated union** whose arms match the responses the server can actually produce: the codes the OpenAPI spec declares, plus the ones the generated server adds on its own. The generic `ApiResult<T>` exists too (used by `request()` internally) and carries every standard arm; the per-op alias narrows it down to only what's reachable.
@@ -398,6 +410,7 @@ atc-rest-api-gen generate client-typescript -s api.yaml -o ./src/api --hooks Rea
 
 Each API segment gets a hook file with:
 - **Query key factory** for cache management — includes path **and** query params so cached entries fan out per filter combination
+- **Query options factory** (`<segment>Queries`) — the `queryOptions` of every read, for loaders and prefetching (see [Query Options Factories](#query-options-factories))
 - **`useQuery` hooks** for GET operations (or `useSuspenseQuery` under `--hooks-mode Suspense`)
 - **`useMutation` hooks** for POST/PUT/PATCH/DELETE with automatic cache invalidation
 - **`useXxxStream` hooks** for `x-return-async-enumerable` operations (see [Streaming hooks](#-streaming-hooks))
@@ -462,6 +475,32 @@ queryClient.invalidateQueries({ queryKey: accountsKeys.all });
 queryClient.invalidateQueries({ queryKey: accountsKeys.detail('abc-123') });
 ```
 
+### Query Options Factories
+
+Each hook file also exports `<segment>Queries`, which holds the TanStack v5 `queryOptions` of every read
+(`infiniteQueryOptions` for a [paginated read](#%EF%B8%8F-infinite-hooks-for-paginated-reads)). The hooks are built
+on them. You can use them directly wherever there is no hook, such as a route loader, server rendering or a prefetch
+on hover:
+
+```typescript
+import { accountsQueries } from './api/hooks/useAccounts';
+
+// A route loader: fetch before the page renders, from the cache when it is fresh
+await queryClient.ensureQueryData(accountsQueries.getAccount(api, accountId));
+
+// Prefetch on hover
+queryClient.prefetchQuery(accountsQueries.listAccounts(api, { limit: 10 }));
+
+// Or in a component with your own options
+const { data } = useQuery({ ...accountsQueries.getAccount(api, accountId), staleTime: 60_000 });
+```
+
+Each factory takes the `ApiService` first, then the same arguments as the hook. A factory sets the query key, the
+query function and `retry: false` (the client already retries as the specification says). Its query function hands
+React Query's `AbortSignal` to the client. So a query React Query cancels stops its HTTP request, too. That happens
+when the last component using it unmounts, when a newer fetch replaces it, or when you call
+`queryClient.cancelQueries`.
+
 ## 🔄 SWR Hooks
 
 The `--hooks Swr` flag generates [SWR](https://swr.vercel.app/) hooks as an alternative to React Query.
@@ -501,6 +540,10 @@ export function useGetPetById(petId: string, query?: { expand?: boolean }, confi
 
 > ⚠️ Errors are the client's own `ApiError` (`ValidationError` for a 400), so `error.detail`, `error.body` and
 > `error.errors` are available in `useSWR(...).error` and in a mutation's `onError`.
+
+> ℹ️ SWR gives its fetcher no `AbortSignal`, so a SWR read runs to the end even after its component unmounts. SWR
+> discards the answer, but the server still does the work. If a read is expensive, use the React Query hooks, or call
+> the client yourself with an `AbortController`.
 
 ### Setup — Wrap Your App
 

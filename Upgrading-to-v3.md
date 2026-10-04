@@ -279,6 +279,8 @@ To keep a property non-nullable, list it in `required` or give it a `default` - 
 | Cookie and querystring parameters compile with the `Original` and `PascalCase` naming strategies (v2 read them under camelCase names that did not exist) | nothing |
 | React Query infinite hooks take an `options` parameter (everything but `queryKey`, `queryFn`, `initialPageParam`, `getNextPageParam`), like the query hooks | nothing |
 | Query-key names are unique per segment (`listAccounts` and `list` used to both be `list`, `allAccounts` became `all` - duplicate keys that did not compile) | only for specs that hit the collision: the second key is the method name (`accountsKeys.allAccounts()`) |
+| **Every client method takes an `AbortSignal` last** (v2: only streams), and the React Query hooks pass React Query's signal. A query React Query cancels now stops its request; in v2 it ran to the end. That happens when the last component using the query unmounts, a newer fetch replaces it, or `cancelQueries` runs. SWR has no signal to pass | nothing - the signal is an optional last argument |
+| React Query: each hook file exports `<segment>Queries`, the `queryOptions` / `infiniteQueryOptions` of every read (for `prefetchQuery`, `ensureQueryData`, route loaders), and the hooks are built on it - see [[Working with TypeScript Client]] | nothing |
 
 Regenerate the client (`atc-rest-api-gen generate client-typescript …`) and let `tsc` show the switches to update.
 
