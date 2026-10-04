@@ -86,7 +86,7 @@ atc-rest-api-gen spec merge -s <PATH> -o <PATH> [options]
 | `--strategy <STRATEGY>`      | Duplicates: `ErrorOnDuplicate` (default), `MergeIfIdentical`, `AppendUnique`, `FirstWins`, `LastWins`   |
 | `--format <FORMAT>`          | `yaml` (default) or `json`                                                                              |
 | `--validate`                 | Validate the merged specification                                                                       |
-| `--preview`                  | Show the merged output without writing the file                                                         |
+| `--dry-run`                  | Show the merged output without writing the file (alias `--preview`)                                     |
 
 **📝 Examples:**
 
@@ -94,7 +94,7 @@ atc-rest-api-gen spec merge -s <PATH> -o <PATH> [options]
 atc-rest-api-gen spec merge -s api.yaml -o merged.yaml
 atc-rest-api-gen spec merge -s api.yaml -o merged.yaml --validate
 atc-rest-api-gen spec merge --files api.yaml,api_Users.yaml,api_Orders.yaml -o merged.yaml
-atc-rest-api-gen spec merge -s api.yaml --preview
+atc-rest-api-gen spec merge -s api.yaml --dry-run
 ```
 
 ### ✂️ spec split
@@ -115,7 +115,7 @@ atc-rest-api-gen spec split -s <PATH> -o <PATH> [options]
 | `--extract-common`           | Put schemas used by several parts in a `{Base}_Common.yaml` file (the default)        |
 | `--no-extract-common`        | Keep schemas used by several parts in the base file                                   |
 | `--min-operations <N>`       | Minimum operations per part file; smaller groups go to an `Other` part (default `2`)   |
-| `--preview`                  | Show the split without writing files                                                  |
+| `--dry-run`                  | Show the split without writing files (alias `--preview`)                              |
 
 **📝 Examples:**
 
@@ -123,7 +123,7 @@ atc-rest-api-gen spec split -s <PATH> -o <PATH> [options]
 atc-rest-api-gen spec split -s api.yaml -o ./parts
 atc-rest-api-gen spec split -s api.yaml -o ./parts --strategy ByPathSegment
 atc-rest-api-gen spec split -s api.yaml -o ./parts --no-extract-common
-atc-rest-api-gen spec split -s api.yaml --preview
+atc-rest-api-gen spec split -s api.yaml --dry-run
 ```
 
 ---
@@ -337,7 +337,6 @@ atc-rest-api-gen generate client-typescript -s <PATH> -o <PATH> [options]
 
 | Option                 | Description                                                             | Default     |
 |------------------------|-------------------------------------------------------------------------|-------------|
-| `--options <PATH>`     | Path to `ApiGeneratorOptions.json` (auto-discovered if not specified)   |             |
 | `--enum-style <STYLE>` | Enum generation style: `Union` or `Enum`                               | `Union`     |
 | `--enum-runtime-values` | For Union enums, also emit a runtime `{EnumName}Values` const array (`as const`) | |
 | `--client-type <TYPE>` | HTTP client library: `Fetch` or `Axios`                                | `Fetch`     |
@@ -355,7 +354,6 @@ atc-rest-api-gen generate client-typescript -s <PATH> -o <PATH> [options]
 | `--package-version`    | Override package version                                                | `0.1.0`     |
 | `--no-strict`          | Only the OpenAPI parser's errors and structural checks, not the ATC rules|             |
 | `--include-deprecated` | Include deprecated operations and schemas in generated code             |             |
-| `--report`             | Generate a `.generation-report.md` file in the output directory         |             |
 | `--dry-run`            | Preview what would be generated without writing any files               |             |
 | `--watch`              | Watch the spec file for changes and re-generate automatically           |             |
 
@@ -529,7 +527,7 @@ atc-rest-api-gen migrate execute -s <PATH> [--solution <PATH>] [options]
 |-------------------------|--------------------------------------------------------|
 | `-s, --specification <PATH>` | **(Required)** Path to OpenAPI specification file |
 | `--solution <PATH>` | Solution file (.sln/.slnx) or its directory. Default: the nearest folder with a .sln/.slnx above the specification, then above the current directory |
-| `--dry-run`             | Preview changes without executing                      |
+| `--dry-run`             | Preview changes without executing (alias `--preview`)  |
 | `--force`               | Skip confirmation prompts                              |
 | `--client-project-suffix <SUFFIX>` | Client project suffix. Default `ApiClient`; use `Api.Client` for dot-separated names |
 | `--http-client-name <NAME>` | The `httpClientName` written to the client marker file (HttpClientFactory registration) |
@@ -614,8 +612,16 @@ This ensures a **single source of truth** - the YAML specification exists in exa
 
 ---
 
-## 🔢 Exit Codes
+## 🧭 General Behaviour
 
+- An option a command does not have is an error (`Unknown option`), so a mistyped flag cannot be ignored silently.
+- Every command that can preview takes `--dry-run`; `spec merge`, `spec split` and `migrate execute` also accept `--preview`.
+- At start-up the CLI checks NuGet for a newer version of itself. Set `ATC_REST_API_GEN_NO_UPDATE_CHECK=1` to skip it; it is also skipped when `CI=true` (set by GitHub Actions, Azure Pipelines and most CI systems).
+- When NuGet cannot be reached, a scaffolded project references the generator version equal to the CLI's own version (they are released together), and only stable versions are ever picked from NuGet.
+
+---
+
+## 🔢 Exit Codes
 | Code | Description                                       |
 |------|---------------------------------------------------|
 | `0`  | ✅ Success                                        |

@@ -363,6 +363,8 @@ The `clientGranularity` property controls **how many client classes** are genera
 | Parameter records | `{root}.Generated.{Area}.Client`  | `{root}.Generated`           |
 | Models            | `{root}.Generated.{Area}.Models`  | `{root}.Generated.Models`    |
 
+A model used by more than one area, by a webhook only, or by no operation at all (a component schema kept for events or messages) is generated once in `{root}.Generated.Models`, together with every schema it refers to. The server lays out its models the same way.
+
 **Client type naming:**
 
 | `clientName` | `clientSuffix` | Resulting type name                                        |

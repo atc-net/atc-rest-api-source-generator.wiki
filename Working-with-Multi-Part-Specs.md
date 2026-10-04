@@ -51,7 +51,7 @@ files are written in the specification's own OpenAPI version.
 
 | Option | Description |
 |--------|-------------|
-| `--preview` | show the split without writing files |
+| `--dry-run` (or `--preview`) | show the split without writing files |
 | `--extract-common` / `--no-extract-common` | schemas several parts share go to `MyApi_Common.yaml` (default) / stay in the base file |
 | `--min-operations <N>` | groups with fewer than N operations (default 2) are put together in an `Other` part; a single small group keeps its name |
 

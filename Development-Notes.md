@@ -380,6 +380,21 @@ dotnet run --project sample/PetStoreSimple/PetStoreSimple.Aspire/PetStoreSimple.
 dotnet run --project sample/Showcase/Showcase.Aspire/Showcase.Aspire.csproj
 ```
 
+### ⏱️ Benchmarks
+
+`benchmark/Atc.Rest.Api.Generator.Benchmarks` (BenchmarkDotNet) measures each generator (server, client, domain) on the Showcase and PetStoreFull specifications: a cold run (a new generator driver, as on the first build) and an incremental run (the same driver after an unrelated C# edit, as on a keystroke in the IDE), with allocations. Run it before and after a performance change and put both numbers in the commit:
+
+```bash
+dotnet run -c Release --project benchmark/Atc.Rest.Api.Generator.Benchmarks -- --filter "*"
+
+# A quicker, less precise run
+dotnet run -c Release --project benchmark/Atc.Rest.Api.Generator.Benchmarks -- --filter "*" --job short
+```
+
+### 🤖 Continuous Integration
+
+`.github/workflows/build.yml` builds on Linux, macOS and Windows; runs every test project (the Integration category included) on Linux and Windows with coverage (`test-results-*` artifacts: TRX and Cobertura); writes the test-suite report (`test-suite-report` artifact); runs the Playwright tests of the Showcase apps (`playwright-report` artifact); and builds two samples on every OS.
+
 ### 🧹 Clean Build
 
 ```bash

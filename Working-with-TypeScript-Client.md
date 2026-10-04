@@ -18,7 +18,6 @@ atc-rest-api-gen generate client-typescript -s api.yaml -o ./src/api
 |------------------------|-------------------------------------------------------------------|-------------|
 | `-s`, `--specification` | Path to the OpenAPI specification file (YAML or JSON)            | Required    |
 | `-o`, `--output`        | Output directory for generated TypeScript files                  | Required    |
-| `--options`             | Accepted but not used: the TypeScript generator reads no options file |             |
 | `--enum-style`           | Enum generation style: `Union` or `Enum`                         | `Union`     |
 | `--enum-runtime-values`  | For Union enums, also emit a runtime `{EnumName}Values` const array (`as const`) | |
 | `--client-type`          | HTTP client library: `Fetch` or `Axios`                          | `Fetch`     |
@@ -36,7 +35,6 @@ atc-rest-api-gen generate client-typescript -s api.yaml -o ./src/api
 | `--package-version`      | Override package version                                          | `0.1.0`     |
 | `--no-strict`            | Only the OpenAPI parser's checks, not the ATC rules           |             |
 | `--include-deprecated`   | Include deprecated operations and schemas                        |             |
-| `--report`               | Generate a `.generation-report.md` file in the output directory  |             |
 | `--dry-run`              | Preview what would be generated without writing any files        |             |
 | `--watch`                | Watch the spec file for changes and re-generate automatically    |             |
 
