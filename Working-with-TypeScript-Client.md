@@ -1174,11 +1174,12 @@ By default, `date` and `date-time` properties are mapped to `string`. With `--co
 atc-rest-api-gen generate client-typescript -s api.yaml -o ./src/api --convert-dates
 ```
 
-The generated `ApiClient` emits `dateReviver`/`dateReplacer` functions that automatically:
-- Convert ISO 8601 strings to `Date` objects on response parsing
-- Convert `Date` objects back to ISO 8601 strings on request serialization
+Exactly the values the specification declares `format: date` or `format: date-time` are converted - model properties, array items, dictionary values, a bare date as a body or response - through the shapes in `helpers/wireNames.ts`:
+- From the wire: the string becomes a `Date` (a value that is no valid date stays the string).
+- To the wire: a `Date` is written as `yyyy-MM-dd` for `format: date` (its UTC date) and as ISO 8601 for `format: date-time`.
+- A plain `string` property stays a string even when its value looks like a date, so the runtime always matches the generated types.
 
-This works for both Fetch and Axios client variants, including streaming items.
+This works for both Fetch and Axios clients, for responses, request bodies, declared error bodies and streaming items. Query and path parameters typed `Date` are sent as ISO 8601 text.
 
 ## 🛡️ Zod Schema Generation
 

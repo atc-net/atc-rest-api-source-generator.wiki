@@ -328,6 +328,7 @@ file, and an XML body of a component model is a model. The full picture is on [[
 | `helpers/download.ts` → `getDownloadFileName(result.response)` reads `Content-Disposition` (`filename*` first) | in browsers, expose `Content-Disposition` through CORS |
 | New: XML models - `helpers/xml.ts` reads and writes them by the specification, and reads `application/problem+xml` and declared XML error models into the error arms (`result.response` is the server's response); Node needs `setXmlParser(() => new DOMParser())` from e.g. `@xmldom/xmldom` | Node consumers of a specification with XML |
 | **Zod + `--convert-dates`:** a `date-time` validates as `z.coerce.date()` (v2: every response with a date-time failed with `schemaMismatch` when both options were on) | nothing - those responses now validate |
+| **`--convert-dates` converts the declared dates only.** v2 turned every string that looked like a date-time into a `Date` (a free-text field included), left `format: date` values as strings although they were typed `Date`, and typed an array of date-times `string[]`. v3 converts exactly the values declared `date` / `date-time` (array items too, typed `Date[]`) and writes a `format: date` as `yyyy-MM-dd` | a field that is not declared as a date stays a string |
 
 ---
 
