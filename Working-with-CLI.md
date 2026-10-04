@@ -548,11 +548,12 @@ atc-rest-api-gen migrate execute -s ./my-project/api.yaml --force
 **📦 What Migration Does:**
 
 1. Creates marker files (`.atc-rest-api-server`, `.atc-rest-api-client`, `.atc-rest-api-server-handlers`)
-2. Updates project files with source generator package reference
+2. Updates project files with the source generator package reference - with Central Package Management (`Directory.Packages.props`) the references stay versionless and the versions go to the props file
 3. Renames projects (`*.Api.Generated` → `*.Api.Contracts`, `*.ApiClient.Generated` → `*.ApiClient`)
-4. Deletes old generated code folders (`Contracts/`, `Endpoints/`, etc.)
-5. Updates namespace references in `GlobalUsings.cs`
+4. Deletes the old generated code (files with the old generator's header); hand-written files found there are kept and listed
+5. Rewrites the old contracts namespaces (`{Project}.Api.Generated.Contracts[.{Segment}]`) in **every** project of the solution: a `using` of a segment becomes the namespaces it has now (`.Models`, `.Handlers`, `.Parameters`, `.Results`), a qualified type goes to the namespace of its kind. Your own namespaces in the old project (`…Api.Generated.Extensions`) are left alone
 6. Migrates parameter names in handler implementations
+7. Lists, for you to review: the packages the source generator makes obsolete (`Atc.Rest.Extended`) with the dependencies they brought in, and code written for the old call shapes - a factory called with an argument it no longer takes or a string where it takes a model, a property used in its old casing
 
 ---
 

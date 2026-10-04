@@ -189,15 +189,43 @@ From ApiClient (formerly ApiClient.Generated):
 
 ### 📦 Namespace Updates
 
+The old generator kept models, handler interfaces, parameters and results of an area in one namespace
+(`MyProject.Api.Generated.Contracts.Accounts`); the source generator splits them by kind. Every C# file of the
+solution (outside `bin`/`obj`) is rewritten from the specification:
+
 ```csharp
 // Before
-global using MyProject.Api.Generated.Accounts.Handlers;
-global using MyProject.Api.Generated.Accounts.Results;
+global using MyProject.Api.Generated.Contracts.Accounts;
+var account = new MyProject.Api.Generated.Contracts.Accounts.Account(...);
+var shared = new Api.Generated.Contracts.Address(...);   // relative, inside namespace MyProject
 
-// After
+// After - only the namespaces the area has
 global using MyProject.Api.Contracts.Generated.Accounts.Handlers;
+global using MyProject.Api.Contracts.Generated.Accounts.Models;
+global using MyProject.Api.Contracts.Generated.Accounts.Parameters;
 global using MyProject.Api.Contracts.Generated.Accounts.Results;
+var account = new MyProject.Api.Contracts.Generated.Accounts.Models.Account(...);
+var shared = new Api.Contracts.Generated.Models.Address(...);   // still relative
 ```
+
+- A model used by several areas (or by none) is in `…Generated.Models`; a specification with a single area has no
+  area in its namespaces at all.
+- A namespace of your own inside the old project (`MyProject.Api.Generated.Extensions`) is left as it is.
+- A test project gets only the namespaces its code used, so no type becomes ambiguous with another project's.
+
+### 📦 Packages
+
+- With Central Package Management (`Directory.Packages.props` with `ManagePackageVersionsCentrally`) the projects get
+  versionless references and the versions go to the props file; an existing reference is never added twice.
+- `Atc.Rest.Extended` is obsolete with the source generator. The summary lists it with the packages it brought in
+  (read from the NuGet cache) - keep those as direct references if your host uses them (telemetry, API versioning).
+
+### 🔎 Review List
+
+The summary ends with a best-effort list, file and line per occurrence, of code written for the old generator's
+shapes: a result factory called with an argument it no longer takes (a success declared without content), a string
+where a factory takes the declared error model, and a property used in the specification's casing (now PascalCase).
+These are reported, not changed.
 
 ### 🔀 Parameter Name Migration
 
