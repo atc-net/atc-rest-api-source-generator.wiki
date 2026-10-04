@@ -50,6 +50,7 @@ Rules related to code generation errors and warnings.
 | ATC_API_GEN011 | ❌ Error   | Contracts namespace cannot be auto-detected — multiple sibling `.atc-rest-api-server` markers exist and none match the `<X>.Domain ↔ <X>.Contracts` directory-name convention. Set `contractsNamespace` explicitly in `.atc-rest-api-server-handlers`. |
 | ATC_API_GEN012 | ⚠️ Warning | A hand-written handler shadows a leftover scaffolded stub of the same name; the user handler is registered — delete the stub |
 | ATC_API_GEN013 | ⚠️ Warning | Marker file could not be parsed; default configuration was used — fix the JSON to apply your settings |
+| ATC_API_GEN014 | ⚠️ Warning | A marker file has a setting the generator does not have, or a value a setting does not know (named in the message with the value used instead) — the [schema](Marker-Files#-editor-support-and-checks) lists every setting and value |
 
 ---
 

@@ -49,6 +49,7 @@ This is what `options create` writes:
 
 ```json
 {
+  "$schema": "https://raw.githubusercontent.com/atc-net/atc-rest-api-source-generator/main/schemas/atc-rest-api-gen-options.schema.json",
   "general": {
     "validateSpecificationStrategy": "Strict",
     "includeDeprecated": false,
@@ -92,6 +93,9 @@ This is what `options create` writes:
 
 Settings that have no value (`server.namespace`, `client.namespace`, `client.clientName` and the project names and
 namespaces under `scaffolding`) are left out; add them when you need them.
+
+The `$schema` line gives completion and validation in the editor (every setting with its description, default and
+values); `options validate` accepts it.
 
 ---
 

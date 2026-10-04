@@ -339,6 +339,18 @@ file, and an XML body of a component model is a model. The full picture is on [[
 
 ---
 
+## 📁 Marker files
+
+| Change | Impact |
+|---|---|
+| **A misspelled setting or an unknown value is a warning.** v2 ignored a property the marker does not have (`clientSufix`) and read an unknown value (`"validateSpecificationStrategy": "Minimal"`) as a fallback without a word; v3 reports each as `ATC_API_GEN014`, naming the setting and the value that is used instead | a build with warnings as errors stops until the marker is fixed |
+| `multiPartConfiguration.pathsMergeStrategy` (and the schemas and parameters strategies) are read by name (`"LastWins"`, `"last-wins"`). v2 failed on any name, reported `ATC_API_GEN013` and used the defaults for **every** setting of the marker | a marker that set a merge strategy now gets all its settings |
+| A setting with a fixed set of values reads a number, `null`, an object or an array as its fallback (and reports it) instead of failing the whole marker | nothing |
+| Each marker can reference its JSON schema with `$schema` (the CLI writes it): completion and validation in the editor - see [Editor support](Marker-Files#-editor-support-and-checks) | optional: add `$schema` to existing markers |
+| `migrate execute` writes `"validateSpecificationStrategy": "Standard"` for a non-strict old configuration (v2 wrote `"Default"`, which the build read as standard) | nothing |
+
+---
+
 ## 🛠️ CLI: `spec split`, `spec merge` and the options file
 
 | Change | Impact |
@@ -353,6 +365,7 @@ file, and an XML body of a component model is a model. The full picture is on [[
 | `migrate execute` rewrites the old contracts namespaces in every project by the kind of type (v2: three projects, one shape, `X.X.` prefixes and `Models.Models`), keeps your own namespaces of the old project, respects Central Package Management, and lists obsolete packages and code written for the old call shapes | review the summary's lists |
 | **`ApiGeneratorOptions.json` is used in full.** `generate server` and `generate client` now use `server.namespace`, `client.namespace` and every `scaffolding` project name, namespace and `aspire` from the file (v2 used only the matching flags), and `--host-namespace` sets the host project's `RootNamespace` (v2 ignored it) | check that the values in your file are the ones you want; see [[Working with Configuration]] |
 | An options file that is not valid JSON or has an unknown enum value stops `generate server` and `generate client` with an error naming the file (v2 used the defaults silently); `options validate` warns about unknown properties | fix the file; `options validate` shows what is wrong |
+| `options create` writes `$schema` first, so an editor completes and checks the file (`atc-rest-api-gen-options.schema.json`); `options validate` accepts it | nothing |
 | `scaffolding.testFramework` and `scaffolding.removeNamespaceGroupSeparatorInGlobalUsings` were removed - neither had an effect | use `general.removeNamespaceGroupSeparatorInGlobalUsings`; `options validate` lists the old names as unknown |
 | **Unknown options are errors.** v2 ignored an option a command does not have, so a mistyped flag did nothing; v3 stops with `Unknown option` | fix the flag; remove `client-typescript --options` / `--report` and `migrate execute --verbose`, which never had an effect and are gone |
 | `spec merge` and `spec split` take `--dry-run` like `migrate execute` and `generate client-typescript` (`--preview` still works everywhere it did, and `migrate execute` accepts it too) | nothing |
@@ -449,3 +462,5 @@ Better than restoring: throw a domain exception mapped with `MapException`, or r
 9. Browser clients that need a download's file name: expose `Content-Disposition` in the API's CORS policy.
 10. Properties and parameters declared `format: date` are `DateOnly` now: fix the code that built or read them as
     `DateTimeOffset`, and tell API consumers the wire value is `yyyy-MM-dd`.
+11. Fix every `ATC_API_GEN014` warning: a marker setting the generator does not have, or a value it does not
+    know ([marker files](#-marker-files)).

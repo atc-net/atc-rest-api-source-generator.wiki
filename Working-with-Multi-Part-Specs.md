@@ -178,17 +178,22 @@ Configure how conflicts are handled in the marker file:
     "discovery": "auto",
     "pathsMergeStrategy": "ErrorOnDuplicate",
     "schemasMergeStrategy": "ErrorOnDuplicate",
-    "parametersMergeStrategy": "MergeIfIdentical",
-    "tagsMergeStrategy": "AppendUnique"
+    "parametersMergeStrategy": "MergeIfIdentical"
   }
 }
 ```
 
 | Strategy | Behavior |
 |----------|----------|
-| `ErrorOnDuplicate` | Fail if same path/schema defined in multiple parts |
-| `MergeIfIdentical` | Allow duplicates only if definitions are identical |
-| `AppendUnique` | Merge by appending unique entries |
+| `ErrorOnDuplicate` | Fail if the same path / schema / parameter is defined in more than one file (default for paths and schemas) |
+| `MergeIfIdentical` | Allow a duplicate only if the definitions are identical (default for parameters) |
+| `FirstWins` | Keep the first definition (the base file, then the parts in order) |
+| `LastWins` | Keep the last definition |
+| `AppendUnique` | Same as `FirstWins` for paths, schemas and parameters |
+
+The names are read ignoring case, and kebab-case works too (`last-wins`). A name the generator does not know is
+reported as `ATC_API_GEN014` and `ErrorOnDuplicate` is used. (Before 3.0 any name made the whole marker fall back
+to its defaults with `ATC_API_GEN013`.)
 
 ### Explicit Part Lists
 

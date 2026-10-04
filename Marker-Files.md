@@ -10,6 +10,29 @@ This page provides a complete reference for all marker file configuration option
 | [`.atc-rest-api-server-handlers`](#-server-handlers-atc-rest-api-server-handlers) | Handler implementation scaffolds                                   | Domain      |
 | [`.atc-rest-api-client`](#-client-contracts-atc-rest-api-client)                  | HTTP client generation                                             | Client apps |
 
+### 🧩 Editor support and checks
+
+Every marker file can name its JSON schema with `$schema` - the CLI writes it into the markers it creates:
+
+| Marker file | `$schema` |
+|---|---|
+| `.atc-rest-api-server` | `https://raw.githubusercontent.com/atc-net/atc-rest-api-source-generator/main/schemas/atc-rest-api-server.schema.json` |
+| `.atc-rest-api-server-handlers` | `https://raw.githubusercontent.com/atc-net/atc-rest-api-source-generator/main/schemas/atc-rest-api-server-handlers.schema.json` |
+| `.atc-rest-api-client` | `https://raw.githubusercontent.com/atc-net/atc-rest-api-source-generator/main/schemas/atc-rest-api-client.schema.json` |
+
+The schema lists every setting with its description and default, and every value a setting accepts, so the editor
+completes them and underlines a misspelled one. An editor uses it only for a file it treats as JSON:
+
+- name the marker with `.json` - `.atc-rest-api-server.json`, `.atc-rest-api-server-handlers.json`,
+  `.atc-rest-api-client.json` (the build reads both names; change the `AdditionalFiles` item in the project file
+  too), or
+- in VS Code, associate the names with JSON: `"files.associations": { ".atc-rest-api-*": "json" }`.
+
+The build checks the marker as well: a setting the generator does not have (`"clientSufix"`) or a value a setting
+does not know (`"validateSpecificationStrategy": "Minimal"`) is reported as `ATC_API_GEN014`, naming the setting and
+the value used instead - the marker is read leniently (setting names and values ignoring case), so without the
+warning a typo would change the generated code silently.
+
 ---
 
 ## 🖥️ Server Contracts (`.atc-rest-api-server`)
@@ -84,6 +107,7 @@ Configuration for server-side code generation including models, parameters, resu
 
 ```json
 {
+  "$schema": "https://raw.githubusercontent.com/atc-net/atc-rest-api-source-generator/main/schemas/atc-rest-api-server.schema.json",
   "generate": true,
   "validateSpecificationStrategy": "Standard",
   "includeDeprecated": false,
