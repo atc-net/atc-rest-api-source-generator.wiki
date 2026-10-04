@@ -343,9 +343,9 @@ file, and an XML body of a component model is a model. The full picture is on [[
 
 | Change | Impact |
 |---|---|
-| **A misspelled setting or an unknown value is a warning.** v2 ignored a property the marker does not have (`clientSufix`) and read an unknown value (`"validateSpecificationStrategy": "Minimal"`) as a fallback without a word; v3 reports each as `ATC_API_GEN014`, naming the setting and the value that is used instead | a build with warnings as errors stops until the marker is fixed |
+| **A misspelled setting or an unknown value is a warning.** v2 ignored a property the marker does not have (`clientSufix`) and read an unknown value (`"validateSpecificationStrategy": "Minimal"`) as a fallback without a word (`"Minimal"` meant `standard`, while leaving the setting out means `strict`); v3 reports each as `ATC_API_GEN014`, and an unknown value gives the setting its default, as if it were left out | a build with warnings as errors stops until the marker is fixed |
 | `multiPartConfiguration.pathsMergeStrategy` (and the schemas and parameters strategies) are read by name (`"LastWins"`, `"last-wins"`). v2 failed on any name, reported `ATC_API_GEN013` and used the defaults for **every** setting of the marker | a marker that set a merge strategy now gets all its settings |
-| A setting with a fixed set of values reads a number, `null`, an object or an array as its fallback (and reports it) instead of failing the whole marker | nothing |
+| A setting with a fixed set of values reads a number, `null`, an object or an array as its default (and reports it) instead of failing the whole marker | nothing |
 | Each marker can reference its JSON schema with `$schema` (the CLI writes it): completion and validation in the editor - see [Editor support](Marker-Files#-editor-support-and-checks) | optional: add `$schema` to existing markers |
 | `migrate execute` writes `"validateSpecificationStrategy": "Standard"` for a non-strict old configuration (v2 wrote `"Default"`, which the build read as standard) | nothing |
 

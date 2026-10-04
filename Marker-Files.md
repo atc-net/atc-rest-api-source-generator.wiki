@@ -30,7 +30,7 @@ completes them and underlines a misspelled one. An editor uses it only for a fil
 
 The build checks the marker as well: a setting the generator does not have (`"clientSufix"`) or a value a setting
 does not know (`"validateSpecificationStrategy": "Minimal"`) is reported as `ATC_API_GEN014`, naming the setting and
-the value used instead - the marker is read leniently (setting names and values ignoring case), so without the
+the value used instead (an unknown value gives the setting its default, as if it were left out) - the marker is read leniently (setting names and values ignoring case), so without the
 warning a typo would change the generated code silently.
 
 ---
