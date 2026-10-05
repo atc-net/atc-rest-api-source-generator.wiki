@@ -55,6 +55,7 @@ Rules related to code generation errors and warnings.
 | ATC_API_GEN016 | ❌ Error | An overlay cannot be applied: not valid YAML or JSON, an unsupported `overlay` version, a missing `info` or `actions`, an unknown field, a JSONPath that is not RFC 9535, a `copy` that does not select exactly one node, or an `update` that cannot be merged (the message names the file and `actions[n]`); nothing is generated |
 | ATC_API_GEN017 | ⚠️ Warning | An overlay action changes nothing - its `target` selects nothing. Usually the specification changed (a renamed path or schema) and the fix no longer applies |
 | ATC_API_GEN018 | ℹ️ Info | A file among the AdditionalFiles is an overlay, but the marker file does not list it, so it is not applied |
+| ATC_API_GEN019 | ⚠️ Warning | A handler scaffold cannot be written to disk (the output folder is a file, the path is too long, no access): it is still part of the build, but no file is created - check `generateHandlersOutput` and the folder |
 
 ---
 
@@ -116,7 +117,7 @@ Rules related to OpenAPI specification parsing and validation.
 
 | Rule ID        | Severity | Description                                                  |
 |----------------|----------|--------------------------------------------------------------|
-| ATC_API_VAL001 | ❌ Error | OpenAPI core parsing error from Microsoft.OpenApi library    |
+| ATC_API_VAL001 | ❌ Error | OpenAPI core parsing error from Microsoft.OpenApi library - also why a document does not parse (an unknown `openapi` version, an empty `$ref`), and a value of another kind where an object belongs (a schema or media type written as a string), which stops validation and generation |
 | ATC_API_VAL002 | ❌ Error | OpenAPI 2.0 (Swagger) not supported - must use OpenAPI 3.0.x |
 
 ---
