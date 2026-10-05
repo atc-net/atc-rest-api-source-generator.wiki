@@ -888,6 +888,10 @@ const result = await api.files.uploadMultiFilesAsFormData(
 );
 ```
 
+The Axios client names a `FormData` body `multipart/form-data` itself: axios then adds the boundary, and in a
+browser it drops the header so the browser sets it. Left to axios, its fetch adapter in Node labels the body
+`application/x-www-form-urlencoded`, which a server answers with 415.
+
 ### URL-encoded forms (application/x-www-form-urlencoded)
 
 A body declared as `application/x-www-form-urlencoded` takes the model, like a JSON body, and is sent as a
