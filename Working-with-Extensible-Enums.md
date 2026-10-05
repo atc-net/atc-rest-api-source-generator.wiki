@@ -65,7 +65,7 @@ Then the Contoso team ships a new server version that also sends `rebooting`:
 What happens in the v2 client:
 
 - **The whole response fails, not just the field.** `System.Text.Json` throws a `JsonException` while reading the
-  body, so the caller gets an error instead of the 50 devices it asked for - because *one* of them has a new
+  body (the EndpointPerOperation client passes it on as `RestClientDeserializationException`), so the caller gets an error instead of the 50 devices it asked for - because *one* of them has a new
   status. A stream (`IAsyncEnumerable<T>`) breaks halfway through.
 - **It happens in production, not in the build.** Nothing fails when the server ships; the clients break the moment
   the first new value is actually returned - often in an application nobody touched.
