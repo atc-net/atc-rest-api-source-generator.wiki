@@ -224,7 +224,8 @@ The source generator automatically merges part files during build — no manual 
 1. Generator detects `MyApi.yaml` as the base file
 2. Discovers `MyApi_*.yaml` part files in the same directory
 3. Merges paths, schemas, parameters, and tags
-4. Generates code from the merged document
+4. Applies the overlays the marker lists, to the merged document ([[Working with Overlays]])
+5. Generates code from the merged document
 
 > 💡 **Tip**: Run `spec merge` before committing to verify no merge conflicts.
 

@@ -379,6 +379,7 @@ file, and an XML body of a component model is a model. The full picture is on [[
 | Each marker can reference its JSON schema with `$schema` (the CLI writes it): completion and validation in the editor - see [Editor support](Marker-Files#-editor-support-and-checks) | optional: add `$schema` to existing markers |
 | `migrate execute` writes `"validateSpecificationStrategy": "Standard"` for a non-strict old configuration (v2 wrote `"Default"`, which the build read as standard) | nothing |
 | New client setting `extensibleEnums` (default `true`) - see [Extensible enums](#-extensible-enums-c-and-typescript-clients) | `false` keeps C# enums |
+| New setting `overlays` in every marker: OpenAPI Overlay files applied to the specification before it is validated and generated - see [[Working with Overlays]] | nothing - opt-in |
 
 ---
 

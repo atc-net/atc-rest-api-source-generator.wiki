@@ -53,12 +53,16 @@ atc-rest-api-gen spec validate --files <LIST> [--no-strict]
 | `--no-strict`                | Only the OpenAPI parser's errors and structural checks, not the ATC rules                      |
 | `--multi-part`               | Find the part files (`{Base}_*.yaml`) next to the specification and merge them before validating  |
 | `--files <LIST>`             | Comma-separated list of files to validate as one multi-part specification (no auto-discovery)     |
+| `--overlay <PATH>`           | An OpenAPI Overlay applied first, as the build does; repeat for several (see [[Working with Overlays]]) |
 
 **📝 Examples:**
 
 ```bash
 # ✅ Validate with strict mode (default)
 atc-rest-api-gen spec validate -s api.yaml
+
+# 🩹 Validate a third-party specification with your overlay applied
+atc-rest-api-gen spec validate -s vendor.yaml --overlay vendor.overlay.yaml
 
 # 📋 Validate with standard mode (less strict)
 atc-rest-api-gen spec validate -s api.yaml --no-strict
@@ -126,6 +130,32 @@ atc-rest-api-gen spec split -s api.yaml -o ./parts --no-extract-common
 atc-rest-api-gen spec split -s api.yaml --dry-run
 ```
 
+### 🩹 spec overlay apply
+
+Applies OpenAPI Overlays (1.0 to 1.2) to a specification and writes the result - the specification the build
+generates from when the marker lists the same overlays. A multi-part specification is merged first.
+
+```bash
+atc-rest-api-gen spec overlay apply -s <PATH> --overlay <PATH> [--overlay <PATH>] -o <PATH>
+```
+
+**⚙️ Options:**
+
+| Option                       | Description                                                                 |
+|------------------------------|-----------------------------------------------------------------------------|
+| `-s, --specification <PATH>` | The specification (YAML or JSON)                                            |
+| `--overlay <PATH>`           | An overlay file; repeat the option to apply several, in order               |
+| `-o, --output <PATH>`        | The effective specification: YAML, or JSON when the name ends in `.json`    |
+
+A target that selects nothing is a warning (`ATC_API_GEN017`); an overlay that cannot be applied stops with an error
+naming the file and `actions[n]` (`ATC_API_GEN016`). See [[Working with Overlays]].
+
+**📝 Example:**
+
+```bash
+atc-rest-api-gen spec overlay apply -s api-1.yaml --overlay api-1.overlay.yaml -o effective.yaml
+```
+
 ---
 
 ## ⚙️ Generate Commands
@@ -152,6 +182,7 @@ atc-rest-api-gen generate server -s <PATH> -o <PATH> -n <NAME> [options]
 |---------------------------|-------------------------------------------|
 | `--options <PATH>`        | Path to ApiGeneratorOptions.json file     |
 | `--no-strict`             | Disable strict validation mode            |
+| `--overlay <PATH>`        | An OpenAPI Overlay placed next to the specification and listed in the markers; repeat for several (see [[Working with Overlays]]) |
 | `--include-deprecated`    | Include deprecated operations and schemas |
 | `--namespace <NAMESPACE>` | Custom namespace prefix                   |
 
@@ -289,6 +320,7 @@ atc-rest-api-gen generate client -s <PATH> -o <PATH> -n <NAME> [options]
 | `--client-suffix <SUFFIX>` | Suffix for HTTP client class name          |
 | `--no-oauth`               | Disable OAuth2 token management generation |
 | `--no-extensible-enums`    | String enums as C# enums instead of extensible enums (see [[Working with Extensible Enums]]) |
+| `--overlay <PATH>`         | An OpenAPI Overlay copied into the project and listed in the marker; repeat for several (see [[Working with Overlays]]) |
 | `--client-project <NAME>`  | Override the client project name           |
 | `--client-namespace <NS>`  | Override the client namespace (written to the marker file) |
 
@@ -355,6 +387,7 @@ atc-rest-api-gen generate client-typescript -s <PATH> -o <PATH> [options]
 | `--package-name`       | Override package name (default: derived from OpenAPI `info.title`)     |             |
 | `--package-version`    | Override package version                                                | `0.1.0`     |
 | `--no-strict`          | Only the OpenAPI parser's errors and structural checks, not the ATC rules|             |
+| `--overlay <PATH>`     | An OpenAPI Overlay applied to the specification first; repeat for several (see [[Working with Overlays]]) |             |
 | `--include-deprecated` | Include deprecated operations and schemas in generated code             |             |
 | `--dry-run`            | Preview what would be generated without writing any files               |             |
 | `--watch`              | Watch the spec file for changes and re-generate automatically           |             |

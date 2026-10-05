@@ -280,6 +280,51 @@ fallback (`table[status] ?? fallback`). `--no-extensible-enums` closes the union
 
 ---
 
+### 🩹 Overlays
+
+An OpenAPI Overlay patches a specification - usually a third-party one - before it is generated, without editing
+it. Everything about them: [[Working with Overlays]].
+
+#### 🚨 ATC_API_GEN015: The marker file lists the overlay '…', which is not an AdditionalFiles item
+
+**Root Cause:** the source generator only sees the files the project gives it. The overlay is listed in the marker's
+`"overlays"`, but not added to the project.
+
+**Solution:** add it next to the specification's entry - the path in the marker is relative to the marker file:
+
+```xml
+<AdditionalFiles Include="vendor.yaml" />
+<AdditionalFiles Include="vendor.overlay.yaml" />
+```
+
+#### 🚨 ATC_API_GEN016: The overlay '…' (actions[n]) cannot be applied
+
+**Root Cause:** the overlay is not valid - the message says what: an unsupported `overlay` version (1.0, 1.1 and 1.2
+are), a missing `info` or `actions`, a misspelled field (`updte`), a JSONPath that is not RFC 9535 (the position is
+named), a `copy` that does not select exactly one node, or an `update` that cannot be merged (an object into an array
+property). Nothing is generated, so code never comes from a half-fixed specification.
+
+**Solution:** fix the action the message names (`actions[n]` counts from 0). `atc-rest-api-gen spec overlay apply`
+reports the same errors without a build. To replace an array or change a property's kind, `remove` it first, then
+`update` - an update merges, it never replaces an object or an array. See
+[How update merges](Working-with-Overlays#how-update-and-copy-merge).
+
+#### ⚠️ ATC_API_GEN017: The overlay '…' changes nothing
+
+**Root Cause:** an action's `target` selects nothing. Usually the specification changed - the vendor renamed a path,
+an operation or a schema - and the fix no longer applies.
+
+**Solution:** look at the new specification and update the target. The message carries the action's `description`,
+so give actions one that says why they exist.
+
+#### ❔ How do I fix a third-party specification without editing it?
+
+With an overlay: a file of your own that the build applies to the vendor's specification - add operationIds, make
+properties required, fix formats, remove endpoints. Replace the vendor's file with a new version and the fixes are
+applied again. See the Eloverblik and Monta examples on [[Working with Overlays]].
+
+---
+
 ### 📦 Dependencies & Configuration
 
 #### 🚨 NU1903: Microsoft.OpenApi has a known high severity vulnerability

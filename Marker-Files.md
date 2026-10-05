@@ -52,6 +52,7 @@ Configuration for server-side code generation including models, parameters, resu
 | `includePaths`                                | `string[]?` | `null`   | Glob patterns for paths to include. When set, only operations whose path matches at least one pattern are generated (e.g., `["/pets/**", "/users/**"]`) |
 | `excludePaths`                                | `string[]?` | `null`   | Glob patterns for paths to exclude. Applied after `includePaths`; operations matching any pattern are removed (e.g., `["/internal/**"]`)               |
 | `excludeFromCodeCoverage`                     | `boolean` | `false`    | Add `[ExcludeFromCodeCoverage]` alongside `[GeneratedCode]` on every generated type (see [[Working with Code Coverage]])                        |
+| `overlays`                                    | `string[]?` | `null`   | OpenAPI Overlay files (1.0 to 1.2) applied to the specification before validation and generation, in order; paths relative to the marker, each an AdditionalFiles item (see [[Working with Overlays]]) |
 
 ### 📁 Organization Options
 
@@ -145,6 +146,7 @@ Configuration for server domain handler scaffold generation. Creates stub implem
 | `contractsNamespace`            | `string?` | `null`     | Explicit namespace of the contracts project containing generated handlers/parameters/results. Default `null` auto-discovers the contracts namespace by matching the Domain project's directory name to its `<Name>.Contracts` sibling (e.g. `Foo.Api.Domain` → `Foo.Api.Contracts`). Required in monorepos with multiple `Api.Contracts` siblings when the directory-name convention isn't followed — otherwise the generator emits `ATC_API_GEN011` and refuses to generate. |
 | `removeNamespaceGroupSeparatorInGlobalUsings` | `boolean` | `false` | Remove blank lines between namespace groups in generated GlobalUsings.cs              |
 | `excludeFromCodeCoverage`       | `boolean` | `false`    | Add `[ExcludeFromCodeCoverage]` alongside `[GeneratedCode]` on the generated DI registration (handler scaffolds are never attributed, see [[Working with Code Coverage]]) |
+| `overlays`                                    | `string[]?` | `null`   | OpenAPI Overlay files (1.0 to 1.2) applied to the specification before validation and generation, in order; paths relative to the marker, each an AdditionalFiles item (see [[Working with Overlays]]) |
 
 ### 📁 Handler Options
 
@@ -205,6 +207,7 @@ Configuration for client-side code generation including HTTP client and models.
 | `includePaths`                                | `string[]?` | `null`   | Glob patterns for paths to include. When set, only operations whose path matches at least one pattern are generated (e.g., `["/pets/**", "/users/**"]`)     |
 | `excludePaths`                                | `string[]?` | `null`   | Glob patterns for paths to exclude. Applied after `includePaths`; operations matching any pattern are removed (e.g., `["/internal/**"]`)                     |
 | `excludeFromCodeCoverage`                     | `boolean` | `false`    | Add `[ExcludeFromCodeCoverage]` alongside `[GeneratedCode]` on every generated type (see [[Working with Code Coverage]])                        |
+| `overlays`                                    | `string[]?` | `null`   | OpenAPI Overlay files (1.0 to 1.2) applied to the specification before validation and generation, in order; paths relative to the marker, each an AdditionalFiles item (see [[Working with Overlays]]) |
 
 ### 📱 Client Options
 

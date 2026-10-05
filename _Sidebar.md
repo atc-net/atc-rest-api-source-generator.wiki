@@ -14,6 +14,7 @@
 - 📝 [[Working with OpenAPI]]
 - 🕳️ [[Working with Nullability]]
 - 🧩 [[Working with Extensible Enums]]
+- 🩹 [[Working with Overlays]]
 - 🛠️ [[Working with CLI]]
 - 📋 [[How-To Guides|Working-with-How-To-Guides]]
 

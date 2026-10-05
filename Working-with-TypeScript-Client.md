@@ -21,6 +21,7 @@ atc-rest-api-gen generate client-typescript -s api.yaml -o ./src/api
 | `--enum-style`           | Enum generation style: `Union` or `Enum`                         | `Union`     |
 | `--enum-runtime-values`  | For Union enums, also emit a runtime `{EnumName}Values` const array (`as const`) | |
 | `--no-extensible-enums`  | Close the Union enums and Zod enum schemas to the listed values (by default they also accept a value the server adds later - see [[Working with Extensible Enums]]) | |
+| `--overlay`            | An OpenAPI Overlay applied to the specification first; repeat for several (see [[Working with Overlays]]) | |
 | `--client-type`          | HTTP client library: `Fetch` or `Axios`                          | `Fetch`     |
 | `--hooks`                | Hook generation: `None`, `ReactQuery`, or `Swr`                  | `None`      |
 | `--hooks-mode`           | React Query variant: `Standard`, `Suspense`, or `Both`           | `Standard`  |

@@ -51,6 +51,10 @@ Rules related to code generation errors and warnings.
 | ATC_API_GEN012 | ⚠️ Warning | A hand-written handler shadows a leftover scaffolded stub of the same name; the user handler is registered — delete the stub |
 | ATC_API_GEN013 | ⚠️ Warning | Marker file could not be parsed; default configuration was used — fix the JSON to apply your settings |
 | ATC_API_GEN014 | ⚠️ Warning | A marker file has a setting the generator does not have, or a value a setting does not know (named in the message with the value used instead) — the [schema](Marker-Files#-editor-support-and-checks) lists every setting and value |
+| ATC_API_GEN015 | ❌ Error | An overlay the marker file lists (`"overlays"`) is not an AdditionalFiles item of the project - add `<AdditionalFiles Include="…" />` next to the specification's; nothing is generated (see [[Working with Overlays]]) |
+| ATC_API_GEN016 | ❌ Error | An overlay cannot be applied: not valid YAML or JSON, an unsupported `overlay` version, a missing `info` or `actions`, an unknown field, a JSONPath that is not RFC 9535, a `copy` that does not select exactly one node, or an `update` that cannot be merged (the message names the file and `actions[n]`); nothing is generated |
+| ATC_API_GEN017 | ⚠️ Warning | An overlay action changes nothing - its `target` selects nothing. Usually the specification changed (a renamed path or schema) and the fix no longer applies |
+| ATC_API_GEN018 | ℹ️ Info | A file among the AdditionalFiles is an overlay, but the marker file does not list it, so it is not applied |
 
 ---
 
