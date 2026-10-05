@@ -19,7 +19,7 @@ All rule IDs follow the pattern: `ATC_API_[CAT][NNN]`
 | ✅ Validation   | VAL    | OpenAPI specification parsing and validation |
 | 📝 Naming       | NAM    | Naming convention rules                      |
 | 🔒 Security     | SEC    | Security configuration validation            |
-| 🖥️ Server       | SRV    | Server URL validation                        |
+| 🖥️ Server       | SRV    | Server URL validation; a 400 the ValidationFilter cannot fill                        |
 | 📄 Schema       | SCH    | Schema definition validation                 |
 | 🛤️ Path         | PTH    | Path definition validation                   |
 | 🎯 Operation    | OPR    | Operation definition validation              |
@@ -165,6 +165,7 @@ Rules validating server configuration in OpenAPI specifications.
 | Rule ID        | Severity   | Description               |
 |----------------|------------|---------------------------|
 | ATC_API_SRV001 | ❌ Error   | Invalid server URL format |
+| ATC_API_SRV002 | ℹ️ Info | An operation takes input and declares its 400 as a string (JSON or text) while the ValidationFilter is on: an invalid request is answered with a ValidationProblemDetails, so the client reads its title as the string and the field errors are only in the response content. Declare the 400 as `ValidationProblemDetails` to keep them typed |
 
 ---
 

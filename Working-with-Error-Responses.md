@@ -108,6 +108,10 @@ public static CreateItemResult Conflict(ErrorResponse? error = null)
         : TypedResults.Json(error, contentType: "application/json", statusCode: 409));
 ```
 
+> ⚠️ `Conflict()` without the model sends no body of its own: the host writes its ProblemDetails, not an
+> `ErrorResponse`, so a client that reads `ErrorResponse` finds its fields empty. Pass the model to send the declared
+> body. The factory's remarks say so too.
+
 ---
 
 ## 🧭 Where errors come from
