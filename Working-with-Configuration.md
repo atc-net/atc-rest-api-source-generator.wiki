@@ -86,7 +86,8 @@ This is what `options create` writes:
     "generationMode": "TypedClient",
     "clientSuffix": "Client",
     "clientGranularity": "PerArea",
-    "generateOAuthTokenManagement": true
+    "generateOAuthTokenManagement": true,
+    "extensibleEnums": true
   }
 }
 ```
@@ -149,6 +150,7 @@ Configuration summary:
 │ client        │ clientGranularity             │ PerArea               │
 │ client        │ clientName                    │ (derived)             │
 │ client        │ generateOAuthTokenManagement  │ True                  │
+│ client        │ extensibleEnums               │ True                  │
 └───────────────┴───────────────────────────────┴───────────────────────┘
 ```
 
@@ -222,6 +224,7 @@ always wins over the file.
 | `clientGranularity` | enum | `PerArea` | `--client-granularity` | `PerArea` (one client per area) or `Single` (one client for the whole spec) |
 | `clientName` | string | derived | `--client-name` | Client type name, used as-is (with `Single`) |
 | `generateOAuthTokenManagement` | bool | `true` | `--no-oauth` (sets `false`) | Generate the OAuth2 token provider, handler and DI extensions |
+| `extensibleEnums` | bool | `true` | `--no-extensible-enums` (sets `false`) | String enums as extensible enums: a value the specification does not list is kept instead of failing the response; `false` gives C# enums (see [[Working with Extensible Enums]]) |
 
 ### 🏷️ Namespaces
 

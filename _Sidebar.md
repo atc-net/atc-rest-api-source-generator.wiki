@@ -13,6 +13,7 @@
 - ⬆️ [[Upgrading to v2]]
 - 📝 [[Working with OpenAPI]]
 - 🕳️ [[Working with Nullability]]
+- 🧩 [[Working with Extensible Enums]]
 - 🛠️ [[Working with CLI]]
 - 📋 [[How-To Guides|Working-with-How-To-Guides]]
 

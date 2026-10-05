@@ -1,0 +1,424 @@
+# 🧩 Working with Extensible Enums
+
+From **v3**, the generated **clients** treat string enums as *extensible*: a value the specification does not list
+is kept, not rejected. In C# a string enum is a small `readonly record struct` over the value on the wire instead
+of a C# `enum`; in TypeScript a union keeps its literals but also accepts any string. **Servers keep strict C#
+enums.**
+
+The short version:
+
+```csharp
+// Known values work as before
+if (device.Status == DeviceStatus.Online) { … }
+
+// A value the server added after this client was built no longer fails the response
+if (!device.Status.IsKnown)
+{
+    logger.LogInformation("Device {Id} has a status this app does not know yet: {Status}", device.Id, device.Status);
+}
+```
+
+## 📑 Contents
+
+- [❓ Why: the problem with a plain enum in a client](#-why-the-problem-with-a-plain-enum-in-a-client)
+- [🧱 What is generated (C#)](#-what-is-generated-c)
+- [🛠️ Using it (C#)](#️-using-it-c)
+- [🟦 TypeScript](#-typescript)
+- [🖥️ Servers keep strict enums](#️-servers-keep-strict-enums)
+- [🔢 Integer enums](#-integer-enums)
+- [🔧 Turning it off](#-turning-it-off)
+- [⬆️ Migrating from v2](#️-migrating-from-v2)
+- [❔ FAQ](#-faq)
+
+---
+
+## ❓ Why: the problem with a plain enum in a client
+
+An enum in an API is a list **the server owns and keeps growing**. A client is compiled against the list as it was
+on the day it was built. A C# `enum` is closed - it can only hold the values it was compiled with - so the day the
+server adds a value, every client that has not been rebuilt meets a value it cannot represent.
+
+Take a Contoso fleet API whose specification has:
+
+```yaml
+DeviceStatus:
+  type: string
+  enum: [online, offline, in-maintenance]
+```
+
+A v2 client was built with:
+
+```csharp
+public enum DeviceStatus { Online, Offline, InMaintenance }
+```
+
+Then the Contoso team ships a new server version that also sends `rebooting`:
+
+```json
+[
+  { "id": "d-1", "status": "online" },
+  { "id": "d-2", "status": "rebooting" },
+  …48 more devices…
+]
+```
+
+What happens in the v2 client:
+
+- **The whole response fails, not just the field.** `System.Text.Json` throws a `JsonException` while reading the
+  body, so the caller gets an error instead of the 50 devices it asked for - because *one* of them has a new
+  status. A stream (`IAsyncEnumerable<T>`) breaks halfway through.
+- **It happens in production, not in the build.** Nothing fails when the server ships; the clients break the moment
+  the first new value is actually returned - often in an application nobody touched.
+- **Adding a value becomes a breaking change.** Every client has to be rebuilt and released *before* the server may
+  send the new value, so a backwards-compatible change forces lock-step releases.
+- The usual workarounds - an `Unknown` member the server must remember to send, or a hand-written converter per
+  enum - are manual, easy to forget, and lose the value that was actually sent.
+
+The extensible enum keeps the value instead: known values work exactly as before, a new value arrives as
+`status.Value == "rebooting"` with `status.IsKnown == false`, the rest of the response is intact, and the
+application decides what an unknown value means (show it as it is, skip it, retry later). Adding a value on the
+server is a non-breaking change again - which is how most API guidelines treat it, and why the Azure .NET SDKs use
+the same shape for their *extensible enums*.
+
+---
+
+## 🧱 What is generated (C#)
+
+For the `DeviceStatus` schema above, every generated C# client (`TypedClient` and `EndpointPerOperation`) gets:
+
+```csharp
+/// <summary>
+/// Where a device is in its life.
+/// </summary>
+[JsonConverter(typeof(DeviceStatusJsonConverter))]
+public readonly record struct DeviceStatus : IParsable<DeviceStatus>
+{
+    public static class Names
+    {
+        public const string Online = "online";
+        public const string Offline = "offline";
+        public const string InMaintenance = "in-maintenance";
+    }
+
+    public static DeviceStatus Online { get; } = new(Names.Online);
+    public static DeviceStatus Offline { get; } = new(Names.Offline);
+    public static DeviceStatus InMaintenance { get; } = new(Names.InMaintenance);
+
+    public static IReadOnlyList<DeviceStatus> KnownValues { get; } = new[] { Online, Offline, InMaintenance };
+
+    public DeviceStatus(string value) { … }      // a listed value in another casing becomes the listed one
+
+    public string Value { get; }                 // the value on the wire
+    public bool IsKnown { get; }                 // true for a value the specification lists
+
+    public static implicit operator DeviceStatus(string value);
+    public string ToWireValue();                 // = Value
+    public override string ToString();           // = Value
+
+    public static DeviceStatus Parse(string s);
+    public static bool TryParse(string? s, out DeviceStatus result);
+    // plus the IParsable<T> overloads with an IFormatProvider
+}
+
+public sealed class DeviceStatusJsonConverter : JsonConverter<DeviceStatus> { … }
+
+public static class DeviceStatusExtensions
+{
+    public static string? ToWireValue(this DeviceStatus? value);
+}
+```
+
+| Member | What it is |
+|---|---|
+| `DeviceStatus.Online` | A listed value - use it like an enum member: compare, assign, pass |
+| `DeviceStatus.Names.Online` | The same value as a `const string` - for `switch` and `case`, which need constants |
+| `KnownValues` | Every listed value, in the specification's order - for drop-downs, validation, tests |
+| `Value` | The value as it is on the wire (`"in-maintenance"`); `null` only for `default(DeviceStatus)` |
+| `IsKnown` | Whether the value is one the specification lists |
+| `ToString()` / `ToWireValue()` | The value on the wire (empty for `default`) |
+| implicit conversion from `string`, `Parse`, `TryParse` | Accept **any** value; `IsKnown` tells you whether it is listed. `TryParse` fails only for `null` |
+
+On the wire it is the plain JSON string, also as a dictionary key (`Dictionary<DeviceStatus, int>` reads and writes
+`{"online": 3}`). Reading is case-insensitive for the listed values, as `JsonStringEnumConverter` was: `"ONLINE"` is
+read as `DeviceStatus.Online` and written back as `"online"`. An unknown value is kept exactly as it was sent and
+written back unchanged. A JSON **number** - what a C# server writes for an enum when its host registers no string
+converter - is read as the listed value at that position (`1` is `DeviceStatus.Offline`, as a C# enum read it), and
+any other number is kept as an unknown value (`"99"`). Path, query, header, cookie and form values, and XML, use the same value.
+
+The generated struct is the same for an inline enum (a `type: string, enum: […]` on a property or a parameter) - it
+is named after its owner, as before (`ListDevicesParametersSortOrder`).
+
+---
+
+## 🛠️ Using it (C#)
+
+### Compare and assign - unchanged
+
+```csharp
+if (device.Status == DeviceStatus.Online) { … }
+
+var request = new UpdateDeviceRequest(Status: DeviceStatus.InMaintenance);
+
+var devices = await client.ListDevicesAsync(status: DeviceStatus.Offline, cancellationToken);
+```
+
+### `switch`: on `.Value`, with `Names`
+
+A `case` needs a constant, and `DeviceStatus.Online` is a static property - so switch on the value and use the
+constants in `Names`:
+
+```csharp
+var colour = device.Status.Value switch
+{
+    DeviceStatus.Names.Online => "green",
+    DeviceStatus.Names.Offline => "grey",
+    DeviceStatus.Names.InMaintenance => "orange",
+    _ => "blue",                       // a status this app does not know yet
+};
+```
+
+For a nullable value, switch on `status?.Value`. The `_` arm is not optional any more: it is where a value the
+server added later ends up - which is exactly the case the compiler could not warn you about with a C# enum.
+
+### List the values: `KnownValues`
+
+```razor
+<MudSelect T="DeviceStatus" @bind-Value="filter" Label="Status">
+    @foreach (var status in DeviceStatus.KnownValues)
+    {
+        <MudSelectItem Value="@status">@status</MudSelectItem>
+    }
+</MudSelect>
+```
+
+### Handle a value you do not know: `IsKnown`
+
+```csharp
+foreach (var device in devices)
+{
+    if (!device.Status.IsKnown)
+    {
+        // Show it as it is, log it, skip it - or treat it as "try again later"
+        logger.LogInformation("Unknown status {Status} on {DeviceId}", device.Status, device.Id);
+    }
+}
+```
+
+Think about the places where a fallback used to be implicit. A `!= DeviceStatus.Online` check is now also true for
+`rebooting`, so code like `if (status != Online) MarkAsBroken()` should probably check `IsKnown` first.
+
+### Create a value: from a string, from another enum
+
+```csharp
+DeviceStatus status = "rebooting";                       // implicit conversion - any value
+var parsed = DeviceStatus.Parse(input);                  // the same
+var fromServerEnum = new DeviceStatus(serverStatus.ToString());   // map from a C# enum by name
+```
+
+`ToString()` of a C# enum gives the member name, so mapping by name works when the specification's values are
+written like the members (`Online`). When they are not (`in-maintenance`), map through the wire value of the source
+type, or through a small `switch`.
+
+### Default and null
+
+- `default(DeviceStatus)` has no value: `Value` is `null`, `ToString()` is `""`, `IsKnown` is `false`, and it is
+  written as JSON `null`. A C# enum's default was its first member. The client only produces it for a property
+  that is missing from a response, or `null` in it.
+- `DeviceStatus? x = null` is a nullable struct, as before.
+- `new DeviceStatus(null!)` and the implicit conversion of a `null` string throw `ArgumentNullException`. Watch out
+  for `condition ? null : DeviceStatus.Online`: the `null` binds to the implicit conversion (the compiler warns with
+  CS8625). Write `condition ? (DeviceStatus?)null : DeviceStatus.Online`.
+
+### Tests
+
+A struct cannot be an attribute argument, so `[InlineData(DeviceStatus.Online)]` does not compile. Use
+`MemberData` with a `TheoryData<DeviceStatus>` (or a `TheoryData<string>` and convert):
+
+```csharp
+public static TheoryData<DeviceStatus> AllStatuses => [.. DeviceStatus.KnownValues];
+
+[Theory]
+[MemberData(nameof(AllStatuses))]
+public void Every_status_has_a_colour(DeviceStatus status) { … }
+
+[Fact]
+public void An_unknown_status_is_shown_as_it_is()
+    => Assert.Equal("blue", ColourOf(new DeviceStatus("rebooting")));
+```
+
+`new DeviceStatus("rebooting")` replaces `(DeviceStatus)999` - and is a value a server can actually send.
+
+---
+
+## 🟦 TypeScript
+
+The TypeScript client (`atc-rest-api-gen generate client-typescript`) opens its union types the same way:
+
+```ts
+// v2
+export type DeviceStatus = 'online' | 'offline' | 'in-maintenance';
+
+// v3
+export type DeviceStatus = 'online' | 'offline' | 'in-maintenance' | (string & {});
+```
+
+`(string & {})` keeps the listed values in autocomplete (a plain `| string` would swallow them), while any other
+string type-checks. With `--zod`, the schema accepts any string too:
+
+```ts
+// v2: a value the server adds later fails the whole call with a parseError
+export const DeviceStatusSchema = z.enum(['online', 'offline', 'in-maintenance']);
+
+// v3
+export const DeviceStatusSchema = z.union([z.enum(['online', 'offline', 'in-maintenance']), z.string()]);
+```
+
+What it means for your code:
+
+- A `switch` needs a `default` - or a function that returns from each `case` is typed `… | undefined`. A `never`
+  check in `default` (`const unreachable: never = status`) no longer compiles: handle the unknown value there.
+- A lookup table typed `Record<DeviceStatus, Colour>` still requires every listed key, but `table[status]` is typed
+  `Colour` and is `undefined` at run time for an unknown value. Add a fallback: `table[status] ?? table.offline`.
+- An inline enum on a parameter (`sortOrder: { type: string, enum: [ascending, descending] }`) is open the same way
+  (`sortOrder?: 'ascending' | 'descending' | (string & {})`), so a value read from a response can be passed back as
+  a filter. (The Showcase React apps hit exactly this: a `UserRole` from a user passed to the `role` query filter.)
+- `--enum-runtime-values` (`DeviceStatusValues`) is unchanged - use it for drop-downs.
+- `--enum-style Enum` generates TypeScript `enum` declarations, which cannot be opened; they are unchanged.
+- The plain Fetch and Axios clients never validated enums at run time, so the change there is in the types: they now
+  say what can actually arrive.
+
+---
+
+## 🖥️ Servers keep strict enums
+
+The server contracts keep C# `enum` types. From v3 a server's string enum also carries its string converter, so it is
+written as its value (`"Running"`) even in a host that registers no `JsonStringEnumConverter` (v2 wrote the member's
+number there unless a value needed `[EnumMember]`); a converter the host registers still decides. A server is always built from the current specification, so it
+knows every value - and a value it does not know in a request is an error the client should hear about (a 400 with
+a validation message), not something to store. The asymmetry is deliberate: **be strict in what you accept from
+callers, tolerant in what you read from a server you do not control.**
+
+---
+
+## 🔢 Integer enums
+
+Integer enums (`type: integer, enum: [1, 2, 3]`) stay C# enums in the clients too. A C# enum already holds any
+number - an unknown `7` is read as `(Level)7` without an exception - so there is nothing to fix there.
+
+---
+
+## 🔧 Turning it off
+
+Extensible enums are on by default. To get C# enums (and closed TypeScript unions) back:
+
+| Where | Setting |
+|---|---|
+| `.atc-rest-api-client` marker | `"extensibleEnums": false` |
+| `ApiGeneratorOptions.json` (CLI, written to the marker) | `"client": { "extensibleEnums": false }` |
+| `atc-rest-api-gen generate client` (written to the marker) | `--no-extensible-enums` |
+| `atc-rest-api-gen generate client-typescript` | `--no-extensible-enums` |
+
+```json
+{
+  "$schema": "https://raw.githubusercontent.com/atc-net/atc-rest-api-source-generator/main/schemas/atc-rest-api-client.schema.json",
+  "generationMode": "EndpointPerOperation",
+  "extensibleEnums": false
+}
+```
+
+With the setting off, the generated code is exactly what v3 generates for enums without this feature, including
+`ToWireValue()`.
+
+> 💡 The setting belongs to the project that **generates** the client. If you publish a client as a NuGet package,
+> your choice applies to every application that uses it - turning it off means a value you add later breaks all of
+> them again. Prefer migrating the consuming code.
+
+---
+
+## ⬆️ Migrating from v2
+
+Everything that compares, assigns or passes a value keeps compiling. These patterns need a change:
+
+| v2 (C# enum) | v3 (extensible enum) |
+|---|---|
+| `x == DeviceStatus.Online`, `Status = DeviceStatus.Online` | unchanged |
+| `x.ToString()`, `$"{x}"`, `x.ToWireValue()` | unchanged - the value on the wire |
+| `case DeviceStatus.Online:` / `DeviceStatus.Online => …` | `switch (x.Value) { case DeviceStatus.Names.Online: … }` |
+| `x is DeviceStatus.Online` / `is DeviceStatus.A or DeviceStatus.B` | `x == DeviceStatus.Online` / `x.Value is DeviceStatus.Names.A or DeviceStatus.Names.B` |
+| `Enum.GetValues<DeviceStatus>()` / `Enum.GetNames<…>()` | `DeviceStatus.KnownValues` / `DeviceStatus.KnownValues.Select(v => v.Value)` |
+| `Enum.TryParse<DeviceStatus>(s, out var v)` | `DeviceStatus v = s;` then check `v.IsKnown` |
+| a helper constrained `where T : struct, Enum` | relax it to `where T : struct` when it only uses `ToString()` |
+| `(int)x`, `(DeviceStatus)999`, `x.HasFlag(…)` | not available - use `new DeviceStatus("…")` for an unknown value |
+| `[InlineData(DeviceStatus.Online)]` | `[MemberData]` with a `TheoryData<DeviceStatus>` |
+| `default(DeviceStatus)` is the first member | `default` has no value (`IsKnown` is `false`) |
+| an unknown value from the server throws | it is read; decide what `IsKnown == false` means |
+
+The compiler finds every place in the first group: **CS9135** ("A constant value of type 'DeviceStatus' is
+expected"), **CS0315** (`Enum.GetValues<T>()`, a helper constrained `struct, Enum`), **CS0030** (a cast). The
+behaviour changes in the last rows are the ones to review by hand.
+
+### A real example: the Showcase Blazor app
+
+The repository's Showcase Blazor app was migrated in the same release. Before:
+
+```csharp
+private static Color GetTypeChipColor(NotificationType type) => type switch
+{
+    NotificationType.System => Color.Primary,
+    NotificationType.User => Color.Secondary,
+    NotificationType.Alert => Color.Warning,
+    _ => Color.Default
+};
+```
+
+```razor
+@foreach (var topic in Enum.GetValues<NotificationType>())
+```
+
+After:
+
+```csharp
+private static Color GetTypeChipColor(NotificationType type) => type.Value switch
+{
+    NotificationType.Names.System => Color.Primary,
+    NotificationType.Names.User => Color.Secondary,
+    NotificationType.Names.Alert => Color.Warning,
+    _ => Color.Default
+};
+```
+
+```razor
+@foreach (var topic in NotificationType.KnownValues)
+```
+
+A nullable value switches on `severity?.Value`, and a query filter built from a text box became
+`string.IsNullOrEmpty(selectedRole) ? (ListUsersParametersRole?)null : new ListUsersParametersRole(selectedRole)`.
+
+---
+
+## ❔ FAQ
+
+**Why a struct and not a C# enum with an `Unknown` member?**
+An `Unknown` member loses the value that was sent: the application cannot show it, log it or send it back, and two
+different new values look the same. It also needs a custom converter per enum and still breaks every `switch` that
+forgot the member. The struct keeps the value and costs nothing on the wire.
+
+**Does it change the JSON?**
+No. A value is the same JSON string as before - in bodies, as dictionary keys, in paths, query strings, headers,
+cookies, forms and XML.
+
+**Is it slower?**
+No measurable difference: it is a struct with one string field; comparisons are string comparisons, and the listed
+values are cached instances.
+
+**Can I still use the old enum?**
+Yes - `"extensibleEnums": false` (see [Turning it off](#-turning-it-off)). Consider the trade-off first: you are back
+to clients that break when the server adds a value.
+
+**My server project also references the client package - which type do I get?**
+Each project generates into its own namespace (`{Project}.Generated…`), so the server project's contracts and the
+client package's models are different types: a C# enum for the server, an extensible enum for the client. Map between
+them by name (`new DeviceStatus(serverValue.ToString())`) or with a `switch`.
+
+See also [[FAQ and Troubleshooting]], [[Upgrading to v3]], [[Working with C# Client|Working-with-CSharp-Client]],
+[[Working with TypeScript Client]] and [[Marker Files]].

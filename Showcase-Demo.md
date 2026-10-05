@@ -239,15 +239,28 @@ if (confirmed)
 
 ### 🔢 Enum Handling
 
-The Users section demonstrates enum dropdowns:
+The Users section demonstrates enum dropdowns. `UserRole` comes from the generated client, so it is an
+[extensible enum](Working-with-Extensible-Enums): the listed values are `KnownValues`, and a `switch` goes over
+`.Value` with the constants in `Names`:
 
 ```csharp
-<MudSelect T="UserRole?" @bind-Value="user.Role" Label="Role">
-    @foreach (var role in Enum.GetValues<UserRole>())
+<MudSelect @bind-Value="model.Role" Label="Role">
+    @foreach (UserRole role in UserRole.KnownValues)
     {
-        <MudSelectItem Value="@((UserRole?)role)">@role</MudSelectItem>
+        <MudSelectItem Value="@role">@role</MudSelectItem>
     }
 </MudSelect>
+```
+
+```csharp
+private static Color GetRoleColor(UserRole role)
+    => role.Value switch
+    {
+        UserRole.Names.Admin => Color.Error,
+        UserRole.Names.Manager => Color.Warning,
+        UserRole.Names.Employee => Color.Info,
+        _ => Color.Default,   // also a role this app does not know yet
+    };
 ```
 
 ### 🌊 IAsyncEnumerable Streaming

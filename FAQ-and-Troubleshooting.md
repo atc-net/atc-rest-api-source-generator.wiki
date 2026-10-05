@@ -213,6 +213,73 @@ private async Task OnFilesSelected(IReadOnlyList<IBrowserFile> files)
 
 ---
 
+### 🧩 Client Enums (v3)
+
+From v3 a string enum in a generated client is an **extensible enum** - a `readonly record struct` instead of a C#
+`enum`, and an open union in TypeScript. The errors below are what code written for a C# enum reports. Everything
+about the feature is on [[Working with Extensible Enums]].
+
+#### 🚨 CS9135: A constant value of type 'DeviceStatus' is expected
+
+**Symptoms:** a `case DeviceStatus.Online:` or a switch-expression arm `DeviceStatus.Online => …` no longer compiles
+after upgrading to v3.
+
+**Root Cause:** `DeviceStatus.Online` is a static property of the extensible enum, not a constant, and a `case`
+needs a constant.
+
+**Solution:** switch on `.Value` and use the constants in `Names`:
+
+```csharp
+var colour = status.Value switch
+{
+    DeviceStatus.Names.Online => "green",
+    DeviceStatus.Names.Offline => "grey",
+    _ => "blue",   // also a value this client does not know yet
+};
+```
+
+For a nullable value: `status?.Value switch { … }`. An `is DeviceStatus.Online` pattern becomes
+`== DeviceStatus.Online`. See [Using it](Working-with-Extensible-Enums#️-using-it-c).
+
+#### 🚨 CS0315: 'DeviceStatus' cannot be used as type parameter 'TEnum' … no boxing conversion to 'System.Enum'
+
+**Symptoms:** `Enum.GetValues<DeviceStatus>()`, `Enum.GetNames<…>()`, `Enum.TryParse<…>()`, or your own helper
+constrained `where T : struct, Enum`, no longer compiles.
+
+**Solution:**
+
+| Before | After |
+|---|---|
+| `Enum.GetValues<DeviceStatus>()` | `DeviceStatus.KnownValues` |
+| `Enum.GetNames<DeviceStatus>()` | `DeviceStatus.KnownValues.Select(v => v.Value)` |
+| `Enum.TryParse<DeviceStatus>(text, out var status)` | `DeviceStatus status = text;` then check `status.IsKnown` |
+| a helper `where T : struct, Enum` that maps by `ToString()` | relax the constraint to `where T : struct` |
+
+#### 🚨 CS0182 on `[InlineData(DeviceStatus.Online)]`
+
+**Root Cause:** a struct cannot be an attribute argument.
+
+**Solution:** use `MemberData` - `public static TheoryData<DeviceStatus> Statuses => [.. DeviceStatus.KnownValues];`.
+Do not swap to `[InlineData(DeviceStatus.Names.Online)]` when the test passes the value on as `object`: it compiles,
+but passes a `string`. See [Tests](Working-with-Extensible-Enums#tests).
+
+#### 🚨 CS8625 or `ArgumentNullException` from `condition ? null : DeviceStatus.Online`
+
+**Root Cause:** the extensible enum converts implicitly from `string`, so the `null` in the conditional binds to that
+conversion - the expression's type is `DeviceStatus`, not `DeviceStatus?`, and the conversion throws for `null`.
+
+**Solution:** give the `null` its type: `condition ? (DeviceStatus?)null : DeviceStatus.Online`.
+
+#### 🚨 TypeScript: `Type 'string & {}' is not assignable to type 'never'` in a `switch`
+
+**Root Cause:** union enums are open in v3 (`'online' | 'offline' | (string & {})`), so a `never` exhaustiveness check
+in `default` can no longer be satisfied - which is the point: a value the server adds later reaches `default`.
+
+**Solution:** handle the unknown value in `default` (show it, log it), and give `Record<DeviceStatus, T>` lookups a
+fallback (`table[status] ?? fallback`). `--no-extensible-enums` closes the unions again.
+
+---
+
 ### 📦 Dependencies & Configuration
 
 #### 🚨 NU1903: Microsoft.OpenApi has a known high severity vulnerability
@@ -271,6 +338,43 @@ Source generators must target `netstandard2.0` to work with all .NET SDK version
 | `EndpointPerOperation` | Separate endpoint classes per operation with result types | Requires `Atc.Rest.Client` |
 
 Choose `EndpointPerOperation` when you need strongly-typed result handling with `IsOk`, `IsBadRequest`, etc.
+
+#### ❔ Why is my client enum a struct now?
+
+Because a C# `enum` can only hold the values it was compiled with: the day the server adds a value, every client
+built before that fails to read the **whole** response that contains it. From v3 the clients generate string enums as
+*extensible enums* - a `readonly record struct` with the same members (`DeviceStatus.Online`), which also keeps a value
+it does not know (`IsKnown` is `false`). Why, what is generated and how to migrate:
+[[Working with Extensible Enums]].
+
+#### ❔ What happens when the server sends an enum value my client does not know?
+
+- **v3 C# client:** the response is read; the property holds the value (`status.Value == "rebooting"`) with
+  `status.IsKnown == false`. Your code decides what it means.
+- **v3 TypeScript client:** the value arrives as the string it is, and the types allow it; with `--zod` it passes
+  validation.
+- **v2, or with `extensibleEnums: false`:** the C# client throws a `JsonException` and the call fails; the Zod
+  client returns a `parseError`.
+
+See [Why](Working-with-Extensible-Enums#-why-the-problem-with-a-plain-enum-in-a-client).
+
+#### ❔ How do I get the C# enums back?
+
+Set `"extensibleEnums": false` in the `.atc-rest-api-client` marker (`client.extensibleEnums` in
+`ApiGeneratorOptions.json`; `--no-extensible-enums` for the TypeScript client). The output is then exactly as
+without the feature. Weigh it first: a client you publish breaks again for every consumer when the server adds a
+value - see [Turning it off](Working-with-Extensible-Enums#-turning-it-off).
+
+#### ❔ Why does the server still use C# enums?
+
+A server is built from the current specification, so it knows every value, and a value it does not know in a request
+should be rejected with a 400, not stored. Only the clients - which read what a server they do not control sends -
+need to be tolerant. See [Servers keep strict enums](Working-with-Extensible-Enums#️-servers-keep-strict-enums).
+
+#### ❔ Are integer enums extensible too?
+
+They do not need to be: an integer enum stays a C# enum, and a C# enum already holds any number (`(Level)7`), so an
+unknown number is read without an exception. See [Integer enums](Working-with-Extensible-Enums#-integer-enums).
 
 ---
 

@@ -8,6 +8,7 @@
 > v3 requires **Atc.Rest.MinimalApi 3.0**, which makes the same move for the errors it produces (validation,
 > unhandled exceptions). Both are covered here, per consumer: [the server](#-server-handlers-and-the-wire),
 > [the C# client](#-c-client), [the TypeScript client](#-typescript-client),
+> [extensible enums in the clients](#-extensible-enums-c-and-typescript-clients),
 > [files and XML](#-files-and-xml) and [what Atc.Rest.MinimalApi 3.0 changes](#-atcrestminimalapi-30).
 >
 > The full contract is on [[Working with Error Responses]].
@@ -73,6 +74,12 @@ Additive changes, source compatible:
 - **Status names use the RFC names**: 307 is `TemporaryRedirect` (v2 could produce `RedirectKeepVerb`), 303
   `SeeOther`, 302 `Found`, 301 `MovedPermanently`, 300 `MultipleChoices` - for factories and the C# client's
   `Is…` accessors.
+- **A string enum is a string on the wire, in every host.** A server enum whose values are written like their members
+  (`enum: [Pending, Running]`) carries `[JsonConverter(typeof(JsonStringEnumConverter))]` now, like an enum with
+  values such as `in-progress` already did. In a host that registers no `JsonStringEnumConverter` (the scaffolded
+  hosts and several samples did not), v2 wrote such a value as the member's **number** (`"state": 1`) - against the
+  specification, and wrong for the TypeScript client. A converter the host registers (`ConfigureHttpJsonOptions`)
+  still decides, so hosts that already wrote strings write the same. Clients that read the number must read the value.
 - **Property names are written exactly as the specification declares them.** A property whose name already is the
   C# name (`UserId`, `Status`) got no `[JsonPropertyName]` in v2, so ASP.NET Core's camelCase default wrote it as
   `userId` / `status`. Clients that read the camelCase name from a v3 server must use the declared name - the
@@ -243,6 +250,26 @@ To keep a property non-nullable, list it in `required` or give it a `default` - 
 
 ---
 
+## 🧩 Extensible enums (C# and TypeScript clients)
+
+A string enum in a generated **client** is now an *extensible enum*: a value the server adds after the client was
+built is kept instead of failing the whole response. The full story - why, the generated shape, and every pattern -
+is on [[Working with Extensible Enums]].
+
+- **C# clients:** `enum DeviceStatus` becomes `readonly record struct DeviceStatus`, with the same name and
+  namespace. `DeviceStatus.Online`, `==`, assignment, `ToString()` and `ToWireValue()` work as before; a `switch`
+  goes over `status.Value` with the constants in `DeviceStatus.Names`, `Enum.GetValues<DeviceStatus>()` becomes
+  `DeviceStatus.KnownValues`, and `[InlineData(DeviceStatus.Online)]` becomes `MemberData`. The compiler reports
+  each place (CS9135, CS0315, CS0030). In v2 a value the client did not know made `System.Text.Json` throw, and the
+  caller lost the whole response.
+- **TypeScript clients:** a union is `'online' | 'offline' | (string & {})` and a Zod enum schema accepts any
+  string. A `switch` needs a `default`; a `never` check in it no longer compiles.
+- **Servers keep strict C# enums**, and integer enums stay C# enums everywhere (they already hold any number).
+- **Opt out** with `"extensibleEnums": false` in the client marker (or `client.extensibleEnums` in
+  `ApiGeneratorOptions.json`, `--no-extensible-enums` on the CLI): the enums are then exactly as before.
+
+---
+
 ## 🟦 TypeScript client
 
 | Change | Impact |
@@ -281,6 +308,7 @@ To keep a property non-nullable, list it in `required` or give it a `default` - 
 | Query-key names are unique per segment (`listAccounts` and `list` used to both be `list`, `allAccounts` became `all` - duplicate keys that did not compile) | only for specs that hit the collision: the second key is the method name (`accountsKeys.allAccounts()`) |
 | **Every client method takes an `AbortSignal` last** (v2: only streams), and the React Query hooks pass React Query's signal. A query React Query cancels now stops its request; in v2 it ran to the end. That happens when the last component using the query unmounts, a newer fetch replaces it, or `cancelQueries` runs. SWR has no signal to pass | nothing - the signal is an optional last argument |
 | React Query: each hook file exports `<segment>Queries`, the `queryOptions` / `infiniteQueryOptions` of every read (for `prefetchQuery`, `ensureQueryData`, route loaders), and the hooks are built on it - see [[Working with TypeScript Client]] | nothing |
+| **Union enums are open** (`'online' \| 'offline' \| (string & {})`) and so are inline enum parameters; a Zod enum schema is `z.union([z.enum([…]), z.string()])`: a value the server adds later type-checks and parses (v2: the types did not allow it, and the Zod client returned a `parseError` for the whole response) - see [[Working with Extensible Enums]]. `--no-extensible-enums` closes them again | a `switch` needs a `default`; a `never` check there no longer compiles. `table[status]` on a `Record<Status, T>` can be `undefined` for an unknown value |
 
 Regenerate the client (`atc-rest-api-gen generate client-typescript …`) and let `tsc` show the switches to update.
 
@@ -350,6 +378,7 @@ file, and an XML body of a component model is a model. The full picture is on [[
 | A setting with a fixed set of values reads a number, `null`, an object or an array as its default (and reports it) instead of failing the whole marker | nothing |
 | Each marker can reference its JSON schema with `$schema` (the CLI writes it): completion and validation in the editor - see [Editor support](Marker-Files#-editor-support-and-checks) | optional: add `$schema` to existing markers |
 | `migrate execute` writes `"validateSpecificationStrategy": "Standard"` for a non-strict old configuration (v2 wrote `"Default"`, which the build read as standard) | nothing |
+| New client setting `extensibleEnums` (default `true`) - see [Extensible enums](#-extensible-enums-c-and-typescript-clients) | `false` keeps C# enums |
 
 ---
 
@@ -464,5 +493,6 @@ Better than restoring: throw a domain exception mapped with `MapException`, or r
 9. Browser clients that need a download's file name: expose `Content-Disposition` in the API's CORS policy.
 10. Properties and parameters declared `format: date` are `DateOnly` now: fix the code that built or read them as
     `DateTimeOffset`, and tell API consumers the wire value is `yyyy-MM-dd`.
-11. Fix every `ATC_API_GEN014` warning: a marker setting the generator does not have, or a value it does not
-    know ([marker files](#-marker-files)).
+. Build the code that uses a generated client and fix the enum uses the compiler reports (`switch` over `.Value`
+    with `Names`, `KnownValues`); then look for the places where a value the client does not know should be handled
+    (`IsKnown`) - see [[Working with Extensible Enums]].

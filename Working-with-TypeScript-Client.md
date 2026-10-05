@@ -20,6 +20,7 @@ atc-rest-api-gen generate client-typescript -s api.yaml -o ./src/api
 | `-o`, `--output`        | Output directory for generated TypeScript files                  | Required    |
 | `--enum-style`           | Enum generation style: `Union` or `Enum`                         | `Union`     |
 | `--enum-runtime-values`  | For Union enums, also emit a runtime `{EnumName}Values` const array (`as const`) | |
+| `--no-extensible-enums`  | Close the Union enums and Zod enum schemas to the listed values (by default they also accept a value the server adds later - see [[Working with Extensible Enums]]) | |
 | `--client-type`          | HTTP client library: `Fetch` or `Axios`                          | `Fetch`     |
 | `--hooks`                | Hook generation: `None`, `ReactQuery`, or `Swr`                  | `None`      |
 | `--hooks-mode`           | React Query variant: `Standard`, `Suspense`, or `Both`           | `Standard`  |
@@ -1110,10 +1111,26 @@ The `--enum-style` flag controls how OpenAPI string enums are generated.
 
 ```typescript
 /** User's role in the system */
-export type UserRole = 'Admin' | 'Manager' | 'Employee' | 'Guest';
+export type UserRole = 'Admin' | 'Manager' | 'Employee' | 'Guest' | (string & {});
 ```
 
 Union types are the default because they produce the simplest output and work well with JSON serialization — values are plain strings with no mapping layer.
+
+### Open unions (extensible enums, the default)
+
+The trailing `| (string & {})` makes the union *open*: the listed values still autocomplete, and a value the server
+adds after the client was generated still type-checks - it is a `string` at run time either way. With `--zod`, the
+enum schema accepts it too (`z.union([z.enum([…]), z.string()])`), so a new value no longer turns the whole
+response into a `parseError`. Handle the unknown value in a `switch` `default`, and give lookup tables a fallback:
+
+```typescript
+const roleLabel: Record<UserRole, string> = { Admin: 'Administrator', Manager: 'Manager', Employee: 'Employee', Guest: 'Guest' };
+const label = roleLabel[user.role] ?? user.role;   // a role this app does not know yet is shown as it is
+```
+
+`--no-extensible-enums` generates the closed union (and `z.enum`) instead. TypeScript `enum` declarations
+(`--enum-style Enum`) cannot be opened. Why this is the default, and the same feature in the C# clients:
+[[Working with Extensible Enums]].
 
 ### TypeScript enums (`--enum-style Enum`)
 
@@ -1139,7 +1156,7 @@ atc-rest-api-gen generate client-typescript -s api.yaml -o ./src/api --enum-runt
 
 ```typescript
 /** User's role in the system */
-export type UserRole = 'Admin' | 'Manager' | 'Employee' | 'Guest';
+export type UserRole = 'Admin' | 'Manager' | 'Employee' | 'Guest' | (string & {});
 
 export const UserRoleValues = ['Admin', 'Manager', 'Employee', 'Guest'] as const;
 ```
@@ -1154,7 +1171,7 @@ The type declaration is unchanged (so IDE hover and existing imports are unaffec
 </select>
 ```
 
-The flag only affects `--enum-style Union`. With `--enum-style Enum` it has no effect — TypeScript enums already expose `Object.values(UserRole)`. If you use `--zod`, the generated `UserRoleSchema.options` provides the same runtime list (plus validation), so `--enum-runtime-values` is mainly for consumers who want runtime values without a Zod dependency.
+The flag only affects `--enum-style Union`. With `--enum-style Enum` it has no effect — TypeScript enums already expose `Object.values(UserRole)`. If you use `--zod`, the listed values are also in the Zod schema: `UserRoleSchema.options` with `--no-extensible-enums`, `UserRoleSchema.options[0].options` for the default open schema - `--enum-runtime-values` is the simpler way to get them.
 
 ## 📛 Naming Strategies
 

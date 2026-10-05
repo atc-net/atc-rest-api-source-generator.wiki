@@ -268,6 +268,27 @@ while (page.Continuation is not null)
 
 > 💡 The Showcase sample's `/accounts/paginated` and `/accounts/async-enumerable` endpoints demonstrate both patterns side by side - see [Showcase Demo](Showcase-Demo).
 
+### 🧩 Enums in the Client
+
+A string enum in the client is an **extensible enum** - a `readonly record struct` with the specification's values as
+members - so a value the server adds after the client was built is kept instead of failing the response:
+
+```csharp
+var device = await client.GetDeviceAsync(id, cancellationToken);
+
+if (device.Status == DeviceStatus.Online) { … }          // compare as before
+
+var label = device.Status.Value switch                   // switch on the value, with the Names constants
+{
+    DeviceStatus.Names.Online => "Online",
+    DeviceStatus.Names.Offline => "Offline",
+    _ => $"Unknown ({device.Status})",                   // IsKnown == false
+};
+```
+
+`DeviceStatus.KnownValues` lists the values for a drop-down. Why, everything it offers, migrating from C# enums and
+turning it off (`"extensibleEnums": false`): [[Working with Extensible Enums]].
+
 ---
 
 ## 🔧 Wiring Up EndpointPerOperation

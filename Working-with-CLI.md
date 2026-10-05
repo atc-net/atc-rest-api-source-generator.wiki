@@ -288,6 +288,7 @@ atc-rest-api-gen generate client -s <PATH> -o <PATH> -n <NAME> [options]
 | `--client-name <NAME>`     | Explicit client type name (used verbatim; requires `Single`) |
 | `--client-suffix <SUFFIX>` | Suffix for HTTP client class name          |
 | `--no-oauth`               | Disable OAuth2 token management generation |
+| `--no-extensible-enums`    | String enums as C# enums instead of extensible enums (see [[Working with Extensible Enums]]) |
 | `--client-project <NAME>`  | Override the client project name           |
 | `--client-namespace <NS>`  | Override the client namespace (written to the marker file) |
 
@@ -339,6 +340,7 @@ atc-rest-api-gen generate client-typescript -s <PATH> -o <PATH> [options]
 |------------------------|-------------------------------------------------------------------------|-------------|
 | `--enum-style <STYLE>` | Enum generation style: `Union` or `Enum`                               | `Union`     |
 | `--enum-runtime-values` | For Union enums, also emit a runtime `{EnumName}Values` const array (`as const`) | |
+| `--no-extensible-enums` | Close the Union enums and Zod enum schemas to the listed values (see [[Working with Extensible Enums]]) | |
 | `--client-type <TYPE>` | HTTP client library: `Fetch` or `Axios`                                | `Fetch`     |
 | `--hooks <STYLE>`      | Hook generation: `None`, `ReactQuery`, or `Swr`                        | `None`      |
 | `--hooks-mode <MODE>`  | React Query variant: `Standard`, `Suspense`, or `Both`                 | `Standard`  |
