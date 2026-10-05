@@ -277,6 +277,10 @@ dotnet test --filter "FullyQualifiedName~GeneratorCompilationGateTests"
 
 > ℹ️ `ServerDomain` is compiled together with the handler scaffolds it registers and the server output they implement against, so a `{Scenario}/ServerDomain` entry in the ratchet is usually **derivative** — it inherits its `{Scenario}/Server` row's failure and goes green when that row does.
 
+#### 🧨 The Robustness Fuzz Test
+
+A broken specification must be reported, never crash a generator. `GeneratorRobustnessFuzzTests` mutates every scenario specification from a fixed seed per scenario and mutant - a member removed, a value of another kind, an odd string, a component schema removed - and runs the server, handler and client generators: none may report its "generation failed" diagnostic (`ATC_API_GEN001`/`003`/`005`) or let an exception out (`CS8785`). A failure names the scenario, the mutant and the mutation, so it reproduces. Raise `MutantsPerScenario` locally for a wider sweep (20 runs about 11 minutes); the suite runs 3.
+
 #### 👀 Review Changes
 
 When tests fail due to generated code changes:
