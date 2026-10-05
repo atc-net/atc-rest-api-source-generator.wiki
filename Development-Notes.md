@@ -332,6 +332,8 @@ dotnet verify accept --file "path/to/test.cs"
 One page with every end-to-end result of the suite, generated from real runs - never written by hand. It is written for three readers: a newcomer judging the tool (the state of the run and what it proves, in plain words), a maintainer (what needs attention, the ratchets, the changes since the previous run, the lossy cells to assess) and an AI agent (the **For agents** tab: the machine summary, where the data is, the shape of the JSON, the commands and the conventions). The README links to it.
 
 ```bash
+# The Playwright tab reads the last run of the Showcase suite: run it first (it starts the four Showcase apps itself)
+cd test/Showcase.E2ETests && npx playwright test && cd ../..
 dotnet test --project test/Atc.Rest.Api.SourceGenerator.Tests -c Release --filter-method "*Report_EndToEndErrorBodyMatrix" --explicit only
 ```
 
@@ -353,7 +355,7 @@ It writes three files to `docs/`, all tracked in git - commit them together with
 
 Each tab ends with what it does **not** exercise; those lists live next to the cases in the test code (`*NotExercised` arrays), and a test keeps them from naming anything a case covers. A banner warns when the run came from an uncommitted working tree or is more than two weeks old. A sentence that points at ratcheted cells is only allowed while its matrix has a ratchet (`NotExercised_NamesRatchetedCellsOnlyWhileTheMatrixHasThem`).
 
-CI writes a fresh report on every run and compares it with the committed one (`.github/scripts/compare-test-suite-report.mjs`). When a verdict changed, a cell is new or gone, or the summary differs, the run carries a **Test-suite report is out of date** warning: the sign to regenerate the committed report before a release.
+CI writes a fresh report on every run and compares it with the committed one (`.github/scripts/compare-test-suite-report.mjs`). When a verdict changed, a cell is new or gone, or the summary differs, the run carries a **Test-suite report is out of date** warning: the sign to regenerate the committed report before a release. The report is written by its own job, after the Playwright job, whose results it downloads; a report without a Playwright run is warned about too. Playwright counts a test that passed on a retry as `flaky`: shown, not a failure.
 
 ---
 
@@ -395,7 +397,7 @@ dotnet run -c Release --project benchmark/Atc.Rest.Api.Generator.Benchmarks -- -
 
 ### 🤖 Continuous Integration
 
-`.github/workflows/build.yml` builds on Linux, macOS and Windows; runs every test project (the Integration category included) on Linux and Windows with coverage (`test-results-*` artifacts: TRX and Cobertura); writes the test-suite report (`test-suite-report` artifact); runs the Playwright tests of the Showcase apps (`playwright-report` artifact); and builds two samples on every OS.
+`.github/workflows/build.yml` builds on Linux, macOS and Windows; runs every test project (the Integration category included) on Linux and Windows with coverage (`test-results-*` artifacts: TRX and Cobertura); runs the Playwright tests of the Showcase apps (`playwright-report` artifact); then writes the test-suite report with those results (`test-suite-report` artifact); and builds two samples on every OS.
 
 ### 🧹 Clean Build
 
