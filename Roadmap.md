@@ -240,13 +240,24 @@ To provide a **production-ready, enterprise-grade** Roslyn source generator that
 | Feature                                    | Status  |
 |--------------------------------------------|---------|
 | None / Standard / Strict strategies        | ✅ Done |
+| Generation rules (GEN001-019)              | ✅ Done |
+| Dependency rules (DEP001-010)              | ✅ Done |
+| Multi-part rules (MPT001-011)              | ✅ Done |
 | Core validation rules (VAL001-002)         | ✅ Done |
 | Naming rules (NAM001-006)                  | ✅ Done |
-| Schema rules (SCH001-013)                  | ✅ Done |
-| Operation rules (OPR001-025)               | ✅ Done |
-| Security rules (SEC001-010)                | ✅ Done |
+| Security rules (SEC001-011)                | ✅ Done |
+| Server rules (SRV001-002)                  | ✅ Done |
+| Schema rules (SCH001-022)                  | ✅ Done |
+| Path rules (PTH001)                        | ✅ Done |
+| Operation rules (OPR001-031)               | ✅ Done |
+| Rate-limiting rules (RL001-008)            | ✅ Done |
+| Caching rules (CACHE001)                   | ✅ Done |
+| Client rules (CLT001-002)                  | ✅ Done |
+| Streaming rules (STREAM001)                | ✅ Done |
+| Version-migration rules (VER001-004)       | ✅ Done |
+| Webhook rules (WBH001-003)                 | ✅ Done |
 
-**📋 Total: 66 validation rules implemented across 9 categories**
+**📋 Total: 130 rule ids across 16 categories** (the ranges have gaps where a rule was retired; every id is listed on [[Analyzer Rules]])
 
 ---
 
@@ -379,7 +390,7 @@ public interface IGeneratorPlugin
 | 🖥️ Server features     | 60/60       | 100%       |
 | 📱 Client features     | 27/27       | 100%       |
 | 🟦 TypeScript client (core + variants + hooks + DX) | 60/60 | 100%       |
-| ✅ Validation rules    | 66/66       | 100%       |
+| ✅ Validation rules    | 130/130     | 100%       |
 | 🗄️ Caching features    | 20/20       | 100%       |
 | 📜 OpenAPI 3.0 support | ~95%        | ~95%       |
 | 📜 OpenAPI 3.1 support | ~80%        | ~80%       |
@@ -403,7 +414,17 @@ If migrating from [atc-rest-api-generator CLI](https://github.com/atc-net/atc-re
 
 ## 📅 Version History
 
-### 🏷️ Current: Preview
+### 🏷️ Released: 2.1.1
+
+The latest release on nuget.org. The list below is what it ships; the 3.0 items are marked.
+
+### 🏷️ Next: 3.0 (on the `feature/error-body-3.0` branch, waiting on `Atc.Rest.MinimalApi` 3.0.0)
+
+Every change and its fix is on [[Upgrading to v3]]. In short: every error response is an RFC 9457 ProblemDetails on
+every side, `format: date` is `DateOnly`, every status below 400 is handled, request binding is proven end to end
+(wire enums, cookies, forms, arrays), scopes are enforced, string enums are strings on the wire in every host,
+extensible client enums, OpenAPI Overlays, JSON schemas for the marker files, model property docs and `[Obsolete]`,
+and a test-suite report (`docs/test-suite-report.html`) that shows what every run proved.
 
 **Server & C# client:**
 
@@ -414,7 +435,7 @@ If migrating from [atc-rest-api-generator CLI](https://github.com/atc-net/atc-re
 - ✅ File upload/download support
 - ✅ IAsyncEnumerable streaming
 - ✅ Pagination with allOf
-- ✅ All 66 validation rules implemented
+- ✅ 130 diagnostic rules (see [[Analyzer Rules]])
 - ✅ Rate Limiting
 - ✅ Resilience & Retry
 - ✅ Security Enhancements
@@ -453,13 +474,14 @@ If migrating from [atc-rest-api-generator CLI](https://github.com/atc-net/atc-re
 - ✅ Path-helper fix (preserves user-typed `src/<segment>/` instead of stripping them)
 - ✅ Strict-tsc compliance (`mocks/index.ts` barrel emitted; recursive Zod schemas use `z.lazy()`)
 
-### 🏷️ Planned: v1.0
+### 🏷️ Planned after 3.0
 
-- 📋 Full OpenAPI 3.1 support
-- 📋 Documentation generation
-- 📋 Performance benchmarks
+- 📋 Native AOT: a generated `JsonSerializerContext` for server and clients, trim-safe output
+- 📋 `dotnet new` templates (server, server + client, with Aspire) on the released packages
+- 📋 MCP tool generation from the specification (opt-in per tag or operation)
+- 📋 Performance benchmarks: a baseline exists (`benchmark/Atc.Rest.Api.Generator.Benchmarks`); publish the numbers
 
-### 🏷️ Future: v2.0+
+### 🏷️ Future
 
 - 💭 MVC Controller support (maybe)
 - 💭 Custom templates

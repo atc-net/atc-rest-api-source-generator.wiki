@@ -4,18 +4,18 @@ This guide shows how to write OpenAPI YAML specifications that work well with th
 
 ## 📑 Table of Contents
 
-- [Validation Modes](#validation-modes)
-- [Servers Base Path](#servers-base-path)
-- [Security](#security)
-- [Basic Patterns](#basic-patterns)
+- [Validation Modes](#-validation-modes)
+- [Servers Base Path](#-servers-base-path)
+- [Security](#-security)
+- [Basic Patterns](#-basic-patterns)
 - [HTTP QUERY and Custom Verbs (OpenAPI 3.2)](#-http-query-and-custom-verbs-openapi-32)
-- [Response Patterns](#response-patterns)
-- [File Operations](#file-operations)
-- [Advanced Types](#advanced-types)
-- [Property Behaviors](#property-behaviors)
-- [Type-Safe Result Pattern](#type-safe-result-pattern)
-- [Standard vs Strict Mode](#standard-vs-strict-mode)
-- [Quick Reference](#quick-reference)
+- [Response Patterns](#-response-patterns)
+- [File Operations](#-file-operations)
+- [Advanced Types](#-advanced-types)
+- [Property Behaviors](#-property-behaviors)
+- [Type-Safe Result Pattern](#-type-safe-result-pattern)
+- [Standard vs Strict Mode](#-standard-vs-strict-mode)
+- [Quick Reference](#-quick-reference)
 
 ---
 
@@ -1859,6 +1859,11 @@ The generator supports custom `x-*` OpenAPI extensions for fine-grained control:
 | `x-retry-*` | Document, Path, Operation | various | Configures retry/resilience policies (see [[Working with Resilience]]) |
 | `x-ratelimit-*` | Document, Path, Operation | various | Configures rate limiting policies (see [[Working with Rate Limiting]]) |
 | `x-cache-*` | Path | various | Configures caching policies (see [[Working with Caching]]) |
+| `x-authentication-required`, `x-authentication-schemes`, `x-authorize-roles` | Document, Path, Operation | `boolean`, `string[]`, `string[]` | Authorization beside the standard `security` requirements (see [[Working with Security]]) |
+| `x-authentication-scheme` | securityScheme | `string` | The registered ASP.NET Core scheme name a securityScheme maps to (see [[Working with Security]]) |
+| `x-signalr-hubs` | Document | object | Describes SignalR hubs for the TypeScript client's hub hooks (see [[Working with TypeScript Client]]) |
+
+> ℹ️ **Every other `x-` extension is ignored**, without a diagnostic - the OpenAPI reader keeps it, the generator never reads it. That includes extensions other tools define, such as `x-enum-varnames`, `x-enum-descriptions`, `x-pattern-message` and `x-sunset`: a third-party specification that carries them generates the same code as one without them (enum member names come from the values, patterns are validated with the generic message, a sunset date is not surfaced).
 
 ### 📄 x-pagination Example
 

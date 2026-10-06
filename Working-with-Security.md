@@ -179,6 +179,20 @@ components:
 > Without one of the two, every request fails with *"No authentication handler is registered for
 > the scheme 'Bearer'"*.
 
+#### 🏷️ The ATC security extensions
+
+Beside the standard `security` requirements, three `x-` extensions configure authorization at the root, path
+and operation level. An operation's value wins over its path's, which wins over the root's.
+
+| Extension                       | Level                     | Type       | Effect                                                                                     |
+|---------------------------------|---------------------------|------------|--------------------------------------------------------------------------------------------|
+| `x-authentication-required`     | Root, path, operation     | `boolean`  | `true` adds `.RequireAuthorization()`; `false` makes the endpoint anonymous (`ATC_API_SEC005` / `SEC010` when roles or schemes are set as well) |
+| `x-authentication-schemes`      | Root, path, operation     | `string[]` | The ASP.NET Core scheme names the endpoint accepts (`.AddAuthenticationSchemes(...)`); every name must be declared at the root (`ATC_API_SEC002` / `SEC004`, casing `SEC007` / `SEC009`) |
+| `x-authorize-roles`             | Root, path, operation     | `string[]` | The roles the caller needs (`.RequireRole(...)`); every role must be declared at the root (`ATC_API_SEC001` / `SEC003`, casing `SEC006` / `SEC008`) |
+| `x-authentication-scheme`       | A `securitySchemes` entry | `string`   | The registered scheme name a securityScheme maps to (the table above)                      |
+
+The role-based example below uses the first and the third.
+
 ---
 
 ### 👥 Role-Based Authorization

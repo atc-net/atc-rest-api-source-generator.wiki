@@ -28,6 +28,7 @@ All rule IDs follow the pattern: `ATC_API_[CAT][NNN]`
 | 📱 Client       | CLT    | Client generation configuration validation   |
 | 📡 Streaming    | STREAM | Streaming feature support diagnostics        |
 | 🕳️ Version      | VER    | Constructs that change meaning between OpenAPI versions |
+| 🔔 Webhooks     | WBH    | Webhook operations (OpenAPI 3.1 `webhooks:`)  |
 
 ---
 
@@ -100,14 +101,14 @@ Rules of the merge of a base file with its part files (`MyApi.yaml` + `MyApi_Use
 
 ## 🔔 Unsupported Feature Rules (FEAT)
 
-Informational diagnostics emitted when the OpenAPI spec uses features that are partially supported or silently ignored.
+Informational diagnostics emitted when the OpenAPI spec uses features that are partially supported or silently ignored. These four keep an older id prefix (`ATCAPI_`, not `ATC_API_`), and three of them date from before the feature was supported - see the notes.
 
 | Rule ID         | Severity  | Description                                              | Notes |
 |-----------------|-----------|----------------------------------------------------------|-------|
-| ATCAPI_FEAT001  | ℹ️ Info   | Spec uses `readOnly`/`writeOnly` properties              | Properties are made optional with null default |
-| ATCAPI_FEAT002  | ℹ️ Info   | Spec uses OpenAPI 3.0 `callbacks`                        | Callbacks are not processed; use 3.1 `webhooks` instead |
+| ATCAPI_FEAT001  | ℹ️ Info   | Spec uses `readOnly`/`writeOnly` properties              | Supported now: the C# models keep the properties, the TypeScript client splits `<Name>` / `<Name>Writable`. The message is stale |
+| ATCAPI_FEAT002  | ℹ️ Info   | Spec uses OpenAPI 3.0 `callbacks`                        | Supported now: callbacks generate typed payloads (see [[Working with Webhooks]]). The message is stale |
 | ATCAPI_FEAT003  | ℹ️ Info   | Spec uses `links` in responses                           | Link information is silently dropped |
-| ATCAPI_FEAT004  | ℹ️ Info   | Spec defines multiple `servers` entries                  | Only the first server URL is used |
+| ATCAPI_FEAT004  | ℹ️ Info   | Spec defines multiple `servers` entries                  | Supported now: the TypeScript client gets a `servers/Servers.ts` constant with every entry. The message is stale |
 
 ---
 
@@ -448,6 +449,18 @@ Informational diagnostics emitted for streaming-specific OpenAPI features that a
 | Rule ID              | Severity | Description                                                                              |
 |----------------------|----------|------------------------------------------------------------------------------------------|
 | ATC_API_STREAM001    | ℹ️ Info  | Streaming media type declares `prefixEncoding` — not yet implemented, currently ignored  |
+
+---
+
+## 🔔 Webhook Rules (WBH)
+
+Rules of the OpenAPI 3.1 `webhooks:` element. See [[Working with Webhooks]].
+
+| Rule ID        | Severity   | Description                                                                                   |
+|----------------|------------|-----------------------------------------------------------------------------------------------|
+| ATC_API_WBH001 | ❌ Error   | A webhook operation has no `operationId` - the handler interface is named after it            |
+| ATC_API_WBH002 | ⚠️ Warning | A webhook operation has no request body - a webhook normally receives its event in the body   |
+| ATC_API_WBH003 | ℹ️ Info    | The document declares webhooks; a handler is generated for each webhook operation             |
 
 ---
 

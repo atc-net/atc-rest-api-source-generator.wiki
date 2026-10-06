@@ -415,7 +415,7 @@ Each API segment gets a hook file with:
 - **Query options factory** (`<segment>Queries`) — the `queryOptions` of every read, for loaders and prefetching (see [Query Options Factories](#query-options-factories))
 - **`useQuery` hooks** for GET operations (or `useSuspenseQuery` under `--hooks-mode Suspense`)
 - **`useMutation` hooks** for POST/PUT/PATCH/DELETE with automatic cache invalidation
-- **`useXxxStream` hooks** for `x-return-async-enumerable` operations (see [Streaming hooks](#-streaming-hooks))
+- **`useXxxStream` hooks** for `x-return-async-enumerable` operations (see [Streaming hooks](#-streaming-hooks-usexxxstream))
 - **`useXxxInfinite` hooks** for paginated reads (see [Infinite hooks](#%EF%B8%8F-infinite-hooks-for-paginated-reads))
 - **Per-op `options?` pass-through** — every hook accepts `options?: Omit<UseQueryOptions<TData, ApiError>, 'queryKey' | 'queryFn'>` (or `UseMutationOptions<TData, ApiError, TVariables>` for mutations) so callers can override `staleTime`, `enabled`, `select`, `onSuccess`, etc. without wrapping the hook. For mutations, the generator wraps `onSuccess` with `queryClient.invalidateQueries({ queryKey: <segment>Keys.all })` and then forwards to the caller's `onSuccess` — the cache invalidation always runs alongside whatever the caller passes.
 
