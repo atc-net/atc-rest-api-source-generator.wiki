@@ -43,11 +43,12 @@ WWW-Authenticate: Bearer
 
 If you still see an empty or text body:
 - you turned the wiring off (`UseProblemDetails` / `UseStatusCodePages` = `false`), or
-- you do not use `Map{Project}Api()` / Atc.Rest.MinimalApi - then add both calls yourself:
+- you do not use `Map{Project}Api()` / Atc.Rest.MinimalApi - then add the calls yourself:
 
 ```csharp
 builder.Services.AddProblemDetails();
 // ...
+app.UseExceptionHandler();  // an unhandled exception is a 500 ProblemDetails, not an empty 500
 app.UseStatusCodePages();   // before authentication and the endpoints
 ```
 

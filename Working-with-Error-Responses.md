@@ -141,13 +141,29 @@ app.MapMyApi(options => options.UseStatusCodePages = false);
 
 `UseStatusCodePages` is only applied when ProblemDetails is registered: on its own it writes `text/plain`.
 
-> ⚠️ Without `Atc.Rest.MinimalApi` (you write `Program.cs` yourself), add the two lines yourself:
+> ⚠️ Without `Atc.Rest.MinimalApi` (you write `Program.cs` yourself and call `app.MapEndpoints()`), add the three lines yourself:
 >
 > ```csharp
 > builder.Services.AddProblemDetails();
 > // ...
-> app.UseStatusCodePages();   // before the endpoints
+> app.UseExceptionHandler();   // an unhandled exception is a 500 ProblemDetails, not an empty 500
+> app.UseStatusCodePages();    // before the endpoints
 > ```
+>
+> That host has neither the ValidationFilter nor the global error handler, and the test-suite report's
+> *MapEndpoints host* tabs show exactly what that costs against the same specification and clients:
+>
+> - **Nothing validates a request.** A `[MaxLength]` violation, a missing required property or a missing required
+>   query parameter is not a `ValidationProblemDetails` naming the field: the value reaches the handler (a missing
+>   property as `null`), and a missing required query parameter is the framework's 400 - a ProblemDetails from the
+>   host wiring that names no parameter. On .NET 10, `builder.Services.AddValidation()` validates the generated
+>   models' DataAnnotations on this host too.
+> - **No exception → status mapping.** With `UseExceptionHandler` every unhandled exception is a 500 ProblemDetails
+>   with no `detail` outside Development - an `ArgumentException` is not a 400 here, a `TimeoutException` not a 504.
+>   Without `UseExceptionHandler` it is a 500 with an empty body.
+>
+> Everything else is the same: the generated factories, the host wiring's ProblemDetails for an error without a body,
+> the framework's 400/404/405, and what every generated client reads.
 
 ### Exception → status mapping (`Atc.Rest.MinimalApi` 3.0)
 

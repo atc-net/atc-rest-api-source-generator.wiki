@@ -531,8 +531,12 @@ If not using the package, configure ASP.NET Core to return ProblemDetails:
 // Program.cs
 builder.Services.AddProblemDetails();
 var app = builder.Build();
+app.UseExceptionHandler();  // an unhandled exception is a 500 ProblemDetails, not an empty 500
 app.UseStatusCodePages();   // before authentication and the endpoints
 ```
+
+> Without the package nothing validates a request and no exception maps to a status (the ValidationFilter and the
+> global error handler are the package's) - see *Working with Error Responses*, "Without Atc.Rest.MinimalApi".
 
 ### Client Error Handling
 
