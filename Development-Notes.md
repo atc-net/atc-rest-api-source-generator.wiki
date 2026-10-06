@@ -361,6 +361,8 @@ It writes three files to `docs/`, all tracked in git - commit them together with
 | Diagnostics coverage | Every `ATC_API_*` id: tested, tested elsewhere, untested with the reason | `RuleCoverageTests` |
 | Playwright | The Showcase apps, when `npx playwright test` has run in `test/Showcase.E2ETests` (its JSON reporter writes `test-results/results.json`) | Playwright |
 | Changes since previous run | Cells whose verdict changed, new cells, cells gone - against the previous line of the history file | the history file |
+
+A TypeScript harness that does not run (a non-zero exit, no results file) is one column of its matrix with the verdict `harness` on every case - the tail of the harness output in the cell - not an exception: the other columns are judged, the report is written, and the run is not green (a harness verdict is never a known failure).
 | For agents | The machine summary (`REPORT.summary`), where the data is, the shape of the JSON, the commands per matrix and the conventions (adding a case, recording a known failure) | the data |
 
 Each tab ends with what it does **not** exercise; those lists live next to the cases in the test code (`*NotExercised` arrays), and a test keeps them from naming anything a case covers. A banner warns when the run came from an uncommitted working tree or is more than two weeks old. A sentence that points at ratcheted cells is only allowed while its matrix has a ratchet (`NotExercised_NamesRatchetedCellsOnlyWhileTheMatrixHasThem`).
