@@ -157,6 +157,7 @@ Rules validating security configuration in OpenAPI specifications.
 | ATC_API_SEC009 | ⚠️ Warning | Path authentication scheme has incorrect casing vs global        |
 | ATC_API_SEC010 | ⚠️ Warning | Path has authenticationRequired=false but has roles/schemes      |
 | ATC_API_SEC011 | ℹ️ Info    | `mutualTLS` security scheme declared — generator emits a policy constant; no HTTP client certificate is injected automatically |
+| ATC_API_SEC012 | ❌ Error   | A `security` requirement (the document's or an operation's) names a scheme that `components/securitySchemes` does not declare - a typo such as `petsstore_auth`. The generated endpoint would require an authentication scheme no host registers, so every request on it would fail at run time. Every strategy, `None` included |
 
 ---
 
