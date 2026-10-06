@@ -52,6 +52,7 @@ Rules related to code generation errors and warnings.
 | ATC_API_GEN012 | ⚠️ Warning | A hand-written handler shadows a leftover scaffolded stub of the same name; the user handler is registered — delete the stub |
 | ATC_API_GEN013 | ❌ Error | A marker file could not be read: it is no JSON, or a setting has a value of the wrong kind (the message names the setting and the kind expected - `'generate' has a value of the wrong kind: true or false is expected`). Nothing is generated until it is fixed |
 | ATC_API_GEN020 | ❌ Error | A project has two marker files of one kind (two `.atc-rest-api-server`, say); the generator takes one configuration per project and names both files. Nothing is generated until one is left |
+| ATC_API_GEN021 | ❌ Error | A project has two base specifications - two files that are no part of each other (`Api.yaml` and `Legacy.yaml`); the generator reads one specification per project, with its parts named `{Base}_{Part}.yaml`, and names both files. Nothing is generated until one is left (the generator used to read whichever it saw first and ignore the other in silence) |
 | ATC_API_GEN014 | ⚠️ Warning | A marker file has a setting the generator does not have, or a value a setting does not know (named in the message with the value used instead) — the [schema](Marker-Files#-editor-support-and-checks) lists every setting and value |
 | ATC_API_GEN015 | ❌ Error | An overlay the marker file lists (`"overlays"`) is not an AdditionalFiles item of the project - add `<AdditionalFiles Include="…" />` next to the specification's; nothing is generated (see [[Working with Overlays]]) |
 | ATC_API_GEN016 | ❌ Error | An overlay cannot be applied: not valid YAML or JSON, an unsupported `overlay` version, a missing `info` or `actions`, an unknown field, a JSONPath that is not RFC 9535, a `copy` that does not select exactly one node, or an `update` that cannot be merged (the message names the file and `actions[n]`); nothing is generated |
@@ -95,6 +96,8 @@ Rules of the merge of a base file with its part files (`MyApi.yaml` + `MyApi_Use
 | ATC_API_MPT009 | ❌ Error   | A parameter is defined in two files                                                           |
 | ATC_API_MPT010 | ❌ Error   | Two files define the same element differently                                                 |
 | ATC_API_MPT011 | ⚠️ Warning | One path's operations are split over files of different groups                                |
+| ATC_API_MPT012 | ⚠️ Warning | A part file declares another OpenAPI version than the base file (`openapi: 3.0.3` in a part of a 3.1 base); the part is read by its own version - a 3.0 `nullable` in a 3.1 part is an unknown keyword, say |
+| ATC_API_MPT013 | ⚠️ Warning | A part file contributes nothing to the merge: no paths, no components (a `paths` that is no map is read as none, an empty file). Such a part was merged in silence before |
 
 > `ATC_API_MPT005` (part file not found) no longer exists: part files are discovered next to the base file, never referenced by it. `ATC_API_DEP004` (rate limiting package) no longer exists either: `Microsoft.AspNetCore.RateLimiting` is part of the shared framework.
 
@@ -213,7 +216,7 @@ Rules validating path definitions in OpenAPI specifications.
 
 | Rule ID        | Severity   | Description                                            |
 |----------------|------------|--------------------------------------------------------|
-| ATC_API_PTH001 | ❌ Error   | Path parameters not well-formatted (unbalanced braces) |
+| ATC_API_PTH001 | ❌ Error   | A path template the route or the generated code could not carry: unbalanced, empty or nested braces; a placeholder that is no parameter name (`{*rest}`, `{id:int}`, `{id?}` - ASP.NET route syntax is not OpenAPI); the same placeholder twice; an empty segment (`//`); a quote, backslash, whitespace, `?` or `#` in the path. Every strategy, `None` included (a path that does not start with `/` is dropped by the reader, which Standard and Strict report) |
 | ATC_API_PTH002 | ⚠️ Warning | The specification has no operations (a models-only document, a multi-part base file whose parts are missing, an overlay that removed `paths`): no endpoints, handlers or client methods are generated, and the server's unified `Add…Api()`/`Map…Api()` extensions are not emitted. A document with webhooks is not warned about. Every strategy, `None` included |
 
 ---
@@ -237,7 +240,7 @@ Rules validating operation definitions in OpenAPI specifications.
 > 💡 **OPR001 — severity depends on the validation strategy**: In **Strict** mode a missing `operationId` is an **Error** and generation stops for that operation. In **Standard** mode it is a **Warning** — the generator synthesizes a name from the HTTP method and path and generates the operation anyway. Synthesized names tend to be long and less readable, so declaring an explicit `operationId` is still recommended.
 | ATC_API_OPR010 | ⚠️ Warning | Has BadRequest response but no parameters                        |
 | ATC_API_OPR011 | ❌ Error   | Global path parameter not present in route                       |
-| ATC_API_OPR012 | ❌ Error   | Operation missing path parameter defined in route                |
+| ATC_API_OPR012 | ❌ Error   | A placeholder of the route (`/pets/{id}`) that no parameter of the operation or the path item declares `in: path`: a client would name a variable that does not exist, a server bind nothing. Every strategy, `None` included |
 | ATC_API_OPR013 | ❌ Error   | Operation path parameter not present in route                    |
 | ATC_API_OPR014 | ⚠️ Warning | GET with path parameter missing NotFound response                |
 | ATC_API_OPR015 | ⚠️ Warning | Path parameter missing required=true                             |
@@ -257,6 +260,7 @@ Rules validating operation definitions in OpenAPI specifications.
 | ATC_API_OPR031 | ⚠️ Warning | A request or response body is not generated as the specification declares it (an XML body without a mapping, a model and a file on a status other than `200`, an `application/x-www-form-urlencoded` request body, ...) |
 | ATC_API_OPR032 | ❌ Error   | Two operations have operationIds that become one C# name (`getUser` and `get_user`, or `GetUSER`), or names that differ by case only (`GETUSER`: one hint name, one file on a case-insensitive disk): they would share a handler interface, a result class and a client method. Every strategy, `None` included |
 | ATC_API_OPR033 | ❌ Error   | A parameter has neither a `schema` nor a `content` map: it has no type, and a client would pass an `object` where a string belongs. Every strategy, `None` included |
+| ATC_API_OPR034 | ⚠️ Warning | An operation declares a response for a status range (`2XX`, `4XX`, `5XX` - the Microsoft Graph style), which names no status a server could answer or a client could read with. The range is generated as its first status (`2XX` as 200) unless the operation declares that status itself, in which case the range is not generated; the message says which. Declare each status the operation returns. Every strategy, `None` included |
 
 > 💡 **OPR008 / OPR009 — read operations only**: Both rules apply to `GET` and `QUERY` and are skipped for every other method. They enforce a *read-side* convention — whether the operationId promises one item or many, checked against what comes back. On a write the operationId names the **subject being acted on**, not the response, so a bulk action like `resendPendingDevices` that resends events for many devices and answers with one summary of counts is correctly named and is left alone. These rules used to fire on that whole category, and the only way to silence them was to pad the name until it stopped ending in `s` (`resendPendingDevicesCommand`, `resendPendingDeviceBatch`) — which made the name worse, not better.
 
