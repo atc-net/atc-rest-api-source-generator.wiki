@@ -99,6 +99,17 @@ Additive changes, source compatible:
   hosts and several samples did not), v2 wrote such a value as the member's **number** (`"state": 1`) - against the
   specification, and wrong for the TypeScript client. A converter the host registers (`ConfigureHttpJsonOptions`)
   still decides, so hosts that already wrote strings write the same. Clients that read the number must read the value.
+- **An enum is on the wire as the specification writes it, whatever enum converter the host registers.** An integer
+  enum (`type: integer, enum: [1, 2, 3]`) carries `[JsonConverter(typeof(JsonNumberEnumConverter<Level>))]`, and the
+  generated `EnumWireConverterFactory` goes first in the server's JSON options (`Add…Api()`), the typed client's and
+  the EndpointPerOperation client's serializer: v2 wrote `"level": "Medium"` where the specification says `2` in every
+  host with a `JsonStringEnumConverter` (the samples register one) and in both C# clients, which registered one
+  themselves. A string enum is read from its values only - `{"state": 42}` is a 400 (v2: a member that does not
+  exist) - and two values that differ in case only (`active`, `Active`) keep their own values (v2 wrote the second
+  as `"Active2"`). A value listed twice is one member, with `ATC_API_SCH026`. Both C# clients write an integer enum in
+  a path, a query string or a header as its number (`?level=3`, v2: `?level=High`). *Action:* a host that relied on
+  its `JsonStringEnumConverter` to write integer enums as names, or a naming policy on it to rewrite string enum
+  values, gets the specification's values now.
 - **Property names are written exactly as the specification declares them.** A property whose name already is the
   C# name (`UserId`, `Status`) got no `[JsonPropertyName]` in v2, so ASP.NET Core's camelCase default wrote it as
   `userId` / `status`. Clients that read the camelCase name from a v3 server must use the declared name - the

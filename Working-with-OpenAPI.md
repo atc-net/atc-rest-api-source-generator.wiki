@@ -1097,6 +1097,20 @@ public static class EventTypeExtensions
 
 > The value in the specification is what travels: `"user-created"` in JSON (`[JsonStringEnumMemberName]`; System.Text.Json does not read `[EnumMember]`) and in a path, a query string, a header or a cookie (the clients write `ToWireValue()`, the server maps it before binding).
 
+**🔢 Integer enums** (`type: integer, enum: [1, 2, 3]`, members named by `x-enum-varnames` or `Value1`…) are their numbers on the wire:
+
+```csharp
+[JsonConverter(typeof(JsonNumberEnumConverter<Level>))]
+public enum Level
+{
+    Low = 1,
+    Medium = 2,
+    High = 3,
+}
+```
+
+> 🛡️ System.Text.Json takes a converter in the options before the one a type names, so a host-wide `JsonStringEnumConverter` would write `"Medium"`. The generated `EnumWireConverterFactory` - first in the server's JSON options (`Add…Api()`) and in both C# clients' serializer - makes every generated enum go as the specification writes it: an integer enum as its number, a string enum as its values, never read from a number (`{"state": 42}` is a 400). The clients write an integer enum in a path, a query string or a header as its number too.
+
 ### 🔢 Inline Enum Definitions
 
 Enums can also be defined directly on properties (inline) rather than as separate schemas in `components/schemas`. The generator automatically extracts these and creates standalone enum types.
