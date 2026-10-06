@@ -331,6 +331,12 @@ dotnet verify accept --file "path/to/test.cs"
 
 > 💡 Snapshot files are written under `{Scenario}/{MasterFolder}/` for the four C# master folders. Delete a stale `.verified.cs` when a type stops being generated; `Snapshots_HaveNoOrphans` will fail until you do.
 
+### 📦 The npm workspace of the gates
+
+Every TypeScript gate (`test/Atc.Rest.Api.Generator.Cli.Tests/Gates`) and every runtime matrix takes its npm packages from one workspace: `test/NodeWorkspace/package.json` with exact versions, and its committed `package-lock.json`. `NodeWorkspace.Link(workDir)` (the shared source file `test/NodeWorkspace/NodeWorkspace.cs`, compiled into both test projects) installs it once per machine with `npm ci` into `%TEMP%/atc-rest-api-gates/node-<lockfile hash>/` - whichever test process gets there first, the others wait on a file lock - and links that `node_modules` into the test's work directory (a junction on Windows, a symbolic link elsewhere). So a test run never asks the registry for the newest version of anything, twenty gates starting at once share one install instead of racing one npm cache, and a gate that only needs `tsx` or `tsc` starts in seconds.
+
+To change a version: edit `test/NodeWorkspace/package.json`, run `npm install --package-lock-only` in that folder, and commit both files. The next run installs the new lockfile into a new folder (the hash changed); the old folders under `%TEMP%` can be deleted at any time.
+
 ### 📊 The test-suite report
 
 One page with every end-to-end result of the suite, generated from real runs - never written by hand. It is written for three readers: a newcomer judging the tool (the state of the run and what it proves, in plain words), a maintainer (what needs attention, the ratchets, the changes since the previous run, the lossy cells to assess) and an AI agent (the **For agents** tab: the machine summary, where the data is, the shape of the JSON, the commands and the conventions). The README links to it.
