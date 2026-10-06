@@ -402,7 +402,9 @@ atc-rest-api-gen generate client-typescript -s api.yaml -o ./src/api --hooks Rea
 
 > 💡 **OpenAPI 3.2 `query:` operations get a `useQuery`, not a `useMutation`.** An HTTP `QUERY` is a
 > read, so it is cached and refetched like a `GET`. Its request body becomes the first hook argument
-> and part of the query key, and the hook guards on `enabled: !!body`:
+> and part of the query key, and the hook guards on `enabled: body != null && (options?.enabled ?? true)` - like
+> every hook guards on each of its path parameters being present (an id of `0` is an id), with the caller's
+> `enabled` narrowing the guard rather than replacing it:
 >
 > ```typescript
 > const { data } = useQueryResources({ ids: selectedIds });
