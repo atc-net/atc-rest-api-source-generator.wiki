@@ -201,6 +201,7 @@ Rules validating schema definitions in OpenAPI specifications.
 | ATC_API_SCH021 | ⚠️ Warning | Spec defines `ProblemDetails` / `ValidationProblemDetails` while in `EndpointPerOperation` mode — the built-in type is used and the spec schema is ignored |
 | ATC_API_SCH022 | ℹ️ Info | An object schema has properties but no `required` list - every property is optional and generated nullable with a `= null` default. Usually a specification gap: list the properties the API always sends in `required` (Strict mode only) |
 | ATC_API_SCH023 | ❌ Error | A component schema contains itself - through `allOf` (it inherits itself), a bare `$ref` (it aliases itself) or the `items` of an array alias (it lists itself). The generators inline those three, so the schema cannot be generated; the message names the cycle (`A -> B -> A`). A schema that refers to itself from a property is a tree and is fine. Every strategy, `None` included |
+| ATC_API_SCH024 | ❌ Error | A component schema's type is only `null` (`type: ['null']` in OpenAPI 3.1): it has no values and no C# type, so nothing is generated for it while every property that references it names a type that does not exist. A nullable type (`['string', 'null']`) is fine. Every strategy, `None` included |
 
 ---
 
@@ -211,6 +212,7 @@ Rules validating path definitions in OpenAPI specifications.
 | Rule ID        | Severity   | Description                                            |
 |----------------|------------|--------------------------------------------------------|
 | ATC_API_PTH001 | ❌ Error   | Path parameters not well-formatted (unbalanced braces) |
+| ATC_API_PTH002 | ⚠️ Warning | The specification has no operations (a models-only document, a multi-part base file whose parts are missing, an overlay that removed `paths`): no endpoints, handlers or client methods are generated, and the server's unified `Add…Api()`/`Map…Api()` extensions are not emitted. A document with webhooks is not warned about. Every strategy, `None` included |
 
 ---
 
@@ -251,7 +253,8 @@ Rules validating operation definitions in OpenAPI specifications.
 | ATC_API_OPR029 | ⚠️ Warning | `QUERY` operation declares a `201` or `409` response, contradicting its safe/idempotent semantics |
 | ATC_API_OPR030 | ⚠️ Warning | Operation declares an informational (`1xx`) response, which is never a final response |
 | ATC_API_OPR031 | ⚠️ Warning | A request or response body is not generated as the specification declares it (an XML body without a mapping, a model and a file on a status other than `200`, an `application/x-www-form-urlencoded` request body, ...) |
-| ATC_API_OPR032 | ❌ Error   | Two operations have operationIds that become one C# name (`getUser` and `get_user`, or `GetUSER`): they would share a handler interface, a result class and a client method. Every strategy, `None` included |
+| ATC_API_OPR032 | ❌ Error   | Two operations have operationIds that become one C# name (`getUser` and `get_user`, or `GetUSER`), or names that differ by case only (`GETUSER`: one hint name, one file on a case-insensitive disk): they would share a handler interface, a result class and a client method. Every strategy, `None` included |
+| ATC_API_OPR033 | ❌ Error   | A parameter has neither a `schema` nor a `content` map: it has no type, and a client would pass an `object` where a string belongs. Every strategy, `None` included |
 
 > 💡 **OPR008 / OPR009 — read operations only**: Both rules apply to `GET` and `QUERY` and are skipped for every other method. They enforce a *read-side* convention — whether the operationId promises one item or many, checked against what comes back. On a write the operationId names the **subject being acted on**, not the response, so a bulk action like `resendPendingDevices` that resends events for many devices and answers with one summary of counts is correctly named and is left alone. These rules used to fire on that whole category, and the only way to silence them was to pad the name until it stopped ending in `s` (`resendPendingDevicesCommand`, `resendPendingDeviceBatch`) — which made the name worse, not better.
 

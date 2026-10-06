@@ -279,7 +279,15 @@ dotnet test --filter "FullyQualifiedName~GeneratorCompilationGateTests"
 
 #### 🧨 The Robustness Fuzz Test
 
-A broken specification must be reported, never crash a generator. `GeneratorRobustnessFuzzTests` mutates every scenario specification from a fixed seed per scenario and mutant - a member removed, a value of another kind, an odd string, a component schema removed - and runs the server, handler and client generators: none may report its "generation failed" diagnostic (`ATC_API_GEN001`/`003`/`005`) or let an exception out (`CS8785`). A failure names the scenario, the mutant and the mutation, so it reproduces. Raise `MutantsPerScenario` locally for a wider sweep (20 runs about 11 minutes); the suite runs 3.
+A broken specification must be reported, never crash a generator, and a specification that is not reported must generate code that compiles. `GeneratorRobustnessFuzzTests` mutates every scenario specification from a fixed seed per scenario and mutant - a member removed, a value of another kind, an odd string, a component schema removed, a schema cycle, a colliding operationId or schema name, a media type with a parameter, a wildcard status (`2XX`), a number out of range, a 3.1 type array, or two of those at once - and runs the server, handler and client generators and the TypeScript client generator (Fetch and Axios, in-process, every optional output on). None may report its "generation failed" diagnostic (`ATC_API_GEN001`/`003`/`005`), let an exception out (`CS8785`, or any exception from the TypeScript generator), or stay silent and emit C# that does not compile: a mutant that gets no error diagnostic is compiled (the handler scaffolds together with the server output they implement against). Hostile marker files, overlays and part files have theories of their own. A failure names the scenario, the mutant and the mutation, so it reproduces.
+
+The suite runs 3 mutants per scenario and compiles the first silent one per generator (about 2 minutes). A deep run takes more and compiles them all:
+
+```bash
+ATC_FUZZ_MUTANTS=25 ATC_FUZZ_COMPILE=all dotnet exec test/Atc.Rest.Api.SourceGenerator.Tests/bin/Debug/net10.0/Atc.Rest.Api.SourceGenerator.Tests.dll -class "Atc.Rest.Api.SourceGenerator.Tests.Generators.GeneratorRobustnessFuzzTests"
+```
+
+The holes this found are rules now: a `$ref` to a missing component anywhere in the document (`ATC_API_SCH013`, every strategy), a parameter with neither `schema` nor `content` (`ATC_API_OPR033`), a schema typed only `null` (`ATC_API_SCH024`), operationIds that differ by case only (`ATC_API_OPR032`) and a document with no operations (`ATC_API_PTH002`, and no unified extensions for it).
 
 #### 👀 Review Changes
 
@@ -330,7 +338,7 @@ dotnet verify accept --file "path/to/test.cs"
     A new scenario is expected to **compile**. Only add it to `KnownNonCompilingCombinations` when it reproduces a known open generator defect, and say which one in a comment — the list is a ratchet that should be shrinking, not a parking space for new debt.
 
 > 💡 Snapshot files are written under `{Scenario}/{MasterFolder}/` for the four C# master folders. Delete a stale `.verified.cs` when a type stops being generated; `Snapshots_HaveNoOrphans` will fail until you do.
-
+
 ### 📦 The npm workspace of the gates
 
 Every TypeScript gate (`test/Atc.Rest.Api.Generator.Cli.Tests/Gates`) and every runtime matrix takes its npm packages from one workspace: `test/NodeWorkspace/package.json` with exact versions, and its committed `package-lock.json`. `NodeWorkspace.Link(workDir)` (the shared source file `test/NodeWorkspace/NodeWorkspace.cs`, compiled into both test projects) installs it once per machine with `npm ci` into `%TEMP%/atc-rest-api-gates/node-<lockfile hash>/` - whichever test process gets there first, the others wait on a file lock - and links that `node_modules` into the test's work directory (a junction on Windows, a symbolic link elsewhere). So a test run never asks the registry for the newest version of anything, twenty gates starting at once share one install instead of racing one npm cache, and a gate that only needs `tsx` or `tsc` starts in seconds.
