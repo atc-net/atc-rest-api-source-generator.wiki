@@ -38,14 +38,14 @@ Rules related to code generation errors and warnings.
 
 | Rule ID        | Severity   | Description                               |
 |----------------|------------|-------------------------------------------|
-| ATC_API_GEN001 | ❌ Error   | OpenAPI server generation error           |
+| ATC_API_GEN001 | ❌ Error   | OpenAPI server generation error (see note) |
 | ATC_API_GEN002 | ❌ Error   | OpenAPI server parsing error              |
-| ATC_API_GEN003 | ❌ Error   | OpenAPI client generation error           |
+| ATC_API_GEN003 | ❌ Error   | OpenAPI client generation error (see note) |
 | ATC_API_GEN004 | ❌ Error   | OpenAPI client parsing error              |
-| ATC_API_GEN005 | ❌ Error   | Handler scaffold generation error         |
+| ATC_API_GEN005 | ❌ Error   | Handler scaffold generation error (see note) |
 | ATC_API_GEN006 | ❌ Error   | OpenAPI domain parsing error              |
 | ATC_API_GEN007 | ⚠️ Warning | Output directory not specified            |
-| ATC_API_GEN008 | ❌ Error   | Endpoint injection generation error       |
+| ATC_API_GEN008 | ❌ Error   | Endpoint injection generation error (see note) |
 | ATC_API_GEN009 | ⚠️ Warning | No endpoints found for endpoint injection |
 | ATC_API_GEN010 | ℹ️ Info     | Generation summary                        |
 | ATC_API_GEN011 | ❌ Error   | Contracts namespace cannot be auto-detected — multiple sibling `.atc-rest-api-server` markers exist and none match the `<X>.Domain ↔ <X>.Contracts` directory-name convention. Set `contractsNamespace` explicitly in `.atc-rest-api-server-handlers`. |
@@ -59,6 +59,8 @@ Rules related to code generation errors and warnings.
 | ATC_API_GEN017 | ⚠️ Warning | An overlay action changes nothing - its `target` selects nothing. Usually the specification changed (a renamed path or schema) and the fix no longer applies |
 | ATC_API_GEN018 | ℹ️ Info | A file among the AdditionalFiles is an overlay, but the marker file does not list it, so it is not applied |
 | ATC_API_GEN019 | ⚠️ Warning | A handler scaffold cannot be written to disk (the output folder is a file, the path is too long, no access): it is still part of the build, but no file is created - check `generateHandlersOutput` and the folder |
+
+> 💡 **GEN001 / GEN003 / GEN005 / GEN008 Note**: a failure inside the generator is a bug in the generator, not in the specification. The message says what was thrown and where - `NullReferenceException: Object reference not set to an instance of an object (at Atc.Rest.Api.Generator.Extractors.SchemaExtractor.Extract <- … <- …) -> FormatException: …` - so the report to the repository can quote it. The path named is the specification's; when the failure comes before the specification is identified, the marker file's.
 
 ---
 
@@ -100,19 +102,6 @@ Rules of the merge of a base file with its part files (`MyApi.yaml` + `MyApi_Use
 | ATC_API_MPT013 | ⚠️ Warning | A part file contributes nothing to the merge: no paths, no components (a `paths` that is no map is read as none, an empty file). Such a part was merged in silence before |
 
 > `ATC_API_MPT005` (part file not found) no longer exists: part files are discovered next to the base file, never referenced by it. `ATC_API_DEP004` (rate limiting package) no longer exists either: `Microsoft.AspNetCore.RateLimiting` is part of the shared framework.
-
----
-
-## 🔔 Unsupported Feature Rules (FEAT)
-
-Informational diagnostics emitted when the OpenAPI spec uses features that are partially supported or silently ignored. These four keep an older id prefix (`ATCAPI_`, not `ATC_API_`), and three of them date from before the feature was supported - see the notes.
-
-| Rule ID         | Severity  | Description                                              | Notes |
-|-----------------|-----------|----------------------------------------------------------|-------|
-| ATCAPI_FEAT001  | ℹ️ Info   | Spec uses `readOnly`/`writeOnly` properties              | Supported now: the C# models keep the properties, the TypeScript client splits `<Name>` / `<Name>Writable`. The message is stale |
-| ATCAPI_FEAT002  | ℹ️ Info   | Spec uses OpenAPI 3.0 `callbacks`                        | Supported now: callbacks generate typed payloads (see [[Working with Webhooks]]). The message is stale |
-| ATCAPI_FEAT003  | ℹ️ Info   | Spec uses `links` in responses                           | Link information is silently dropped |
-| ATCAPI_FEAT004  | ℹ️ Info   | Spec defines multiple `servers` entries                  | Supported now: the TypeScript client gets a `servers/Servers.ts` constant with every entry. The message is stale |
 
 ---
 
@@ -261,6 +250,7 @@ Rules validating operation definitions in OpenAPI specifications.
 | ATC_API_OPR032 | ❌ Error   | Two operations have operationIds that become one C# name (`getUser` and `get_user`, or `GetUSER`), or names that differ by case only (`GETUSER`: one hint name, one file on a case-insensitive disk): they would share a handler interface, a result class and a client method. Every strategy, `None` included |
 | ATC_API_OPR033 | ❌ Error   | A parameter has neither a `schema` nor a `content` map: it has no type, and a client would pass an `object` where a string belongs. Every strategy, `None` included |
 | ATC_API_OPR034 | ⚠️ Warning | An operation declares a response for a status range (`2XX`, `4XX`, `5XX` - the Microsoft Graph style), which names no status a server could answer or a client could read with. The range is generated as its first status (`2XX` as 200) unless the operation declares that status itself, in which case the range is not generated; the message says which. Declare each status the operation returns. Every strategy, `None` included |
+| ATC_API_OPR035 | ℹ️ Info    | A response declares `links` (runtime expressions naming the operations a client may call next). Nothing is generated from them - a client follows them by hand; the message names the operations. Every strategy, `None` included. (Replaces the old `ATCAPI_FEAT003`; `ATCAPI_FEAT001`/`002`/`004` - `readOnly`/`writeOnly`, callbacks, several `servers` - are gone: the features are supported) |
 
 > 💡 **OPR008 / OPR009 — read operations only**: Both rules apply to `GET` and `QUERY` and are skipped for every other method. They enforce a *read-side* convention — whether the operationId promises one item or many, checked against what comes back. On a write the operationId names the **subject being acted on**, not the response, so a bulk action like `resendPendingDevices` that resends events for many devices and answers with one summary of counts is correctly named and is left alone. These rules used to fire on that whole category, and the only way to silence them was to pad the name until it stopped ending in `s` (`resendPendingDevicesCommand`, `resendPendingDeviceBatch`) — which made the name worse, not better.
 
