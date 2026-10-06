@@ -1207,7 +1207,7 @@ The generator supports three strategies for `oneOf`/`anyOf` schemas, chosen auto
 |----------|-----------|------------------|
 | **Explicit discriminator** | `discriminator.propertyName` defined in spec | `abstract record` + `[JsonPolymorphic]` / `[JsonDerivedType]` - or, when a variant declares the discriminator as a property of its own (the usual shape), `[JsonConverter]` with a generated discriminator converter: System.Text.Json refuses a `[JsonPolymorphic]` discriminator that is also a property of a derived type |
 | **Auto-detected discriminator** | All variants share a common `string` property | The generated discriminator converter (the property is a real property on every variant) |
-| **Union type (no discriminator)** | No common string property across variants | `sealed record` wrapper + `JsonConverter<T>` with try-parse |
+| **Union type (no discriminator)** | No common string property across variants | `sealed record` wrapper + `JsonConverter<T>` that reads the variant the body fits (strictly: every required member present, no unknown member); a body that fits none or more than one is a `JsonException` |
 
 #### Explicit Discriminator
 
@@ -1241,10 +1241,14 @@ public record CreditCard([property: Required] string Type, ...) : PaymentMethod;
 public record BankTransfer([property: Required] string Type, ...) : PaymentMethod;
 ```
 
-The converter dispatches on the discriminator value and deserializes the variant; a value no mapping names is a
-`JsonException` (with `discriminator.defaultMapping`, OpenAPI 3.2, it is the default variant instead). Writing a
-variant writes its own properties, discriminator included. When no variant declares the property, the base gets
-`[JsonPolymorphic]` / `[JsonDerivedType]` and System.Text.Json writes the discriminator itself.
+The converter dispatches on the discriminator value and deserializes the variant; a value no mapping names, a
+discriminator that is no string, a missing one or a body that is no object is a `JsonException` - a 400 on the
+server (with `discriminator.defaultMapping`, OpenAPI 3.2, an unknown value is the default variant instead). The
+discriminator may stand anywhere in the object. Writing a variant writes its own properties, discriminator included.
+When no variant declares the property, the base gets `[JsonPolymorphic]` / `[JsonDerivedType]` and System.Text.Json
+writes the discriminator itself; `Add…Api()` sets `AllowOutOfOrderMetadataProperties` on the host's JSON options, and
+the typed client on its own, so such a discriminator is read wherever it stands too (a host that only calls
+`MapEndpoints()` sets it itself).
 
 #### Auto-Detected Discriminator
 
@@ -1388,7 +1392,7 @@ else if (shape.Value is Square square)
 }
 ```
 
-> ⚠️ **Note**: Try-parse deserialization tests variants in the order they appear in the `oneOf`/`anyOf` list. If two variants have overlapping properties, the first match wins. For best results, place the most specific variant first.
+> ⚠️ **Note**: The converter reads every variant strictly - a variant fits when each of its required members is present and the body has no member the variant does not declare - and takes the one that fits. A body that fits no variant, or more than one (two variants with the same members), is a `JsonException`: a 400 on the server. Variants that can be told apart by their members need no discriminator; variants that cannot need one.
 
 #### Where Base Types Are Placed
 
