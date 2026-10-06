@@ -249,6 +249,8 @@ const pending = api.accounts.getAccount('abc-123', controller.signal);
 controller.abort(); // pending rejects with an AbortError (a CanceledError with Axios)
 ```
 
+Aborting also cancels a body that is being read, and with a retry policy the per-attempt timeout (`x-retry-timeout-seconds`) covers the body read as well: a response whose headers arrived but whose body stalls does not hang the call.
+
 The React Query hooks pass React Query's own signal, so you don't have to. If an operation has a parameter called
 `signal`, the cancellation parameter is named `abortSignal` instead.
 
@@ -282,7 +284,7 @@ The full set of arms used by the generator:
 | `notFound` / `conflict` / `unprocessableEntity` / `tooManyRequests` | 404/409/422/429 declared, or added by the server (path parameters, `POST`/`PUT`, rate limiting) | `error: ApiError` - `ApiError<T>` when the spec declares a body `T` |
 | `clientError`        | Always - any other 4xx                                    | `error: ApiError` |
 | `serverError`        | Always - any 5xx                                          | `error: ApiError` |
-| `parseError`         | Always (synthetic) — body parsed but JSON malformed       | `error: Error`   |
+| `parseError`         | Always (synthetic) — the declared model did not arrive: the JSON is malformed, or a JSON operation got a body that is not JSON (`text/html` from a proxy). An empty success body is not an error: it is `data: undefined` | `error: Error`   |
 | `schemaMismatch`     | `--zod-runtime-validate` + response failed Zod parse      | `issues: ZodIssue[]`, `data: unknown` |
 
 `default:` responses in the spec fan out to the common 4xx/5xx arms so a generic PetStore-style `default: { $ref: '#/components/schemas/Error' }` still narrows correctly without listing every status code.
@@ -653,6 +655,8 @@ worker.start();
 
 > 💡 `--msw` can be combined with `--hooks` to get both hooks and mocks in a single generation pass.
 
+The handlers match the path from any origin and under any base path - `http.get('*/items', ...)` - so a specification with `servers: - url: /api/v1` and a client with any base URL hit them.
+
 ## 🔁 Retry with Exponential Backoff
 
 The generator automatically produces retry infrastructure when it detects `x-retry-*` extensions in the OpenAPI spec (see [[Working with Resilience]] for extension syntax).
@@ -955,7 +959,7 @@ if (isOk(result)) {
 }
 ```
 
-The client's `responseType` union is `'json' | 'blob' | 'text'`. The branch is picked per-operation based on the OpenAPI response media type:
+The client's `responseType` union is `'json' | 'blob' | 'text'`. Every generated operation passes its `responseType`, picked from the OpenAPI response media type, and the body is read that way whatever `Content-Type` the server sends (a JSON operation reads JSON; a body that is not JSON is `parseError`, an empty body `data: undefined`). A hand-written `request()` without a `responseType` is read by the response's `Content-Type`, and a body without one is its text - never a `Blob`:
 
 | OpenAPI response media type             | Generated `responseType` | `result.data` type |
 |-----------------------------------------|--------------------------|--------------------|
@@ -990,6 +994,7 @@ for await (const item of api.accounts.listAsyncEnumerableAccounts(undefined, con
     controller.abort(); // Stop streaming early
     break;
   }
+  // Breaking out of the loop (or a hook's unmount) cancels the HTTP body as well: the server sees the disconnect
 }
 ```
 
@@ -1240,8 +1245,8 @@ atc-rest-api-gen generate client-typescript -s api.yaml -o ./src/api --convert-d
 ```
 
 Exactly the values the specification declares `format: date` or `format: date-time` are converted - model properties, array items, dictionary values, a bare date as a body or response - through the shapes in `helpers/wireNames.ts`:
-- From the wire: the string becomes a `Date` (a value that is no valid date stays the string).
-- To the wire: a `Date` is written as `yyyy-MM-dd` for `format: date` (its UTC date) and as ISO 8601 for `format: date-time`.
+- From the wire: a `yyyy-MM-dd` becomes the local calendar day (`new Date(y, m, d)`), a date-time the instant it names (a value that is no valid date stays the string).
+- To the wire: a `Date` is written as `yyyy-MM-dd` for `format: date` (its local calendar day, so Oct 6 is `2026-10-06` in every time zone) and as ISO 8601 for `format: date-time`.
 - A plain `string` property stays a string even when its value looks like a date, so the runtime always matches the generated types.
 
 This works for both Fetch and Axios clients, for responses, request bodies, declared error bodies and streaming items. Query and path parameters typed `Date` are sent as ISO 8601 text.
@@ -1330,7 +1335,7 @@ Dependencies are added conditionally:
 
 A consumer-facing `README.md` ships alongside the package with:
 - Quick-start (including the `ApiProvider` wrap when hooks are on)
-- Auth configuration snippet (`getAccessToken`)
+- Auth configuration snippet (`new ApiClient(baseUrl, { getAccessToken, defaultHeaders })`)
 - List of generated clients + sample call sites
 - The exact regen command (echoed back from the CLI invocation)
 
