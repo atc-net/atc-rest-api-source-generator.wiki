@@ -404,7 +404,9 @@ file, and an XML body of a component model is a model. The full picture is on [[
 | `scaffolding.testFramework` and `scaffolding.removeNamespaceGroupSeparatorInGlobalUsings` were removed - neither had an effect | use `general.removeNamespaceGroupSeparatorInGlobalUsings`; `options validate` lists the old names as unknown |
 | **Unknown options are errors.** v2 ignored an option a command does not have, so a mistyped flag did nothing; v3 stops with `Unknown option` | fix the flag; remove `client-typescript --options` / `--report` and `migrate execute --verbose`, which never had an effect and are gone |
 | `spec merge` and `spec split` take `--dry-run` like `migrate execute` and `generate client-typescript` (`--preview` still works everywhere it did, and `migrate execute` accepts it too) | nothing |
-| The start-up update check is skipped with `ATC_REST_API_GEN_NO_UPDATE_CHECK=1` or `CI=true`; NuGet lookups pick the newest *stable* version, and offline the generator version defaults to the CLI's own (v2: `1.0.341`) | nothing |
+| The start-up update check is skipped with `ATC_REST_API_GEN_NO_UPDATE_CHECK=1` or `CI=true`, for `--help`/`--version` and without a command; it is bounded to two seconds and silent on any failure (v2 could crash on a non-JSON answer and stall on a lossy network); NuGet lookups pick the newest *stable* version, and offline the generator version defaults to the CLI's own (v2: `1.0.341`) | nothing |
+| A path with `[` in it works, and a parse or validation failure (an unknown option, a missing file) exits `1` (v2: `-1`); a relative path resolves against the current directory (v2 rewrote `src/<Project>/` and `bin/` prefixes) | nothing |
+| An unknown `--client-granularity` value is an error (v2 fell back to `PerArea` silently) | use `PerArea` or `Single` |
 
 ---
 

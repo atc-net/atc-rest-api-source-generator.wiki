@@ -12,6 +12,8 @@ dotnet tool install -g atc-rest-api-gen
 dotnet run --project src/Atc.Rest.Api.Generator.Cli/Atc.Rest.Api.Generator.Cli.csproj -- <commands>
 ```
 
+A relative path given to an option (`-s ./api.yaml`, `-o ./out`) resolves against the current directory and nothing else. A path may hold any character, `[` and `]` included.
+
 ## 📋 Command Overview
 
 ```bash
@@ -315,7 +317,7 @@ atc-rest-api-gen generate client -s <PATH> -o <PATH> -n <NAME> [options]
 | Option                     | Description                                |
 |----------------------------|--------------------------------------------|
 | `--generation-mode <MODE>` | `TypedClient` or `EndpointPerOperation`    |
-| `--client-granularity <G>` | `PerArea` (default) or `Single`            |
+| `--client-granularity <G>` | `PerArea` (default) or `Single`; any other value is an error |
 | `--client-name <NAME>`     | Explicit client type name (used verbatim; requires `Single`) |
 | `--client-suffix <SUFFIX>` | Suffix for HTTP client class name          |
 | `--no-oauth`               | Disable OAuth2 token management generation |
@@ -652,7 +654,7 @@ This ensures a **single source of truth** - the YAML specification exists in exa
 
 - An option a command does not have is an error (`Unknown option`), so a mistyped flag cannot be ignored silently.
 - Every command that can preview takes `--dry-run`; `spec merge`, `spec split` and `migrate execute` also accept `--preview`.
-- At start-up the CLI checks NuGet for a newer version of itself. Set `ATC_REST_API_GEN_NO_UPDATE_CHECK=1` to skip it; it is also skipped when `CI=true` (set by GitHub Actions, Azure Pipelines and most CI systems).
+- At start-up the CLI checks NuGet for a newer version of itself. Set `ATC_REST_API_GEN_NO_UPDATE_CHECK=1` to skip it; it is also skipped when `CI=true` (set by GitHub Actions, Azure Pipelines and most CI systems), for `--help`/`-h` and `--version`/`-v`, and when no command is given. The check never takes more than two seconds and is silent when NuGet cannot be reached or answers with something that is not its JSON.
 - When NuGet cannot be reached, a scaffolded project references the generator version equal to the CLI's own version (they are released together), and only stable versions are ever picked from NuGet.
 
 ---
@@ -661,4 +663,4 @@ This ensures a **single source of truth** - the YAML specification exists in exa
 | Code | Description                                       |
 |------|---------------------------------------------------|
 | `0`  | ✅ Success                                        |
-| `1`  | ❌ Failure (validation errors, file errors, etc.) |
+| `1`  | ❌ Failure (validation errors, file errors, an unknown option or a missing argument, etc.) |

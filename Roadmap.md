@@ -471,7 +471,7 @@ and a test-suite report (`docs/test-suite-report.html`) that shows what every ru
 - ✅ Auto-generated README + dual ESM/CJS scaffold + stricter `tsconfig`
 - ✅ Recursive + mutually-recursive zod schemas (`z.lazy()` + SCC)
 - ✅ Retry signal hygiene (timeout + abort chaining)
-- ✅ Path-helper fix (preserves user-typed `src/<segment>/` instead of stripping them)
+- ✅ Relative paths resolve against the current directory (the `src/` and `bin/` stripping is gone)
 - ✅ Strict-tsc compliance (`mocks/index.ts` barrel emitted; recursive Zod schemas use `z.lazy()`)
 
 ### 🏷️ Planned after 3.0

@@ -221,7 +221,7 @@ always wins over the file.
 | `namespace` | string | derived from `--name` | `--namespace` | Namespace written to the client marker, see [Namespaces](#-namespaces) |
 | `generationMode` | enum | `TypedClient` | `--generation-mode` | `TypedClient` or `EndpointPerOperation` (see [[Working with CSharp Client]]) |
 | `clientSuffix` | string | `"Client"` | `--client-suffix` | Suffix of the client class names |
-| `clientGranularity` | enum | `PerArea` | `--client-granularity` | `PerArea` (one client per area) or `Single` (one client for the whole spec) |
+| `clientGranularity` | enum | `PerArea` | `--client-granularity` | `PerArea` (one client per area) or `Single` (one client for the whole spec); any other value is an error |
 | `clientName` | string | derived | `--client-name` | Client type name, used as-is (with `Single`) |
 | `generateOAuthTokenManagement` | bool | `true` | `--no-oauth` (sets `false`) | Generate the OAuth2 token provider, handler and DI extensions |
 | `extensibleEnums` | bool | `true` | `--no-extensible-enums` (sets `false`) | String enums as extensible enums: a value the specification does not list is kept instead of failing the response; `false` gives C# enums (see [[Working with Extensible Enums]]) |
