@@ -194,7 +194,7 @@ Rules validating schema definitions in OpenAPI specifications.
 | ATC_API_SCH015 | ⚠️ Warning | `$ref` with sibling properties detected (OpenAPI 3.1)            |
 | ATC_API_SCH016 | ℹ️ Info    | Schema uses `const` value (JSON Schema 2020-12) — value is noted but not enforced at runtime |
 | ATC_API_SCH017 | ℹ️ Info    | Schema uses `unevaluatedProperties: false` (JSON Schema 2020-12) — silently ignored |
-| ATC_API_SCH018 | ❌ Error   | Two or more distinct schema names sanitize to the same C# identifier (would produce duplicate types) |
+| ATC_API_SCH018 | ❌ Error   | Two or more distinct schema names sanitize to the same C# identifier, compared without case (`User` and `user`, `Foo-Bar` and `Foo_Bar`): they would be one type with one file name. Every strategy, `None` included |
 | ATC_API_SCH019 | ⚠️ Warning | `components.mediaTypes` entry wraps an anonymous inline schema — use a named `$ref` instead |
 | ATC_API_SCH020 | ⚠️ Warning | Polymorphic schema has a `discriminator:` block but `propertyName` is absent |
 | ATC_API_SCH021 | ⚠️ Warning | Spec defines `ProblemDetails` / `ValidationProblemDetails` while in `EndpointPerOperation` mode — the built-in type is used and the spec schema is ignored |
@@ -250,6 +250,7 @@ Rules validating operation definitions in OpenAPI specifications.
 | ATC_API_OPR029 | ⚠️ Warning | `QUERY` operation declares a `201` or `409` response, contradicting its safe/idempotent semantics |
 | ATC_API_OPR030 | ⚠️ Warning | Operation declares an informational (`1xx`) response, which is never a final response |
 | ATC_API_OPR031 | ⚠️ Warning | A request or response body is not generated as the specification declares it (an XML body without a mapping, a model and a file on a status other than `200`, an `application/x-www-form-urlencoded` request body, ...) |
+| ATC_API_OPR032 | ❌ Error   | Two operations have operationIds that become one C# name (`getUser` and `get_user`, or `GetUSER`): they would share a handler interface, a result class and a client method. Every strategy, `None` included |
 
 > 💡 **OPR008 / OPR009 — read operations only**: Both rules apply to `GET` and `QUERY` and are skipped for every other method. They enforce a *read-side* convention — whether the operationId promises one item or many, checked against what comes back. On a write the operationId names the **subject being acted on**, not the response, so a bulk action like `resendPendingDevices` that resends events for many devices and answers with one summary of counts is correctly named and is left alone. These rules used to fire on that whole category, and the only way to silence them was to pad the name until it stopped ending in `s` (`resendPendingDevicesCommand`, `resendPendingDeviceBatch`) — which made the name worse, not better.
 
