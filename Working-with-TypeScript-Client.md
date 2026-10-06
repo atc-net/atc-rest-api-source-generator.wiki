@@ -97,6 +97,7 @@ The generator maps OpenAPI types to TypeScript as follows:
 | `array`     | —                 | `T[]`                              |
 | `object`    | —                 | `interface`; with `additionalProperties` an index signature or `Record<string, V>` (see below) |
 | nullable    | —                 | `T \| null`                        |
+| not in `required` | —           | `prop?: T \| null` - a .NET server writes `null` for a property without a value, so the type says so; narrow with `!= null` |
 
 **`int64` is a `number`.** JSON carries an integer as a number and `JSON.parse` yields a `number`, so a `bigint` or
 `string` type would describe a value the client never receives. A value above 2^53 (9,007,199,254,740,991) loses
@@ -1282,17 +1283,18 @@ export const UserSchema = z.object({
 | OpenAPI Constraint      | Zod Equivalent           |
 |------------------------|--------------------------|
 | `minLength` / `maxLength` | `.min()` / `.max()`    |
-| `pattern`              | `.regex()`               |
+| `pattern`              | `.regex()` - a pattern written for .NET is translated: `(?i)`, `(?m)`, `(?s)` become the literal's flags, `\A` is `^`, `\Z` / `\z` are `$` |
 | `minimum` / `maximum`  | `.min()` / `.max()`      |
 | `format: email`        | `.email()`               |
 | `format: url`          | `.url()`                 |
 | `format: uuid`         | `.uuid()`                |
 | `format: date`         | `.date()`                |
-| `format: date-time`    | `.datetime()`            |
-| `nullable`             | `.nullable()`            |
+| `format: date-time`    | `.datetime({ offset: true, local: true })` - with an offset, `Z`, or neither (a `DateTime` of kind Unspecified is written without one) |
+| `nullable` / `type: [..., 'null']` / `oneOf: [$ref, {type: 'null'}]` | `.nullable()` on a required property; an optional property is `.nullish()` - null or absent - because a .NET server writes `null` for a property without a value |
 | `default`              | `.default()`             |
 | `allOf` / `$ref`       | `.extend()`              |
-| `oneOf` / `anyOf`      | `z.union()`; `z.discriminatedUnion()` with a `discriminator` |
+| `oneOf` / `anyOf`      | `z.discriminatedUnion()` with a `discriminator`; without one `z.union()` of the members, each object member `.passthrough()` so the first variant that parses does not strip the keys of another |
+| integer `enum`         | `z.union([z.literal(1), z.literal(2), z.number()])` - open like a string enum with [extensible enums](Working-with-Extensible-Enums), closed with `--no-extensible-enums` |
 | `additionalProperties` | `z.record()`, `.catchall()` or `.passthrough()` (see the type mapping) |
 
 ### Usage
