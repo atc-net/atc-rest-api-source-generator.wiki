@@ -2,22 +2,22 @@
 
 ## 🗺️ Which Sample Should I Use?
 
-The `sample/` directory contains several projects demonstrating different use cases. Pick the one that matches your scenario:
+The `sample/` directory contains several projects demonstrating different use cases; its [README](https://github.com/atc-net/atc-rest-api-source-generator/blob/main/sample/README.md) has the full index (host wiring style, authentication, ports, how to run each). Every server sample runs: the handlers are implemented over in-memory stores, except MultipartDemo's, which stay as scaffolds on purpose. Pick the one that matches your scenario:
 
 | Sample | Best For | Client Mode | Key Features |
 |--------|----------|-------------|--------------|
-| 🐕 **PetStoreSimple** | Getting started | EndpointPerOperation | 3 endpoints, Aspire, minimal setup — start here |
-| 🐕 **PetStoreFull** | Extended server generation | TypedClient | Aspire, full CRUD, typed HTTP client |
-| 🎪 **Showcase** | Full-featured reference | Both (Blazor=EPO, React=Typed) | Blazor UI, React app, streaming, file upload/download, security, caching, rate limiting, webhooks |
-| 📄 **MultipartDemo** | Multi-part spec workflows | TypedClient | Spec splitting into multiple YAML files, file uploads |
-| 🌐 **NexusSample** | IoT / Edge patterns | EndpointPerOperation | Custom namespace (`Nexus.Edge`), device management API |
-| 🔌 **MontaClient** | External API client (no server) | EndpointPerOperation | OAuth, custom error model, partial models, no server generation |
-| 🍕 **PizzaPlanet** | *(empty — placeholder)* | — | Directory exists but is unused |
+| 🐕 **PetStoreSimple** | Getting started | EndpointPerOperation | 3 endpoints, Aspire, minimal setup, `MapEndpoints()` + `AddProblemDetails()` host — start here |
+| 🐕 **PetStoreFull** | Extended server generation | TypedClient | Aspire, the full Petstore (19 operations), oauth2 scopes + API key with demo authentication, XML bodies, generated security policies |
+| 🎪 **Showcase** | Full-featured reference | Both (Blazor=EPO, React=Typed) | Blazor UI, React apps, streaming, file upload/download, security, caching, rate limiting, webhooks, Playwright E2E |
+| 📄 **MultipartDemo** | Multi-part spec workflows | TypedClient | Spec splitting into multiple YAML files, file uploads (handlers are scaffolds) |
+| 🌐 **NexusSample** | IoT / Edge patterns | EndpointPerOperation | Custom namespace, `Strict` validation, roles from `x-authorize-roles` with demo authentication, streaming, health checks |
+| 🔌 **ThirdParty-EPO-Clients/MontaClient** | External API client (no server) | EndpointPerOperation | OAuth, custom error model, partial models, an overlay, no server generation |
+| 🔌 **ThirdParty-EPO-Clients/Eloverblik…**, **ThirdParty-Typed-Clients/Eloverblik…** | External API client, both modes | EndpointPerOperation / TypedClient | The same published spec in both client modes, an overlay, a console app and a test project each |
 
 ### 🎯 Quick Decision Guide
 
 - **"I'm new to the generator"** → Start with **PetStoreSimple**
-- **"I need to generate a client for an external API"** → Look at **MontaClient**
+- **"I need to generate a client for an external API"** → Look at **MontaClient** or the **Eloverblik** clients
 - **"I want to see everything the generator can do"** → Explore **Showcase**
 - **"My API spec is split across files"** → Check **MultipartDemo**
 - **"I need custom namespaces or IoT patterns"** → See **NexusSample**
