@@ -146,9 +146,17 @@ app.MapMyApi(options => options.UseStatusCodePages = false);
 > ```csharp
 > builder.Services.AddProblemDetails();
 > // ...
-> app.UseExceptionHandler();   // an unhandled exception is a 500 ProblemDetails, not an empty 500
-> app.UseStatusCodePages();    // before the endpoints
+> if (!app.Environment.IsDevelopment())
+> {
+>     app.UseExceptionHandler();   // an unhandled exception is a 500 ProblemDetails, not an empty 500
+> }
+>
+> app.UseStatusCodePages();        // before the endpoints
 > ```
+>
+> `UseExceptionHandler` goes outside Development only: it would otherwise sit inside the developer exception page
+> the builder adds in Development and answer first, with the same bare 500 ProblemDetails - and nothing would say
+> what went wrong.
 >
 > That host has neither the ValidationFilter nor the global error handler, and the test-suite report's
 > *MapEndpoints host* tabs show exactly what that costs against the same specification and clients:
@@ -159,8 +167,9 @@ app.MapMyApi(options => options.UseStatusCodePages = false);
 >   host wiring that names no parameter. On .NET 10, `builder.Services.AddValidation()` validates the generated
 >   models' DataAnnotations on this host too.
 > - **No exception → status mapping.** With `UseExceptionHandler` every unhandled exception is a 500 ProblemDetails
->   with no `detail` outside Development - an `ArgumentException` is not a 400 here, a `TimeoutException` not a 504.
->   Without `UseExceptionHandler` it is a 500 with an empty body.
+>   with no `detail` outside Development - an `ArgumentException` is not a 400 here, a `TimeoutException` not a 504;
+>   in Development the developer exception page names the exception. Without `UseExceptionHandler` it is a 500 with
+>   an empty body.
 >
 > Everything else is the same: the generated factories, the host wiring's ProblemDetails for an error without a body,
 > the framework's 400/404/405, and what every generated client reads.

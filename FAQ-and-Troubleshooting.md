@@ -48,8 +48,12 @@ If you still see an empty or text body:
 ```csharp
 builder.Services.AddProblemDetails();
 // ...
-app.UseExceptionHandler();  // an unhandled exception is a 500 ProblemDetails, not an empty 500
-app.UseStatusCodePages();   // before authentication and the endpoints
+if (!app.Environment.IsDevelopment())
+{
+    app.UseExceptionHandler();  // an unhandled exception is a 500 ProblemDetails, not an empty 500
+}
+
+app.UseStatusCodePages();       // before authentication and the endpoints
 ```
 
 > ⚠️ `UseStatusCodePages()` **without** `AddProblemDetails()` writes `text/plain` ("Status Code: 401;
