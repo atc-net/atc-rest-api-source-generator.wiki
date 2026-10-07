@@ -262,6 +262,11 @@ To keep a property non-nullable, list it in `required` or give it a `default` - 
   `..\..\evil.txt` and `/etc/passwd` give `evil.txt` / `passwd`, `..` gives `null` - so it is safe to write into a
   folder. The stream readers stop at `StreamReaders.MaxRecordLength` (16 MB; settable) per JSON Text Sequence record or
   multipart part with an `InvalidDataException`.
+- **Server-Sent Events survive what a stream carries besides items** (C# and TypeScript clients): an event without
+  data and a named event whose data is no JSON (a heartbeat such as `event: ping` / `data: ping`) are skipped - v2 threw
+  and the stream died. A `multipart/mixed` stream without a `boundary` is an error; v2 fell back to the generated
+  server's boundary, so a foreign server's stream ended empty, silently. See
+  [What the clients read from an event stream](Working-with-OpenAPI#-return-200---iasyncenumerable-streaming).
 - **`EndpointPerOperation`** parses what a v3 server writes. Declared `ProblemDetails` / `ValidationProblemDetails`
   map to the built-in types, a declared model / string / text to that type under any `+json` or text media type.
   `errorResponseFormat` now only applies to statuses with **nothing** declared.

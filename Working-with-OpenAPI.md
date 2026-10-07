@@ -408,6 +408,14 @@ public interface IListAccountsAsAsyncEnumerableHandler
 >         schema:
 >           $ref: '#/components/schemas/OrderStatusUpdate'
 > ```
+>
+> 📡 **What the clients read from an event stream.** Every event with data is an item, named (`event: update`) or not.
+> Skipped: comments (`: keep-alive`), events without data, and a *named* event whose data is no JSON (a heartbeat such
+> as `event: ping` / `data: ping`). An unnamed event that is no JSON fails the stream - it is the item event. A named
+> control frame whose data *is* JSON (`event: error` with `{"message":"…"}`) is read as an item, since the
+> specification has no way to say which event names carry the items. `Last-Event-ID` is not sent on a reconnect. A
+> `multipart/mixed` stream whose `Content-Type` names no `boundary` is an error (C#: `InvalidDataException`), not an
+> empty stream.
 
 ### 📝 Return 200 - Plain Text / CSV / XML
 
