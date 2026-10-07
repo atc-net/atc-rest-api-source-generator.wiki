@@ -370,11 +370,11 @@ Pin `Microsoft.OpenApi` to the latest **2.x** release explicitly in the affected
 
 #### ❔ What .NET versions are supported?
 
-The source generator targets `netstandard2.0` and works with any .NET SDK version. Generated code targets .NET 10+.
+The source generator targets `netstandard2.0` and is built against Roslyn 5.9, so it needs a C# compiler of Roslyn 5.9 or later: .NET SDK 10.0.401 or later, and an IDE that uses it. An older compiler reports `CS9057` (the analyzer "references version 5.9.0.0 of the compiler") and generates nothing - update the SDK, or pin `global.json` to 10.0.401 or later. Generated code targets .NET 10+.
 
 #### ❔ Why netstandard2.0?
 
-Source generators must target `netstandard2.0` to work with all .NET SDK versions and IDE tooling.
+Source generators must target `netstandard2.0` to load in every compiler host - the command-line build and the IDEs. Which compiler versions can load it is set by the Roslyn version it is built against (5.9).
 
 ---
 

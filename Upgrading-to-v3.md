@@ -15,6 +15,10 @@
 
 ---
 
+## 🧰 The build needs .NET SDK 10.0.401 or later
+
+The 3.0 source generator is built against Roslyn 5.9, so the C# compiler that runs it must be Roslyn 5.9 or later: .NET SDK **10.0.401** or later, and an IDE that uses it. With an older SDK the build reports `CS9057` (the analyzer references a newer compiler version) and generates nothing - the build then fails on the missing generated types. *Action:* update the SDK on developer machines and CI (`actions/setup-dotnet` with `10.0.x` installs the latest); a `global.json` that pins an older SDK must allow 10.0.401 or later.
+
 ## 🔄 What changed, in one table
 
 | Status (nothing declared in the spec) | v2 on the wire | v3 on the wire |

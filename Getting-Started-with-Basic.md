@@ -6,7 +6,7 @@ This guide helps you build your first REST API using the Atc.Rest.Api.SourceGene
 
 Before you begin, ensure you have:
 
-- ✅ .NET 10 SDK installed ([download](https://dotnet.microsoft.com/download))
+- ✅ .NET 10 SDK **10.0.401** or later installed ([download](https://dotnet.microsoft.com/download)) - the source generator needs its Roslyn 5.9 compiler
 - ✅ An IDE (Visual Studio 2026, VS Code, or Rider)
 - ✅ Basic familiarity with C# and ASP.NET Core
 

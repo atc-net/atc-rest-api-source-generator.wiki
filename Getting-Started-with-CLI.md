@@ -6,7 +6,7 @@ This guide shows you how to scaffold a complete REST API project using the `atc-
 
 Before you begin, ensure you have:
 
-- ✅ .NET 10 SDK installed ([download](https://dotnet.microsoft.com/download))
+- ✅ .NET 10 SDK **10.0.401** or later installed ([download](https://dotnet.microsoft.com/download)) - the source generator needs its Roslyn 5.9 compiler
 - ✅ An IDE (Visual Studio 2026, VS Code, or Rider)
 - ✅ An OpenAPI specification file (YAML or JSON)
 
