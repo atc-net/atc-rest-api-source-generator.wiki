@@ -138,6 +138,14 @@ response that already has a body. You can remove your own calls - keep them only
 (`AddProblemDetails(o => o.CustomizeProblemDetails = …)`). If you write `Program.cs` yourself (no
 Atc.Rest.MinimalApi), add the two lines yourself - see [[Working with Error Responses]].
 
+**Output caching is wired too** when the specification has `x-cache-type: output`. In v2 the policies were generated
+and attached to the endpoints, but nothing cached until the host called `AddApiOutputCaching()` and
+`UseOutputCache()` itself. v3's `Add{Project}Api()` registers the policies (`UseOutputCaching`), and `Map{Project}Api()`
+adds the middleware after authentication (`UseOutputCache`), so an answer to a token- or cookie-authenticated caller is
+never cached. A host that still calls `UseOutputCache()` keeps working (the generated middleware stands aside), so remove
+the two calls at your leisure. Webhook receivers stay a call of their own, `app.Map{Project}Webhooks()`: OpenAPI
+`webhooks` are requests the API sends, not part of the API it serves.
+
 ---
 
 ## 🧱 C# models (server and client)

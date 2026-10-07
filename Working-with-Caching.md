@@ -223,13 +223,14 @@ public static IServiceCollection AddApiOutputCaching(this IServiceCollection ser
 }
 ```
 
-**📝 Program.cs:**
+**📝 Program.cs:** nothing to add. `Add{Project}Api()` registers the policies (`ApiServiceOptions.UseOutputCaching`), and `Map{Project}Api()` adds `UseOutputCache()` after authentication (`ApiMiddlewareOptions.UseOutputCache`). So an authenticated caller's answer, whether by token or by cookie, is never cached or served from the cache. Both options are on when the specification has `x-cache-type: output`:
 
 ```csharp
-builder.Services.AddApiOutputCaching();
-app.UseOutputCache();
-app.MapEndpoints();
+builder.Services.AddMyApiApi();   // registers the output cache policies
+app.MapMyApiApi();                // UseOutputCache() after authentication, then the endpoints
 ```
+
+A host that still calls `app.UseOutputCache()` itself keeps working, because the generated middleware then stands aside, but the call is no longer needed. Without the unified extensions, call `builder.Services.AddApiOutputCaching()`, then `app.UseOutputCache()` after `UseAuthentication()`, before `app.MapEndpoints()`.
 
 ### 🔀 HybridCache
 
