@@ -165,7 +165,8 @@ var client = host.Services.GetRequiredService<ElOverblikThirdPartyApiClient>();
 
 ### ⚠️ Error Handling
 
-A non-success status code throws `HttpRequestException` with the status code and response body in the message:
+A non-success status code throws `HttpRequestException` with the status code and response body in the message (at
+most the first 4 KB of the body, ending in `…` when cut - a proxy's error page does not end up whole in a log):
 
 ```csharp
 try

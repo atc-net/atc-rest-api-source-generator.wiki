@@ -248,7 +248,20 @@ To keep a property non-nullable, list it in `required` or give it a `default` - 
   every machine. v2 used the current culture for several of them: under a Danish culture the EndpointPerOperation
   client sent a path date as `28.02.1990 12.30.00 +02:00` and `1.5` as `1,5`, and the TypedClient did not compile for
   a date or date-time header parameter. The date-time text has no fraction when it is zero (v2 EndpointPerOperation
-  query values always had seven digits).
+  query values always had seven digits). An integer is culture-independent too: a negative number under a culture
+  whose minus sign is U+2212 (sv-SE, nb-NO) was sent as `%E2%88%925` by both C# clients.
+- **An `allowReserved` query value keeps only the reserved characters as they are** (`:/?[]@!$&'()*+,;=`) and encodes
+  everything else; a `#` is always encoded. The TypedClient wrote the value raw, so `C#` cut the URL at the fragment and
+  a space made it invalid.
+- **TypedClient, a success without a body.** The Throw style returns `null` for a 204 or an empty 200 (it threw a
+  `JsonException`); an operation that declares a bodyless success beside its model (Standard mode - Strict reports
+  `ATC_API_OPR018`) returns `T?`. The Result style never throws for a success whose body is no JSON (a proxy's HTML
+  page) - it reports `IsSuccess: false` with the body in `Content`.
+- **TypedClient bounds.** An error's exception message carries at most 4 KB of its body (v2 read a 10 MB proxy page
+  into it). `DownloadedFile.FileName` is the last segment of the name the server sent - `../../evil.txt`,
+  `..\..\evil.txt` and `/etc/passwd` give `evil.txt` / `passwd`, `..` gives `null` - so it is safe to write into a
+  folder. The stream readers stop at `StreamReaders.MaxRecordLength` (16 MB; settable) per JSON Text Sequence record or
+  multipart part with an `InvalidDataException`.
 - **`EndpointPerOperation`** parses what a v3 server writes. Declared `ProblemDetails` / `ValidationProblemDetails`
   map to the built-in types, a declared model / string / text to that type under any `+json` or text media type.
   `errorResponseFormat` now only applies to statuses with **nothing** declared.
