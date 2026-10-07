@@ -160,7 +160,7 @@ test('unknown id', async ({ page, browserErrors }) => {
 - `expectAborted(urlFragment, reason)` - a request the test cancels, such as a stream it stops.
 - `expect(pattern, reason)` - anything else.
 
-The only noise allowed everywhere is on Blazor: a response without a body (204, 304, or a 200 with no content), which the WebAssembly `HttpClient` releases by aborting its fetch.
+Two kinds of noise are tolerated. On every app: a GET cancelled before its answer, then sent again and answered - React StrictMode on the dev server mounts a component twice, and React Query cancels the first mount's query and sends it again. A cancelled request that is never answered still fails the test. On Blazor: a response without a body (204, 304, or a 200 with no content), which the WebAssembly `HttpClient` releases by aborting its fetch.
 
 **Shared data.** One run of all three projects shares the in-memory API. A test names what it creates uniquely (`unique()` in `fixtures/api.ts`), asserts only on its own rows, and checks outcomes against the API, never against global counts. The run starts the API with `Showcase__DisableRateLimiter=true`, because three apps on one IP and one identity would otherwise exceed the demo's rate limits. When you reuse servers (`PW_REUSE=1`), start the API with that variable.
 
