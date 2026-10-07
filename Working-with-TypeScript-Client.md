@@ -28,6 +28,7 @@ atc-rest-api-gen generate client-typescript -s api.yaml -o ./src/api
 | `--msw`                  | Generate Mock Service Worker handlers for testing                |             |
 | `--naming-strategy`      | Property casing: `CamelCase`, `Original`, or `PascalCase`        | `CamelCase` |
 | `--convert-dates`        | Map `date`/`date-time` to native `Date` type                     |             |
+| `--prefer-xml`           | For an operation that offers JSON and XML, ask for XML first and send the body as XML (like `preferXml` in the C# client marker) | `false` |
 | `--no-readonly`          | Omit `readonly` modifier from model properties                   |             |
 | `--zod`                  | Generate Zod validation schemas alongside models                 |             |
 | `--zod-runtime-validate` | Validate responses against Zod at runtime; adds `schemaMismatch` arm. Implies `--zod` |             |
@@ -390,7 +391,31 @@ const api = new ApiService('https://localhost:7100/api/v1', {
 });
 ```
 
-> 💡 For the Axios variant, interceptors are registered on the Axios instance after the auth interceptor. The auth interceptor always runs first.
+> 💡 For the Axios variant, the credentials are set on the request before your request interceptors run, so they see `Authorization` and can change it.
+
+Streamed operations go through the same interceptors. The Fetch client runs the `responseInterceptors` on a stream's response, so a 401 handler that refreshes the token and repeats the request works for streams too. The Axios client sends a stream through its axios instance (`adapter: 'fetch'`, `responseType: 'stream'`, axios 1.7 or later).
+
+## 🔑 Authentication
+
+Each operation sends the credentials its security requirements name:
+
+- **Bearer** (http bearer, OAuth2, OpenID Connect): `getAccessToken()` is sent as `Authorization: Bearer ...`.
+- **API key**: `apiKeys[schemeName]` (a string or a sync/async function) is sent in the header, query parameter or cookie the scheme declares. A cookie key is a `Cookie` header, so Node only (browsers send their own cookies).
+- **Anonymous** (`security: []`, or `x-authentication-required: false`): no credentials.
+- An operation with alternatives (`- bearer: []` / `- apiKey: []`) sends every credential the client has.
+- A specification that declares no security at all sends the access token with every request.
+
+```ts
+const api = new ApiClient('https://api.contoso.com', {
+  getAccessToken: () => auth.getToken(),
+  apiKeys: { ApiKeyAuth: () => settings.apiKey },
+  defaultHeaders: { 'X-Correlation-Id': correlationId },
+});
+```
+
+http basic schemes are not sent; put a basic `Authorization` header in `defaultHeaders`.
+
+A relative base URL (`/api`) resolves against the page's origin. Without a page (SSR, Node) the request URL stays relative instead of throwing; use an absolute base URL on the server.
 
 ## ⚛️ React Query Hooks
 
@@ -619,6 +644,8 @@ atc-rest-api-gen generate client-typescript -s api.yaml -o ./src/api --msw
 >
 > Standard verbs keep their dedicated `http.get` / `http.post` / … helper.
 
+Mock bodies have the declared shape (arrays of primitives, `$ref` arrays and primitives included). A path parameter like `{pet-id}` becomes `:pet_id`. A literal route is registered before a parameterized route that would match it (`/pets/mine` before `/pets/:id`).
+
 ### Generated Structure
 
 Each path segment produces a handler file with mock responses derived from OpenAPI schemas:
@@ -710,6 +737,8 @@ See [[Working with Resilience]] for the full resolution rules.
 > 💡 No `x-retry-*` extensions? No retry files are generated — the client stays minimal.
 
 ## 🚨 Error Handling Patterns
+
+`error.message` is a short (≤ 200 characters) `text/plain` body or JSON string, else the ProblemDetails `detail`, `title` or a `message` property, else the status text, else `HTTP {status}`. An HTML page from a proxy, an XML body or a long text never becomes the message; it stays in `error.body`.
 
 ### Exhaustive Status Checking
 
@@ -1252,7 +1281,7 @@ Exactly the values the specification declares `format: date` or `format: date-ti
 - To the wire: a `Date` is written as `yyyy-MM-dd` for `format: date` (its local calendar day, so Oct 6 is `2026-10-06` in every time zone) and as ISO 8601 for `format: date-time`.
 - A plain `string` property stays a string even when its value looks like a date, so the runtime always matches the generated types.
 
-This works for both Fetch and Axios clients, for responses, request bodies, declared error bodies and streaming items. Query and path parameters typed `Date` are sent as ISO 8601 text.
+This works for both Fetch and Axios clients, for responses, request bodies, declared error bodies and streaming items. A `format: date` path, query or header parameter, form field or XML value is written from the local year, month and day too (`dateOnly()`, exported by `ApiClient.ts`), and an XML date is read as the local day; a `format: date-time` parameter is sent as ISO 8601 text.
 
 ## 🛡️ Zod Schema Generation
 

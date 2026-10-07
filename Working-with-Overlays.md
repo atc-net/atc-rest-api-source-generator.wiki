@@ -100,7 +100,7 @@ Typical uses:
 
 `overlays` works in every marker: `.atc-rest-api-server`, `.atc-rest-api-server-handlers` and
 `.atc-rest-api-client`. An overlay file is recognised by its content (an `overlay:` field and no `openapi:`), so it is
-never taken for the specification or one of its parts, whatever its name.
+never taken for the specification or one of its parts, whatever its name. That holds for a JSON overlay written on one line too, and the `overlays` setting is read in any casing (`"Overlays"`), the endpoint injection included.
 
 ---
 
