@@ -223,10 +223,12 @@ dotnet test -v detailed
 
 ```bash
 cd test/Atc.OpenApi.Tests && dotnet stryker              # Atc.OpenApi, about a minute
-cd test/Atc.Rest.Api.Generator.Tests && dotnet stryker   # Atc.Rest.Api.Generator
+cd test/Atc.Rest.Api.Generator.Tests && dotnet stryker --mutate "**/Helpers/**/*.cs"   # one folder, about 1.5 hours
 ```
 
-The HTML report lands in `StrykerOutput/` (ignored by git). A run counts only the tests of its own project, so code that the generator test suites cover end to end scores lower here than its real coverage. Read a survivor as a behavior no unit test pins, not as dead code. Not part of CI.
+Scope the generator run to a folder with `--mutate`: the whole project is about 25,000 mutants, too many for one local run.
+
+The HTML report lands in `StrykerOutput/` (ignored by git). A run counts only the tests of its own project, so code that the generator test suites cover end to end scores lower here than its real coverage. Read a survivor as a behavior no unit test pins, not as dead code. For example, the survivors in `UsingStatementHelper`'s table are killed by the source generator's snapshot tests, which the run does not include. When a survivor is an entry of a lookup table, check the whole table against its source of truth rather than restating entries. The keywords are checked against Roslyn's `SyntaxFacts`, the status-code constants against ASP.NET Core's `StatusCodes`, and the protected system type names against the framework's types. Not part of CI.
 
 ### 📸 Snapshot Testing with Verify
 
