@@ -1978,7 +1978,7 @@ Accepted values are `single` and `array` (case-insensitive). The annotation over
 | `cookie`     | `[FromHeader]` of a header the generated pre-binding step fills from the cookie |
 | `body`       | `[FromBody]`   |
 
-> 💡 **How the server binds what the framework cannot.** Every endpoint with parameters gets `.WithWireBinding<...>()`, a generated step that runs before ASP.NET Core binds the parameters record: an enum value is mapped from the value in the specification (`dark-blue`) to the member the binder reads, a cookie is copied to the header its property is bound from, an array query parameter's items are handed over as sent (a repeated key is one item each; a declared `explode: false`, `pipeDelimited` or `spaceDelimited` is honored), and a value that does not parse answers a validation problem naming the parameter.
+> 💡 **How the server binds what the framework cannot.** Every endpoint with parameters gets `.WithWireBinding<...>()`, a generated step that runs before ASP.NET Core binds the parameters record: an enum value is mapped from the value in the specification (`dark-blue`) to the member the binder reads, a cookie is copied to the header its property is bound from, an array query parameter's items are handed over as sent (a repeated key is one item each; a declared `explode: false`, `pipeDelimited` or `spaceDelimited` splits the value on its delimiter, nothing else, and an item keeps its spaces), and a value that does not parse answers a validation problem naming the parameter.
 
 ### ✅ Validation Attribute Mapping
 

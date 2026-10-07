@@ -242,7 +242,7 @@ Rules validating operation definitions in OpenAPI specifications.
 | ATC_API_OPR023 | ⚠️ Warning | 404 NotFound response on POST operation is unusual (see note)    |
 | ATC_API_OPR024 | ⚠️ Warning | 409 Conflict response on non-mutating operation (GET/DELETE)     |
 | ATC_API_OPR025 | ⚠️ Warning | 429 TooManyRequests response but no rate limiting configured     |
-| ATC_API_OPR026 | ⚠️ Warning | Parameter declares an unsupported `style`/`explode` combination — falls back to default serialization |
+| ATC_API_OPR026 | ⚠️ Warning | Parameter declares a `style`/`explode` combination the generator does not carry (`deepObject`, an object in the query string, an array in a path or a header) — falls back to default serialization. Query arrays in `form` (`explode` true or false), `pipeDelimited` and `spaceDelimited` are generated as declared |
 | ATC_API_OPR027 | ⚠️ Warning | `GET` declares an array query parameter that may not fit in the request line — consider an OpenAPI 3.2 `query:` operation |
 | ATC_API_OPR028 | ⚠️ Warning | `QUERY` operation declares no `requestBody` — it is a `GET` with a less widely understood verb |
 | ATC_API_OPR029 | ⚠️ Warning | `QUERY` operation declares a `201` or `409` response, contradicting its safe/idempotent semantics |
