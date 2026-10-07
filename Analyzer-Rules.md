@@ -113,6 +113,7 @@ Rules related to OpenAPI specification parsing and validation.
 |----------------|----------|--------------------------------------------------------------|
 | ATC_API_VAL001 | ❌ Error | OpenAPI core parsing error from Microsoft.OpenApi library - also why a document does not parse (an unknown `openapi` version, an empty `$ref`), and a value of another kind where an object belongs (a schema or media type written as a string), which stops validation and generation |
 | ATC_API_VAL002 | ❌ Error | OpenAPI 2.0 (Swagger) not supported - must use OpenAPI 3.0.x |
+| ATC_API_VAL003 | ⚠️ Warning | A warning of the Microsoft.OpenApi reader, with its JSON pointer - except the kinds a rule of its own reports as an error (a missing schema is SCH013, a reference cycle SCH023). Standard and Strict |
 
 ---
 
@@ -197,6 +198,7 @@ Rules validating schema definitions in OpenAPI specifications.
 | ATC_API_SCH024 | ❌ Error | A component schema's type is only `null` (`type: ['null']` in OpenAPI 3.1): it has no values and no C# type, so nothing is generated for it while every property that references it names a type that does not exist. A nullable type (`['string', 'null']`) is fine. Every strategy, `None` included |
 | ATC_API_SCH025 | ❌ Error | A constraint the generated code cannot carry: `minLength` past `maxLength`, `minimum` past `maximum`, `minItems` past `maxItems`, a bound that is no finite number (`minimum: abc`, `maximum: 1e400`), a `pattern` that is no regular expression, an integer enum with a member that is no integer (`enum: [1, 2.5]`), an enum with no member but `null`. The generated `[Range]`/`[RegularExpression]` would throw at run time, or a type be named that is never generated. The message names the schema and the property. Every strategy, `None` included |
 | ATC_API_SCH026 | ⚠️ Warning | An enum lists a value twice (`enum: [active, archived, archived]`; JSON Schema says the values SHOULD be unique). The value is generated once - two members with one wire value could not both be read back. Values that differ in case only (`active`, `Active`) are two values, each a member that keeps its value. Every strategy, `None` included |
+| ATC_API_SCH027 | ❌ Error | A reference in a form the generators cannot follow: to another file or a URL (`other.yaml#/components/schemas/Pet`), a pointer into a component (`#/components/schemas/Pet/properties/name`), or an OpenAPI 3.1 `$dynamicRef`. Only `#/components/{section}/{name}` references are generated - bundle the document first. Reported instead of SCH013, which named only the pointer's last segment. Every strategy, `None` included |
 
 ---
 
