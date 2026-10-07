@@ -32,6 +32,12 @@
 Declared bodies are now honored for **every** status: a model `T` is written as `T` with the declared media type, a
 `text/*` string as text. In v2 the 404/409/422 factories ignored the specification and always took a `string`.
 
+A problem object a handler passes to a factory (`BadRequest(errors)`, `InternalServerError(error)`,
+`Conflict(problem)`, …) is written as it is, with the factory's status: a `ValidationProblemDetails` keeps its
+`errors` whatever factory takes it, and a problem type of your own (`class OutOfStockProblem : ProblemDetails`) keeps
+its properties. Early v3 builds rebuilt a new problem from `detail`, `instance`, `title`, `type` and `extensions` only.
+The factory sets the object's `Status` to the response's status.
+
 ---
 
 ## 🖥️ Server: handlers and the wire
