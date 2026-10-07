@@ -120,6 +120,32 @@ var details = await client.PostThirdpartyapiApiMeteringpointGetdetailsAsync(
 			new MeteringPoints(meteringPointIds))));
 ```
 
+### 🧾 The Generated Registration and Its Serializer Options
+
+When the project references `Microsoft.Extensions.Http`, every typed client also gets an `I{Client}` interface and an `Add{Client}` extension that registers the interface with `IHttpClientFactory`:
+
+```csharp
+builder.Services.AddThirdPartyApiClient(client => client.BaseAddress = new Uri("https://api.eloverblik.dk"));
+
+var client = host.Services.GetRequiredService<IThirdPartyApiClient>();
+```
+
+A client registered this way takes its `JsonSerializerOptions` from DI: the generated `ApiClientJsonOptions` (in `{Project}.Generated`), which starts from the client's defaults - camelCase, case-insensitive reads, enums as their wire values. It works like ASP.NET Core's `JsonOptions` on the server. Adjust them with the extension's second callback, or with the options pattern from anywhere, before or after the registration:
+
+```csharp
+// A server that writes snake_case
+builder.Services.AddThirdPartyApiClient(
+	client => client.BaseAddress = new Uri("https://api.eloverblik.dk"),
+	json => json.PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower);
+
+// Or from anywhere else (one ApiClientJsonOptions per generated project, shared by its clients)
+builder.Services.Configure<ApiClientJsonOptions>(o => o.SerializerOptions.Converters.Add(new MyDateConverter()));
+```
+
+A client constructed by hand uses its defaults, or the `JsonSerializerOptions` passed to its second constructor.
+
+The generated clients are library code: every `await` in them uses `ConfigureAwait(false)`, so a WPF or WinForms caller that blocks on a call (`.Result`, `.Wait()`) on its UI thread does not deadlock. The clients also dispose every response they read.
+
 ### 📱 Client Granularity and Naming
 
 By default (`clientGranularity: "PerArea"`) one client is generated per top-level path area. To generate a **single** client for the whole specification, set `clientGranularity` to `Single` and optionally name it explicitly:

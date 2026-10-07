@@ -272,6 +272,14 @@ To keep a property non-nullable, list it in `required` or give it a `default` - 
   opened leaked it; both clients now dispose every response the caller does not own. A `TypedClient` for a
   specification with an `x-return-stream` download (which the typed client reads into memory) did not compile in v2:
   its `DownloadedFile` was left out.
+- **The C# clients never come back to the caller's `SynchronizationContext`.** Every `await` in the generated code
+  uses `ConfigureAwait(false)`; v2 captured the context, so a WPF or WinForms caller that blocked on a call on its UI
+  thread deadlocked.
+- **A `TypedClient` registered with its `Add{Client}` extension takes its serializer options from DI** - the generated
+  `ApiClientJsonOptions`, starting from the client's defaults. Adjust them with the extension's new optional
+  `configureJsonSerializerOptions` callback or `services.Configure<ApiClientJsonOptions>(...)`. v2 always used the
+  fixed defaults. See
+  [The Generated Registration and Its Serializer Options](Working-with-CSharp-Client#-the-generated-registration-and-its-serializer-options).
 - **`EndpointPerOperation`** parses what a v3 server writes. Declared `ProblemDetails` / `ValidationProblemDetails`
   map to the built-in types, a declared model / string / text to that type under any `+json` or text media type.
   `errorResponseFormat` now only applies to statuses with **nothing** declared.
