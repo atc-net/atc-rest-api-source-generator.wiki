@@ -266,6 +266,8 @@ The React Query hooks pass React Query's own signal, so you don't have to. If an
 
 None of these is an `ApiError`, which stands for an error response. Without a retry policy the clients have no timeout of their own: pass `AbortSignal.timeout(ms)`, or declare `x-retry-timeout-seconds`. The React Query and SWR hooks surface the same errors in `error`. React Query cancels a query nobody observes any more; SWR gives its fetcher no signal.
 
+> ⚠️ **Node's fetch and two statuses.** On Node, the Fetch client sits on Node's own `fetch` (undici), which rejects every `407` response with `TypeError: fetch failed` before any client code runs. A `421 Misdirected Request` on a reused connection is sent again on a new connection, as the Fetch standard says. Node now and then fails that resend for a request with a body (`TypeError`, `cause.code` `UND_ERR_REQ_CONTENT_LENGTH_MISMATCH`; about 2 in 100 against Kestrel). So a request answered `421` reaches the server twice - a PUT or POST too. The Axios client on Node's http adapter does neither.
+
 ## 🎯 ApiResult Pattern
 
 Each client method returns a **per-operation discriminated union** whose arms match the responses the server can actually produce: the codes the OpenAPI spec declares, plus the ones the generated server adds on its own. The generic `ApiResult<T>` exists too (used by `request()` internally) and carries every standard arm; the per-op alias narrows it down to only what's reachable.
