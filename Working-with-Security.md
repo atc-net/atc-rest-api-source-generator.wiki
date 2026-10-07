@@ -271,6 +271,20 @@ admin.MapGet("/", GetAdminSettings)
     .RequireAuthorization(policy => policy.RequireRole("admin"));
 ```
 
+**🪪 Roles from a JWT:** a role check asks `User.IsInRole`, which reads the identity's role claim type. Identity providers put roles in a `roles` claim. `AddJwtBearer` renames it to the role claim type only while `MapInboundClaims` is on (the default). If you turn it off, tell the handler where the roles are, or every role check answers 403:
+
+```csharp
+builder.Services
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.MapInboundClaims = false;
+        options.TokenValidationParameters.RoleClaimType = "roles";
+    });
+```
+
+Scopes need no such setting: the generated scope check reads `scope`, `scp` and the mapped `scp` claim type, whether a token sends them space-separated or as an array. Both are tested against real signed tokens in both modes.
+
 ---
 
 ### 🔐 OAuth2 with Scopes
