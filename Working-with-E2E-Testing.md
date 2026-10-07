@@ -39,7 +39,7 @@ npx playwright install chromium
 
 ## Running Tests
 
-The `webServer` config in `playwright.config.ts` auto-starts the API and both frontends. If they're already running (e.g., via Aspire), Playwright reuses the existing servers.
+The `webServer` config in `playwright.config.ts` starts the API and the frontends from the current source. If something already holds one of the ports (an Aspire or IDE run, an older build), the run fails rather than testing it. Stop it, or set `PW_REUSE=1` to test the running apps on purpose (never in CI). A cold start may take a few minutes. Tests are not retried: a test that fails once is reported as failing.
 
 ```bash
 npm test                  # run all tests (both apps)
@@ -64,7 +64,10 @@ npx playwright test --debug                   # step-by-step debugger
 |-----|------|--------|
 | Showcase.Api | 15046 | `Properties/launchSettings.json` |
 | Showcase.BlazorApp | 5048 | `Properties/launchSettings.json` |
-| Showcase.ReactApp | 5173 | `vite.config.ts` |
+| Showcase.ReactApp.Fetch | 5173 | `vite.config.ts` |
+| Showcase.ReactApp.Axios | 5174 | `vite.config.ts` |
+
+The tests read the ports from `test/Showcase.E2ETests/ports.ts`; a spec that calls the API directly imports `apiBaseUrl` from there.
 
 ## Page Object Pattern
 
