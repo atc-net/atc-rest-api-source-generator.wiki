@@ -434,7 +434,7 @@ dotnet run -c Release --project benchmark/Atc.Rest.Api.Generator.Benchmarks -- -
 
 ### 🤖 Continuous Integration
 
-`.github/workflows/build.yml` builds on Linux, macOS and Windows; runs every test project (the Integration category included) on Linux and Windows with coverage (`test-results-*` artifacts: TRX and Cobertura); runs the Playwright tests of the Showcase apps (`playwright-report` artifact); then writes the test-suite report with those results (`test-suite-report` artifact); and builds two samples on every OS.
+`.github/workflows/build.yml` builds on Linux, macOS and Windows; runs every test project (the Integration category included) on Linux and Windows with coverage (`test-results-*` artifacts: TRX and Cobertura); the Integration category includes `PackageInstallTests`, which packs the generator, restores it from a local feed and builds a strict consumer (`ImplicitUsings` off, nullable, warnings as errors) - the package path the samples' project references never take; runs the Playwright tests of the Showcase apps (`playwright-report` artifact); then writes the test-suite report with those results (`test-suite-report` artifact); and builds two samples on every OS. The release job (`release-please.yml`) runs the whole suite at the tag before it packs and pushes.
 
 ### 🧹 Clean Build
 
