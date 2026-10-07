@@ -184,6 +184,7 @@ The generators follow the **Extractor Pattern**:
 
 ```bash
 test/
+├── 🧪 Atc.OpenApi.Tests/                   # Atc.OpenApi unit tests
 ├── 🧪 Atc.Rest.Api.Generator.Tests/        # Shared library unit tests
 ├── 🧪 Atc.Rest.Api.Generator.IntegrationTests/ # Integration tests + TS-Client-* snapshots
 ├── 🧪 Atc.Rest.Api.SourceGenerator.Tests/  # C# generator snapshots + compilation gate
@@ -215,6 +216,17 @@ dotnet test --filter "FullyQualifiedName~ValidationTests"
 # 📝 Run with verbose output
 dotnet test -v detailed
 ```
+
+### 🧬 Mutation Testing
+
+[Stryker.NET](https://stryker-mutator.io/docs/stryker-net/introduction/) measures how strong the tests are: it changes the code under test one mutation at a time and checks that some test fails. It is a local tool (`dotnet-tools.json`; restore it with `dotnet tool restore`), configured per test project (`stryker-config.json`, the Microsoft Testing Platform runner that xunit v3 needs):
+
+```bash
+cd test/Atc.OpenApi.Tests && dotnet stryker              # Atc.OpenApi, about a minute
+cd test/Atc.Rest.Api.Generator.Tests && dotnet stryker   # Atc.Rest.Api.Generator
+```
+
+The HTML report lands in `StrykerOutput/` (ignored by git). A run counts only the tests of its own project, so code that the generator test suites cover end to end scores lower here than its real coverage. Read a survivor as a behavior no unit test pins, not as dead code. Not part of CI.
 
 ### 📸 Snapshot Testing with Verify
 
