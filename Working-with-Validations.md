@@ -25,10 +25,12 @@ The source generator automatically extracts validation constraints from your Ope
 | OpenAPI Constraint | C# Attribute | Example |
 |-------------------|--------------|---------|
 | `required: true` | `[Required]` | Required field |
-| `minLength` / `maxLength` | `[StringLength(max, MinimumLength = min)]` | String length |
+| `minLength` / `maxLength` | `[ApiMinLength(min)]` / `[ApiMaxLength(max)]` | String length |
 | `minimum` / `maximum` | `[Range(min, max)]` | Numeric range |
 | `pattern` | `[RegularExpression("pattern")]` | Regex pattern |
-| `minItems` / `maxItems` | `[MinLength]` / `[MaxLength]` | Array length |
+| `minItems` / `maxItems` | `[ApiMinLength(min)]` / `[ApiMaxLength(max)]` | Array length |
+
+> `ApiMinLength` and `ApiMaxLength` are generated into the project (`{Project}.Generated`), derived from `MinLength` and `MaxLength`: validation, the error messages and ASP.NET Core's OpenAPI document are theirs. Unlike them they are trim- and Native AOT-safe - the constructors of `MinLength`/`MaxLength` require unreferenced code.
 
 ### 📝 Example: Pet Model with Constraints
 
@@ -65,8 +67,7 @@ components:
 ```csharp
 public record Pet(
     [property: Required] long Id,
-    [property: Required]
-    [property: StringLength(100, MinimumLength = 1)] string Name,
+    [property: Required, ApiMinLength(1), ApiMaxLength(100)] string Name,
     [property: RegularExpression(@"^[a-z-]+$")] string? Tag,
     [property: Range(0, 30)] int? Age);
 ```
@@ -105,7 +106,7 @@ public class ListPetsParameters
     public int? Limit { get; set; }
 
     [FromQuery(Name = "search")]
-    [StringLength(50, MinimumLength = 2)]
+    [ApiMinLength(2), ApiMaxLength(50)]
     public string? Search { get; set; }
 }
 ```
@@ -287,12 +288,9 @@ CreateUserRequest:
 
 ```csharp
 public record CreateUserRequest(
-    [property: Required]
-    [property: StringLength(255)] string Email,
-    [property: Required]
-    [property: StringLength(50, MinimumLength = 1)] string FirstName,
-    [property: Required]
-    [property: StringLength(50, MinimumLength = 1)] string LastName,
+    [property: Required, ApiMaxLength(255)] string Email,
+    [property: Required, ApiMinLength(1), ApiMaxLength(50)] string FirstName,
+    [property: Required, ApiMinLength(1), ApiMaxLength(50)] string LastName,
     Address? Address);
 ```
 

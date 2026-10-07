@@ -1994,6 +1994,6 @@ Accepted values are `single` and `array` (case-insensitive). The annotation over
 |-------------------------|--------------------------------------------|
 | `required`              | `[Required]`                               |
 | `minimum`/`maximum`     | `[Range(min, max)]`                        |
-| `minLength`/`maxLength` | `[StringLength(max, MinimumLength = min)]` |
+| `minLength`/`maxLength` | `[ApiMinLength(min)]`/`[ApiMaxLength(max)]` |
 | `pattern`               | `[RegularExpression("pattern")]`           |
-| `minItems`/`maxItems`   | `[MinLength]`/`[MaxLength]`                |
+| `minItems`/`maxItems`   | `[ApiMinLength(min)]`/`[ApiMaxLength(max)]` |
