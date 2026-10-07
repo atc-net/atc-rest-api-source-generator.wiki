@@ -157,7 +157,9 @@ The Showcase API demonstrates a variety of patterns. All endpoints are registere
 > name. The user details page has a **View as XML** button that asks for `application/xml` and reads the answer back
 > with the generated `UserXml` / `readUser`, and the users page has an **Import users as XML** panel: a list written by
 > the generated `CreateUserRequestXml.ListToXml` / `writeCreateUserRequestList`, bound by the server into a
-> `RequestBodyList<CreateUserRequest>` and validated user by user. See [[Working with Files]] and [[Working with XML]].
+> `RequestBodyList<CreateUserRequest>` and validated user by user. The Blazor app's client sets `"preferXml": true`,
+> so both XML operations go through its generated endpoints (`IGetUserByIdEndpoint`, `IImportUsersEndpoint`) as XML.
+> See [[Working with Files]] and [[Working with XML]].
 
 ---
 
