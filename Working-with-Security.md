@@ -454,6 +454,22 @@ paths:
         - oauth2: [orders:delete, admin]  # Extra protection
 ```
 
+### 4️⃣ Forms and antiforgery
+
+An endpoint that binds a form (a file upload, an `application/x-www-form-urlencoded` body) is opted into antiforgery
+validation by ASP.NET Core. The generated endpoints call `DisableAntiforgery()` by default: an API's callers
+authenticate with a token in a header (bearer, API key), which a cross-site form cannot send, so there is no CSRF to
+guard against. When browser clients authenticate with a **cookie**, a cross-site form post would carry it - set
+`"useAntiforgery": true` in the `.atc-rest-api-server` marker and wire antiforgery in the host:
+
+```csharp
+builder.Services.AddAntiforgery();
+// ...
+app.UseAntiforgery();   // after UseAuthentication/UseAuthorization, before the endpoints
+```
+
+A form posted without a valid token is then answered with a 400 problem (`Invalid antiforgery token`).
+
 ---
 
 ## ⚠️ Anti-Patterns to Avoid

@@ -89,6 +89,7 @@ Configuration for server-side code generation including models, parameters, resu
 | `webhookBasePath`        | `string`  | `"/webhooks"` | Base path for webhook endpoint registration                                                                             |
 | `multiPartConfiguration` | `object?` | `null`        | Configuration for multi-part OpenAPI specification support (auto-discovery with `ErrorOnDuplicate` strategy by default) |
 | `inlineParameterEnums`   | `enum`    | `"Enum"`      | How to generate an inline `enum` declared directly on a path/query/header parameter (see [Inline Parameter Enum Modes](#-inline-parameter-enum-modes)) |
+| `useAntiforgery`         | `boolean` | `false`       | Whether the endpoints that bind a form (a file upload, a URL-encoded form) validate an antiforgery token. Off by default - they call `DisableAntiforgery()`, as an API's callers send a token in a header. Turn it on for browser clients that authenticate with a cookie; the host then calls `AddAntiforgery()` and `UseAntiforgery()` (see [[Working with Security]]) |
 
 ### 🏥 Health Check Options
 
@@ -99,7 +100,7 @@ Configuration for server-side code generation including models, parameters, resu
 | `healthChecks.includeLiveness` | `bool` | `true` | Generate `/health/live` liveness probe endpoint |
 | `healthChecks.includeReadiness` | `bool` | `true` | Generate `/health/ready` readiness probe endpoint |
 | `healthChecks.security` | `string` | `"none"` | `"none"` = open, `"apiKey"` = require API key via query or header |
-| `healthChecks.apiKeyQueryParameterName` | `string` | `"api-key"` | Query parameter name for API key (when security = `"apiKey"`) |
+| `healthChecks.apiKeyQueryParameterName` | `string` | none | A query parameter the API key may also be sent in (when security = `"apiKey"`), for a probe that cannot send a header. Without it the key is read from the header only - a key in a URL ends up in access logs. The key is compared in constant time |
 | `healthChecks.apiKeyHeaderName` | `string` | `"X-Health-Api-Key"` | Header name for API key (when security = `"apiKey"`) |
 
 > 💡 When security is `"apiKey"`, the API key value is read from `IConfiguration["HealthChecks:ApiKey"]` at runtime. If empty, the filter passes through (no security — easy local dev).
