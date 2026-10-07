@@ -546,6 +546,7 @@ v2 applied one retry policy to every request of a client: path- and operation-le
 | TS Axios: `Retry-After` now reaches the back-off (v2 dropped the header) | nothing |
 | TS: 408 and 505-599 are now retried too (v2: 500-504 and 429 only) - the same transient set as the C# client | nothing |
 | TS hooks: generated React Query queries default to `retry: false`, SWR queries to `shouldRetryOnError: false` (the ApiClient owns retry; the library's own retry multiplied the attempts and re-sent `x-retry-enabled: false` GETs). SWR query hooks gained an optional `config` parameter | nothing - a global `retry` in `QueryClient` no longer applies to generated hooks; pass `{ retry: … }` per hook to turn it back on |
+| An `x-retry-*` setting no policy reads (no `x-retry-policy` in the document, or a setting below the level its policy is declared) is now an `ATC_API_RTY001` warning; v2 dropped it silently | specs that see the warning: give that level its own `x-retry-policy`, or move the setting to where the policy is declared |
 
 > ⚠️ Check specs that relied on retrying POSTs through a path- or document-level policy - for example a payment
 > endpoint under a path with an aggressive policy. v3 sends such a POST once; opt it in only when a resend is safe.

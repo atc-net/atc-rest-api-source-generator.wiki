@@ -50,7 +50,9 @@ The same rules apply to the C# and the TypeScript clients:
    policy name once: a name declared at more than one level takes its values from the first declaration found,
    which is the document-level one. An operation's own `x-retry-max-attempts` / `x-retry-timeout-seconds`
    without its own `x-retry-policy` are not applied to a retried operation - give the operation a named policy
-   instead (the one exception is the timeout next to `x-retry-enabled: false`, rule 4).
+   instead (the one exception is the timeout next to `x-retry-enabled: false`, rule 4). With no `x-retry-policy`
+   anywhere in the document no retry code is generated at all. Each of these dropped settings is reported as
+   [ATC_API_RTY001](Analyzer-Rules#atc_api_rty001).
 2. **Enabled** — `x-retry-enabled` inherits operation → path → document. `false` means the request is sent once.
 3. **POST and PATCH** are not idempotent: resending one after a timeout or a 5xx can apply it twice. They are only
    retried when the **operation itself** opts in with `x-retry-enabled: true` or its own `x-retry-policy`.

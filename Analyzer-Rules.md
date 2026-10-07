@@ -25,6 +25,7 @@ All rule IDs follow the pattern: `ATC_API_[CAT][NNN]`
 | 🎯 Operation    | OPR    | Operation definition validation              |
 | 🚦 Rate Limit   | RL     | Rate limiting configuration validation       |
 | 🗄️ Caching      | CACHE  | Caching configuration validation             |
+| 🔁 Retry        | RTY    | `x-retry-*` settings no client policy reads  |
 | 📱 Client       | CLT    | Client generation configuration validation   |
 | 📡 Streaming    | STREAM | Streaming feature support diagnostics        |
 | 🕳️ Version      | VER    | Constructs that change meaning between OpenAPI versions |
@@ -422,6 +423,30 @@ Diagnostics for `x-cache-*` configuration that parses successfully but does not 
 > The rule accounts for inheritance, so it fires on the effective configuration: path- or document-level `x-cache-*` reaches every operation beneath it, including the non-cacheable ones. Opt an operation out with `x-cache-enabled: false`. It does **not** fire for `x-cache-type: hybrid`, which runs inside the handler and is unaffected by the middleware's verb restriction.
 >
 > See [[Working with Caching]] and [[Working with OpenAPI]] → *HTTP QUERY and Custom Verbs*.
+
+---
+
+## 🔁 Retry Rules (RTY)
+
+Diagnostics for `x-retry-*` settings that parse but never reach the generated clients.
+
+| Rule ID        | Severity   | Description                                                                                  |
+|----------------|------------|----------------------------------------------------------------------------------------------|
+| ATC_API_RTY001 | ⚠️ Warning | An `x-retry-*` setting no generated policy reads - it is dropped from both the C# and the TypeScript client |
+
+> ⚠️ **RTY001 Note**: the clients only build *named* policies. A policy takes its values from where its
+> `x-retry-policy` name is first declared, inheriting operation → path → document, so a setting is read only on
+> that level or a level above it. Two cases are reported:
+>
+> - The document names no `x-retry-policy` at all - no retry code is generated, so every `x-retry-*` setting is
+>   ignored.
+> - A setting sits on a level no first declaration covers, for example `x-retry-max-attempts` on an operation that
+>   inherits the document's policy, or on an operation that declares a policy name already declared above it.
+>
+> The exception is `x-retry-timeout-seconds` on an operation that is not retried (`x-retry-enabled: false`, or a
+> POST/PATCH that does not opt in): that operation keeps its own timeout, and its path's when it has none.
+> Fix a report by giving the level its own policy name, or by moving the setting to where the policy is declared.
+> See [[Working with Resilience]] → *How an operation's retry is resolved*.
 
 ---
 
