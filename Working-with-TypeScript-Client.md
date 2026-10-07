@@ -256,6 +256,16 @@ Aborting also cancels a body that is being read, and with a retry policy the per
 The React Query hooks pass React Query's own signal, so you don't have to. If an operation has a parameter called
 `signal`, the cancellation parameter is named `abortSignal` instead.
 
+**Failures without a response.** The result union describes responses; when none arrives, the method rejects:
+
+| What happened | Fetch client | Axios client |
+|---|---|---|
+| The connection breaks (reset, refused, a body cut off) | `TypeError` (`cause.code`, e.g. `ECONNRESET`) | `AxiosError` (`isAxiosError`, `code`, e.g. `ECONNRESET`) |
+| The operation's `x-retry-timeout-seconds` / policy `timeoutMs` elapsed, also while the body is read | `DOMException` named `TimeoutError` | `DOMException` named `TimeoutError` |
+| You aborted the signal | `AbortError` (or the reason you aborted with, e.g. `AbortSignal.timeout`'s `TimeoutError`) | `CanceledError` |
+
+None of these is an `ApiError`, which stands for an error response. Without a retry policy the clients have no timeout of their own: pass `AbortSignal.timeout(ms)`, or declare `x-retry-timeout-seconds`. The React Query and SWR hooks surface the same errors in `error`. React Query cancels a query nobody observes any more; SWR gives its fetcher no signal.
+
 ## 🎯 ApiResult Pattern
 
 Each client method returns a **per-operation discriminated union** whose arms match the responses the server can actually produce: the codes the OpenAPI spec declares, plus the ones the generated server adds on its own. The generic `ApiResult<T>` exists too (used by `request()` internally) and carries every standard arm; the per-op alias narrows it down to only what's reachable.

@@ -280,6 +280,13 @@ To keep a property non-nullable, list it in `required` or give it a `default` - 
   opened leaked it; both clients now dispose every response the caller does not own. A `TypedClient` for a
   specification with an `x-return-stream` download (which the typed client reads into memory) did not compile in v2:
   its `DownloadedFile` was left out.
+- **C# resilience: the policy timeout covers the response body.** With `AddApiResilience`, a body that stalls after
+  the headers now ends in `TimeoutRejectedException` after the operation's `x-retry-timeout-seconds`. v2 ended it in a
+  `TaskCanceledException` when `HttpClient.Timeout` elapsed (100 s by default). A body the connection breaks off
+  mid-way is now retried for idempotent requests, where v2 threw one `HttpRequestException` without retrying. In a
+  specification with retry configuration, every generated non-streaming request is built as an `HttpRequestMessage`
+  carrying `ApiResilienceRequest.BufferResponse`. See
+  [Network Failures, Timeouts and Cancellation](Working-with-CSharp-Client#-network-failures-timeouts-and-cancellation).
 - **The C# clients never come back to the caller's `SynchronizationContext`.** Every `await` in the generated code
   uses `ConfigureAwait(false)`; v2 captured the context, so a WPF or WinForms caller that blocked on a call on its UI
   thread deadlocked.
@@ -416,6 +423,7 @@ is on [[Working with Extensible Enums]].
 | **Credentials follow the specification's security.** An anonymous operation (`security: []`, `x-authentication-required: false`, or no requirement in a spec that declares security) no longer sends the `getAccessToken` token; a spec that declares no security at all still sends it everywhere | none, unless an anonymous endpoint relied on the token |
 | New `apiKeys` option: API keys by security scheme name, sent in the header, query parameter or cookie the scheme declares, only on operations that require them | replace `defaultHeaders: { 'X-Api-Key': key }` with `apiKeys: { ApiKeyAuth: key }` to stop sending the key everywhere |
 | Axios: the access token is set on the request instead of by an interceptor registered before yours | your request interceptors now see `Authorization` and can override it |
+| Axios: a per-attempt timeout (`x-retry-timeout-seconds` / `timeoutMs`) rejects with a `TimeoutError`; v2 rejected with axios' `CanceledError`, the same error as the caller's own abort. A caller abort still rejects with `CanceledError` | code that told a timeout from an abort by the error |
 | New `--prefer-xml` flag (`TypeScriptClientConfig.PreferXml`): an operation offering JSON and XML asks for XML first and sends its body as XML, like the C# client's `preferXml` | nothing |
 | MSW mocks: bodies have the declared shape (`string[]` is `['sample-item']`, a `$ref` array or primitive is mocked as such), a `{pet-id}` path parameter matches (`:pet_id`), and a literal route (`/pets/mine`) is registered before a parameterized one that would shadow it | tests that matched the old `[{}]` bodies |
 

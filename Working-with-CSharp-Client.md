@@ -256,6 +256,42 @@ Response shapes map as follows:
 
 Using `Result` requires a reference to the `Atc.Rest.Client` package, which supplies the envelope types. `Throw` remains the default, so existing clients are unchanged.
 
+### 🔌 Network Failures, Timeouts and Cancellation
+
+Both styles describe *responses*. When no response arrives, every generated C# client throws: EndpointPerOperation, and TypedClient in both the `Throw` and the `Result` style.
+
+| What happened | Exception |
+|---|---|
+| The connection breaks (reset, refused, a body cut off mid-way) | `HttpRequestException` (also `HttpIOException`, a subclass) |
+| `HttpClient.Timeout` elapsed (100 s by default) | `TaskCanceledException` whose `InnerException` is a `TimeoutException`; its `CancellationToken` is not yours |
+| The operation's `x-retry-timeout-seconds` / policy timeout elapsed (`AddApiResilience`) | Polly's `TimeoutRejectedException`, after the attempts the policy allows |
+| You cancelled the `CancellationToken` you passed | `OperationCanceledException` (`TaskCanceledException`) with `ex.CancellationToken == yourToken`; the server sees the cancellation |
+
+```csharp
+try
+{
+    var device = await client.GetDeviceByIdAsync(new("device-1"), cancellationToken);
+}
+catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+{
+    // you cancelled
+}
+catch (TaskCanceledException ex) when (ex.InnerException is TimeoutException)
+{
+    // HttpClient.Timeout
+}
+catch (Polly.Timeout.TimeoutRejectedException)
+{
+    // the operation's x-retry timeout
+}
+catch (HttpRequestException ex) when (ex.StatusCode is null)
+{
+    // no response: the connection failed
+}
+```
+
+A handler that throws a `ValidationException` (FluentValidation or DataAnnotations) answers 400. The clients expose it like any other 400: `IsBadRequest` / `BadRequestContent`, `StatusCode` 400 in the Result style, an `HttpRequestException` with status 400 in the Throw style. Today the body is a ProblemDetails whose `detail` is the exception message, and its field errors are not in `errors`. That is an Atc.Rest.MinimalApi limitation, to be fixed there.
+
 ### 🌊 Consuming Streaming Responses (`IAsyncEnumerable<T>`)
 
 An operation marked with `x-return-async-enumerable: true` (see [Working with OpenAPI](Working-with-OpenAPI#-return-200---iasyncenumerable-streaming)) generates a client method that returns `IAsyncEnumerable<T>` instead of `Task<T>`. Consume it with `await foreach` - items are yielded as they arrive on the wire instead of waiting for the full response body:

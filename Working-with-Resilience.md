@@ -228,6 +228,14 @@ paths:
 >
 > The TypeScript clients have no such outer limit: `timeoutMs` is the whole budget.
 
+> **The timeout covers the body.** The generated clients mark every response they do not stream
+> (`ApiResilienceRequest.BufferResponse`), and `AddApiResilience` reads that body inside the attempt. A body that stalls
+> after the headers then times out (`TimeoutRejectedException`) like a request that gets no answer. A body the
+> connection breaks off fails the attempt, which is retried like any failed attempt: GET/PUT/DELETE always,
+> POST/PATCH only when they opt in. Streams (`x-return-async-enumerable`) and streamed downloads are never marked.
+> A hand-written request may call `ApiResilienceRequest.BufferResponse(request)` too, but never one that is read as a
+> stream.
+
 **🚫 When to disable retry:**
 
 - Non-idempotent operations (already the default for POST and PATCH)
