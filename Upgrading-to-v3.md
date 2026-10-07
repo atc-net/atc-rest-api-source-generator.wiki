@@ -339,6 +339,13 @@ To keep a property non-nullable, list it in `required` or give it a `default` - 
   and a deprecated parameter's property on the client's parameters record. *Action:* code that calls them gets
   warning CS0618. The server is not marked: it still implements a deprecated operation and binds a deprecated
   parameter, and an `[Obsolete]` handler interface would warn every implementation.
+- **Boolean parameter values are `true`/`false`.** A boolean in a path, a query string or a header was sent as
+  `bool.ToString()`'s `True`/`False` by both C# clients (`?isActive=True`). *Action:* a server that matched the
+  capitalized text case-sensitively now sees `true`/`false`, which is what ASP.NET Core and the TypeScript clients use.
+- **A raw file request body is sent with the operation's media type** when the operation declares exactly one
+  concrete type (for example `application/octet-stream`); v2 sent the file's own type, so a text file posted to an
+  octet-stream upload was a 415. An operation that declares several types or a range (`image/*`) still sends the
+  file's type. *Action:* nothing.
 
 ---
 
@@ -426,6 +433,7 @@ is on [[Working with Extensible Enums]].
 | Axios: a per-attempt timeout (`x-retry-timeout-seconds` / `timeoutMs`) rejects with a `TimeoutError`; v2 rejected with axios' `CanceledError`, the same error as the caller's own abort. A caller abort still rejects with `CanceledError` | code that told a timeout from an abort by the error |
 | New `--prefer-xml` flag (`TypeScriptClientConfig.PreferXml`): an operation offering JSON and XML asks for XML first and sends its body as XML, like the C# client's `preferXml` | nothing |
 | MSW mocks: bodies have the declared shape (`string[]` is `['sample-item']`, a `$ref` array or primitive is mocked as such), a `{pet-id}` path parameter matches (`:pet_id`), and a literal route (`/pets/mine`) is registered before a parameterized one that would shadow it | tests that matched the old `[{}]` bodies |
+| Fetch: the empty body of a 204, 205 or 304 is read to its end; v2 left it unread, and the browser reported every successful DELETE or 304 as a cancelled request | nothing |
 
 Regenerate the client (`atc-rest-api-gen generate client-typescript …`) and let `tsc` show the switches to update.
 

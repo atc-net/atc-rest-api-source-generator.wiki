@@ -120,25 +120,51 @@ export class NavigationPage {
 
 ## Test Coverage
 
-15 spec files covering all Showcase pages:
+21 spec files cover the Showcase pages. Each spec creates its own data and checks the outcome both in the UI and against the API:
 
 | Spec | Route | What It Tests |
 |------|-------|---------------|
 | home | `/` | Dashboard heading, feature cards |
-| accounts | `/accounts` | CRUD: create form, load, table |
+| accounts | `/accounts` | Create, rename, delete - each step read back with `GET /{id}` and the list; the delete answers 204, then 404 |
 | accounts-paginated | `/accounts/paginated` | Page size, load, pagination |
+| accounts-infinite | `/accounts` (React) | The infinite hooks page through the continuation token and stop at the last page |
 | accounts-streaming | `/accounts/async-enumerable` | Start/cancel/clear streaming |
-| tasks | `/tasks` | CRUD: create form, load, table |
+| tasks | `/tasks` | Create, rename, delete, checked like accounts |
+| swr-tasks | `/tasks` (React) | The SWR hooks: list without a manual load, revalidation after a create, one request for an unknown id |
 | users | `/users` | Search, filters, user list |
-| user-form | `/users/create` | Form fields, submit, cancel |
-| user-details | `/users/:id` | Profile display, buttons |
+| users-crud | `/users/create`, `/users/:id` | Create through the form, details page, edit, delete, cancel - checked against the API |
+| users-query | `/users` | "Query users by ids" sends an HTTP `QUERY` with the ids in the body, not the URL |
+| users-import | `/users/import` | A list of users sent as XML; the server validates every user (400) |
+| user-xml | `/users/:id` | The user as XML, read back into the model |
 | files | `/files` | File cards, preview |
-| files-upload | `/files/upload` | Upload tabs |
-| notifications | `/notifications` | Connect/disconnect controls |
-| notification-subscriptions | `/notifications/subscriptions` | Create form |
-| webhook-demo | `/webhooks/demo` | Page content |
+| files-upload | `/files/upload` | All four uploads: media type, 200, the app's message, the stored file read back by id |
+| documents | `/documents` | Upload and download with media type and bytes, summary as JSON and PDF, 303 for a copy, 304 for an ETag |
+| notifications | `/notifications` | SignalR: subscribe, receive its own message, nothing after unsubscribe; the HTTP stream's first event |
+| notification-subscriptions | `/notifications/subscriptions` | Create, details (`getSubscriptionById`), delete - checked against the API |
+| webhook-demo | `/webhooks/demo` | Each of the three webhooks reaches the page over SignalR |
+| auth | API only | No token: 401; a token without the scopes: 403; with both scopes: 201 and delete |
 | exception-testing | `/testing/exceptions` | Run all tests, results |
 | navigation | sidebar | Nav items, click navigation |
+
+## Browser errors fail a test
+
+Every test watches its page through the automatic `browserErrors` fixture (`fixtures/test.ts`). An uncaught exception, a console error or a failed request fails the test. A test that causes an error on purpose names it, with a reason:
+
+```ts
+test('unknown id', async ({ page, browserErrors }) => {
+  browserErrors.expectStatus(404, '/api/v1/tasks/987654321', 'the lookup asks for an unknown id on purpose');
+});
+```
+
+- `expectStatus(status, urlFragment, reason)` - Chromium's console error for an error response.
+- `expectAborted(urlFragment, reason)` - a request the test cancels, such as a stream it stops.
+- `expect(pattern, reason)` - anything else.
+
+The only noise allowed everywhere is on Blazor: a response without a body (204, 304, or a 200 with no content), which the WebAssembly `HttpClient` releases by aborting its fetch.
+
+**Shared data.** One run of all three projects shares the in-memory API. A test names what it creates uniquely (`unique()` in `fixtures/api.ts`), asserts only on its own rows, and checks outcomes against the API, never against global counts. The run starts the API with `Showcase__DisableRateLimiter=true`, because three apps on one IP and one identity would otherwise exceed the demo's rate limits. When you reuse servers (`PW_REUSE=1`), start the API with that variable.
+
+The Blazor tests load fonts from fonts.gstatic.com, and a seeded user's details page loads map tiles from openstreetmap.org, so an offline runner fails them.
 
 ## Writing New Tests
 

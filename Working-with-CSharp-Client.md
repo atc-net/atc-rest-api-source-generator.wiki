@@ -419,6 +419,18 @@ Always check the flag before reading content — the `{Status}Content` propertie
 
 ---
 
+## 📤 Values on the Wire
+
+Both modes write a parameter the same way:
+
+- A boolean in a path, a query string or a header is `true`/`false`, never `bool.ToString()`'s `True`/`False`.
+- Dates, date-times, decimals and integers are culture-independent (`yyyy-MM-dd`, RFC 3339, `.` as the decimal point).
+- A raw file request body (the body is the file itself: octet-stream, PDF, PNG, ...) is sent with the operation's media type
+  when the operation declares exactly one concrete type, and with the file's own type when it declares several or a
+  range such as `image/*`.
+
+---
+
 ## 🔐 Adding Authentication
 
 Do **not** set the token on `DefaultRequestHeaders` at registration time. `IHttpClientFactory` pools and reuses handlers, so a token written once at startup cannot be rotated afterwards. Use a `DelegatingHandler` that reads the current token per request instead. This keeps the generated code free of auth concerns and works identically in both modes.

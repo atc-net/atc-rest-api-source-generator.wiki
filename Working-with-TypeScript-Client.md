@@ -1012,6 +1012,8 @@ The client's `responseType` union is `'json' | 'blob' | 'text'`. Every generated
 
 > 💡 **Tip**: The underlying transport branches accordingly — the fetch variant calls `await response.text()`; the axios variant sets `responseType: 'text'`. Both strip the JSON code path so content types like `text/csv` round-trip without being mangled by a JSON parser.
 
+The Fetch client reads the empty body of a 204, 205 or 304 to its end, so the browser does not report a successful call as a cancelled request.
+
 ## 🌊 Streaming
 
 ### Client method: `AsyncGenerator`
