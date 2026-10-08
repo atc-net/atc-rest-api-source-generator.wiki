@@ -130,6 +130,13 @@ Additive changes, source compatible:
   AOT-safe: with reflection-based serialization off, the metadata comes from the `JsonSerializerContext` added with
   `ConfigureHttpJsonOptions`. The wire is the same, and ASP.NET Core's JSON result still writes the body. *Action:*
   nothing.
+- **A parameters record builds with the Request Delegate Generator.** ASP.NET Core's RDG (what a Native AOT build
+  binds the endpoints with) could not build a record with an optional string or list parameter (CS8639). Such a
+  parameter keeps its place, type and default in the constructor, but is declared there without a nullable annotation;
+  its property, in the record's body, is the nullable type with the attributes, so binding and the handler are
+  unchanged. *Action:* only for code that builds parameters records itself (a handler test, say): passing `null` for
+  a parameter that has a default now gives the default, as an absent query value does, and a value deconstructed from
+  such a position carries no nullable annotation.
 
 ### Host wiring (new, on by default)
 
