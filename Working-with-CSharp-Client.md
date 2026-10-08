@@ -406,7 +406,7 @@ using var host = builder.Build();
 builder.Services.AddEloverblikApiThirdPartyApiEndpoints(json => json.TypeInfoResolverChain.Insert(0, AppJsonContext.Default));
 ```
 
-Atc.Rest.Client registers one `IContractSerializer` for the whole app, and the first registration wins. `Add{Namespace}Endpoints` hands the callback to each path area's registration; with several client libraries in one app, pass it to the one registered first. A serializer you register yourself with `AddAtcRestClientCore` before them replaces theirs, including the generated enum converter.
+Atc.Rest.Client registers one `IContractSerializer` for the whole app, and its options are composed: every registration adds its configure step with Atc.Rest.Client's `ConfigureAtcRestClientJsonOptions`, and the steps run once, in registration order, when the serializer is first resolved. So each client library in an app can pass its own callback (each its own `JsonSerializerContext`), and none overrides another's. `Add{Namespace}Endpoints` adds the callback once, however many path areas the client has. A serializer instance you register yourself with `AddAtcRestClientCore(mySerializer)` before them, or a `JsonSerializerOptions` instance in the service collection, takes precedence: the configure steps, including the generated enum converter, are then not applied.
 
 The endpoints resolve their `HttpClient` **by name**, so registering the client under `Constants.HttpClientName` is what connects the two halves. Using the generated constant rather than a string literal means a later change to `httpClientName` cannot silently break the wiring.
 
