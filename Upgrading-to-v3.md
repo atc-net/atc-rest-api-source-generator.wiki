@@ -124,6 +124,12 @@ Additive changes, source compatible:
   C# name (`UserId`, `Status`) got no `[JsonPropertyName]` in v2, so ASP.NET Core's camelCase default wrote it as
   `userId` / `status`. Clients that read the camelCase name from a v3 server must use the declared name - the
   generated C# client reads either (case-insensitive), the generated TypeScript client the declared one.
+- **A JSON body is written through the `JsonTypeInfo` the app's JSON options resolve.** The results' JSON bodies
+  (a declared error model, a JSON string, a body under another JSON media type) and the NDJSON, JSON Text Sequence
+  and multipart/mixed streams no longer use the reflection-based serializer overloads, so they are trim- and Native
+  AOT-safe: with reflection-based serialization off, the metadata comes from the `JsonSerializerContext` added with
+  `ConfigureHttpJsonOptions`. The wire is the same, and ASP.NET Core's JSON result still writes the body. *Action:*
+  nothing.
 
 ### Host wiring (new, on by default)
 
