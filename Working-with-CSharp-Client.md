@@ -144,7 +144,7 @@ builder.Services.Configure<ApiClientJsonOptions>(o => o.SerializerOptions.Conver
 
 A client constructed by hand uses its defaults, or the `JsonSerializerOptions` passed to its second constructor.
 
-#### ✂️ Trimming and Native AOT (typed clients)
+#### ✂️ Trimming and Native AOT
 
 A typed client reads and writes every body through the `JsonTypeInfo` its options resolve - never through the reflection-based `JsonSerializer` overloads - so a project with `<IsAotCompatible>true</IsAotCompatible>` builds it without trim or AOT warnings. Options without a resolver get the reflection one on first use, exactly as `System.Text.Json` gives them, but only where reflection-based serialization is enabled. A trimmed or Native AOT app has it off (`JsonSerializerIsReflectionEnabledByDefault`), so the metadata comes from the app's `JsonSerializerContext`:
 
@@ -164,7 +164,13 @@ builder.Services.AddContosoClient(
 - **The options become read-only on first use,** as `System.Text.Json` makes any options it has used. Configure them before the first call.
 - **The OAuth token provider reads its token response without the serializer.** It needs no metadata.
 
-An EndpointPerOperation client serializes through Atc.Rest.Client's `DefaultJsonContractSerializer`, which isn't trim- or AOT-annotated yet.
+An EndpointPerOperation client serializes through Atc.Rest.Client's `IContractSerializer`, which resolves its metadata the same way. Pass the context to the endpoints registration (see [Wiring Up EndpointPerOperation](#-wiring-up-endpointperoperation)):
+
+```csharp
+builder.Services.AddContosoEndpoints(json => json.TypeInfoResolverChain.Insert(0, AppJsonContext.Default));
+```
+
+List the error models too (`ProblemDetails`, `ValidationProblemDetails`) when you read them through the result's typed accessors. Without the context, a call fails with Atc.Rest.Client's `RestClientDeserializationException`, whose inner `NotSupportedException` names the missing type. The EndpointPerOperation `ProblemDetailsFactory` still reads a custom error model through reflection-based serialization; that read is the one place left that isn't trim-safe.
 
 The generated clients are library code: every `await` in them uses `ConfigureAwait(false)`, so a WPF or WinForms caller that blocks on a call (`.Result`, `.Wait()`) on its UI thread does not deadlock. The clients also dispose every response they read.
 
@@ -393,6 +399,14 @@ builder.Services.AddHttpClient(Constants.HttpClientName, client =>
 
 using var host = builder.Build();
 ```
+
+`Add{Namespace}Endpoints` takes an optional callback that adjusts the serializer options, which start from Atc.Rest.Client's defaults with the generated enum converter in front:
+
+```csharp
+builder.Services.AddEloverblikApiThirdPartyApiEndpoints(json => json.TypeInfoResolverChain.Insert(0, AppJsonContext.Default));
+```
+
+Atc.Rest.Client registers one `IContractSerializer` for the whole app, and the first registration wins. `Add{Namespace}Endpoints` hands the callback to each path area's registration; with several client libraries in one app, pass it to the one registered first. A serializer you register yourself with `AddAtcRestClientCore` before them replaces theirs, including the generated enum converter.
 
 The endpoints resolve their `HttpClient` **by name**, so registering the client under `Constants.HttpClientName` is what connects the two halves. Using the generated constant rather than a string literal means a later change to `httpClientName` cannot silently break the wiring.
 

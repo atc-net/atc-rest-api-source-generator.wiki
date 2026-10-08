@@ -355,7 +355,9 @@ To keep a property non-nullable, list it in `required` or give it a `default` - 
   octet-stream upload was a 415. An operation that declares several types or a range (`image/*`) still sends the
   file's type. *Action:* nothing.
 
-- **A typed client reads and writes JSON through the `JsonTypeInfo` its options resolve.** A JSON body is sent as `JsonContent` built from that metadata (v2 used `PostAsJsonAsync`/`PutAsJsonAsync`; the request is the same), and responses and streams are read the same way. That makes the client trim- and Native AOT-safe: an AOT app adds its `JsonSerializerContext` to the options (see [Trimming and Native AOT](Working-with-CSharp-Client#-trimming-and-native-aot-typed-clients)). *Action:* nothing in an app with reflection-based serialization on. Options passed to a client's constructor become read-only at its first call, as `System.Text.Json` makes any options it has used, so finish configuring them before that call.
+- **A typed client reads and writes JSON through the `JsonTypeInfo` its options resolve.** A JSON body is sent as `JsonContent` built from that metadata (v2 used `PostAsJsonAsync`/`PutAsJsonAsync`; the request is the same), and responses and streams are read the same way. That makes the client trim- and Native AOT-safe: an AOT app adds its `JsonSerializerContext` to the options (see [Trimming and Native AOT](Working-with-CSharp-Client#-trimming-and-native-aot)). *Action:* nothing in an app with reflection-based serialization on. Options passed to a client's constructor become read-only at its first call, as `System.Text.Json` makes any options it has used, so finish configuring them before that call.
+
+- **EndpointPerOperation needs the trim- and Native AOT-ready Atc.Rest.Client** (the release after 2.1.0). The generated endpoints send a URL-encoded form with `WithUrlEncodedFormField` and a JSON body of another JSON media type (`application/merge-patch+json`, `application/vnd.x+json`) with `WithBody(body, mediaType)`. That client also sends every part of a repeated multipart field (2.1.0 kept the last one) and serializes through `JsonTypeInfo`, so an AOT app adds its context with `Add{Namespace}Endpoints(json => json.TypeInfoResolverChain.Insert(0, AppJsonContext.Default))` (see [Trimming and Native AOT](Working-with-CSharp-Client#-trimming-and-native-aot)). *Action:* update `Atc.Rest.Client` with the generator. An endpoint that sends a `+json` body no longer takes an `IContractSerializer` in its constructor; that only matters if you construct endpoints yourself instead of resolving them from DI.
 
 - **The clients' JSON options add no `JsonStringEnumConverter` of their own.** Every generated enum is served by the generated `EnumWireConverterFactory` (and a string enum by its own `JsonStringEnumConverter<T>`), so the options work in a trimmed or Native AOT app. *Action:* only if you reuse `ApiClientJsonOptions` (or the EndpointPerOperation serializer options) for enums of your own: add `JsonStringEnumConverter<TEnum>` for them.
 
@@ -624,7 +626,8 @@ Better than restoring: throw a domain exception mapped with `MapException`, or r
 
 ## ✅ Checklist
 
-1. Update `Atc.Rest.Api.SourceGenerator` and `Atc.Rest.MinimalApi` to 3.x together.
+1. Update `Atc.Rest.Api.SourceGenerator` and `Atc.Rest.MinimalApi` to 3.x together, and `Atc.Rest.Client` (for
+   EndpointPerOperation clients) to the release after 2.1.0.
 2. Build. Fix the [source breaks](#source-breaks) the compiler reports (typically `NotFound("…")` where the spec
    declares a model).
 3. Fix the reads of optional properties the compiler reports - they are nullable now
