@@ -1988,6 +1988,27 @@ Accepted values are `single` and `array` (case-insensitive). The annotation over
 
 > 💡 **How the server binds what the framework cannot.** Every endpoint with parameters gets `.WithWireBinding({Record}Wire.Parameters)`, a generated step that runs before ASP.NET Core binds the parameters record: an enum value is mapped from the value in the specification (`dark-blue`) to the member the binder reads, a cookie is copied to the header its property is bound from, an array query parameter's items are handed over as sent (a repeated key is one item each; a declared `explode: false`, `pipeDelimited` or `spaceDelimited` splits the value on its delimiter, nothing else, and an item keeps its spaces), and a value that does not parse answers a validation problem naming the parameter. Each parameter is described in a generated `{Record}Wire` class (its location, wire name, parser and an enum's wire values), so the step uses no reflection and works in a trimmed or Native AOT app.
 
+### 🧩 Objects in the query
+
+A query parameter whose schema is a model with one value per property (a string, a number, a boolean, an enum) is sent and bound as OpenAPI serializes it:
+
+| Declaration | On the wire |
+|---|---|
+| `style: deepObject` (`explode: true`) | `?filter[name]=a&filter[size]=2` |
+| `style: form`, `explode: true` (the default for an object) | `?page=3&perPage=10` |
+
+```yaml
+- name: filter
+  in: query
+  style: deepObject
+  explode: true
+  schema: { $ref: '#/components/schemas/ItemFilter' }
+```
+
+The handler reads `parameters.Filter` (an `ItemFilter?`; null when none of its keys was sent). On the server the wire-binding step reads the keys, checks each property as its type (a value that does not parse, or a property the model requires missing from an object that was sent, is a 400 naming the key, `filter[size]`), and the model's generated `TryParse` builds it - so the parameter is described to ApiExplorer as the query parameter it is, and binds the same under the Request Delegate Generator. Both C# clients and the TypeScript clients send each property that is set by its key.
+
+Not supported (`ATC_API_OPR026`): `style: form` with `explode: false` (the property names are lost), a property that is an object or an array (OpenAPI defines no serialization for them), an inline object (it has no model type).
+
 ### ✅ Validation Attribute Mapping
 
 | OpenAPI Constraint      | C# Attribute                               |
