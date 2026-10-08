@@ -355,6 +355,8 @@ To keep a property non-nullable, list it in `required` or give it a `default` - 
   octet-stream upload was a 415. An operation that declares several types or a range (`image/*`) still sends the
   file's type. *Action:* nothing.
 
+- **A typed client reads and writes JSON through the `JsonTypeInfo` its options resolve.** A JSON body is sent as `JsonContent` built from that metadata (v2 used `PostAsJsonAsync`/`PutAsJsonAsync`; the request is the same), and responses and streams are read the same way. That makes the client trim- and Native AOT-safe: an AOT app adds its `JsonSerializerContext` to the options (see [Trimming and Native AOT](Working-with-CSharp-Client#-trimming-and-native-aot-typed-clients)). *Action:* nothing in an app with reflection-based serialization on. Options passed to a client's constructor become read-only at its first call, as `System.Text.Json` makes any options it has used, so finish configuring them before that call.
+
 - **The clients' JSON options add no `JsonStringEnumConverter` of their own.** Every generated enum is served by the generated `EnumWireConverterFactory` (and a string enum by its own `JsonStringEnumConverter<T>`), so the options work in a trimmed or Native AOT app. *Action:* only if you reuse `ApiClientJsonOptions` (or the EndpointPerOperation serializer options) for enums of your own: add `JsonStringEnumConverter<TEnum>` for them.
 
 ---

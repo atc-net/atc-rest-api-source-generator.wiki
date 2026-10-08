@@ -144,6 +144,28 @@ builder.Services.Configure<ApiClientJsonOptions>(o => o.SerializerOptions.Conver
 
 A client constructed by hand uses its defaults, or the `JsonSerializerOptions` passed to its second constructor.
 
+#### ✂️ Trimming and Native AOT (typed clients)
+
+A typed client reads and writes every body through the `JsonTypeInfo` its options resolve - never through the reflection-based `JsonSerializer` overloads - so a project with `<IsAotCompatible>true</IsAotCompatible>` builds it without trim or AOT warnings. Options without a resolver get the reflection one on first use, exactly as `System.Text.Json` gives them, but only where reflection-based serialization is enabled. A trimmed or Native AOT app has it off (`JsonSerializerIsReflectionEnabledByDefault`), so the metadata comes from the app's `JsonSerializerContext`:
+
+```csharp
+[JsonSerializable(typeof(List<Pet>))]
+[JsonSerializable(typeof(Pet))]
+[JsonSerializable(typeof(NewPet))]
+internal sealed partial class AppJsonContext : JsonSerializerContext;
+
+builder.Services.AddContosoClient(
+    client => client.BaseAddress = new Uri("https://contoso.example"),
+    json => json.TypeInfoResolverChain.Insert(0, AppJsonContext.Default));
+```
+
+- **The context goes in a project that references the client's project.** The `System.Text.Json` source generator only sees types that are compiled already, not another generator's output in the same project.
+- **List the types the client reads and writes:** the response models, the request bodies and the stream items. A type that's missing fails at the call with a `NotSupportedException` that names it, rather than falling back to reflection.
+- **The options become read-only on first use,** as `System.Text.Json` makes any options it has used. Configure them before the first call.
+- **The OAuth token provider reads its token response without the serializer.** It needs no metadata.
+
+An EndpointPerOperation client serializes through Atc.Rest.Client's `DefaultJsonContractSerializer`, which isn't trim- or AOT-annotated yet.
+
 The generated clients are library code: every `await` in them uses `ConfigureAwait(false)`, so a WPF or WinForms caller that blocks on a call (`.Result`, `.Wait()`) on its UI thread does not deadlock. The clients also dispose every response they read.
 
 ### 📱 Client Granularity and Naming
