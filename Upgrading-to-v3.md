@@ -355,6 +355,8 @@ To keep a property non-nullable, list it in `required` or give it a `default` - 
   octet-stream upload was a 415. An operation that declares several types or a range (`image/*`) still sends the
   file's type. *Action:* nothing.
 
+- **The clients' JSON options add no `JsonStringEnumConverter` of their own.** Every generated enum is served by the generated `EnumWireConverterFactory` (and a string enum by its own `JsonStringEnumConverter<T>`), so the options work in a trimmed or Native AOT app. *Action:* only if you reuse `ApiClientJsonOptions` (or the EndpointPerOperation serializer options) for enums of your own: add `JsonStringEnumConverter<TEnum>` for them.
+
 ---
 
 ## 🧩 Extensible enums (C# and TypeScript clients)
