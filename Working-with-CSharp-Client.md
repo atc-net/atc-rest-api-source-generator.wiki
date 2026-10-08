@@ -146,6 +146,8 @@ A client constructed by hand uses its defaults, or the `JsonSerializerOptions` p
 
 #### ✂️ Trimming and Native AOT
 
+Both C# clients run as Native AOT binaries: the test suite publishes an app with each (`PublishAot`) where a native toolchain is installed, the ILCompiler reports no trim or AOT warning, and the binary lists, sends and creates as the JIT-compiled app does.
+
 A typed client reads and writes every body through the `JsonTypeInfo` its options resolve - never through the reflection-based `JsonSerializer` overloads - so a project with `<IsAotCompatible>true</IsAotCompatible>` builds it without trim or AOT warnings. Options without a resolver get the reflection one on first use, exactly as `System.Text.Json` gives them, but only where reflection-based serialization is enabled. A trimmed or Native AOT app has it off (`JsonSerializerIsReflectionEnabledByDefault`), so the metadata comes from the app's `JsonSerializerContext`:
 
 ```csharp
