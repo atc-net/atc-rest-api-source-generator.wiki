@@ -170,7 +170,7 @@ An EndpointPerOperation client serializes through Atc.Rest.Client's `IContractSe
 builder.Services.AddContosoEndpoints(json => json.TypeInfoResolverChain.Insert(0, AppJsonContext.Default));
 ```
 
-List the error models too (`ProblemDetails`, `ValidationProblemDetails`) when you read them through the result's typed accessors. Without the context, a call fails with Atc.Rest.Client's `RestClientDeserializationException`, whose inner `NotSupportedException` names the missing type. The EndpointPerOperation `ProblemDetailsFactory` still reads a custom error model through reflection-based serialization; that read is the one place left that isn't trim-safe.
+List the error models too (`ProblemDetails`, `ValidationProblemDetails` and your own error schemas): Atc.Rest.Client reads an error body through the same serializer. Without the context, a call fails with Atc.Rest.Client's `RestClientDeserializationException`, whose inner `NotSupportedException` names the missing type. One read isn't trim-safe yet: when Atc.Rest.Client could not read an error body as its custom error model, the result's typed accessor (for example `NotFoundContent`) retries it leniently through reflection-based serialization, and with reflection off that retry throws `InvalidOperationException`.
 
 The generated clients are library code: every `await` in them uses `ConfigureAwait(false)`, so a WPF or WinForms caller that blocks on a call (`.Result`, `.Wait()`) on its UI thread does not deadlock. The clients also dispose every response they read.
 
