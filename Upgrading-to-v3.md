@@ -611,6 +611,8 @@ What the package changes for errors it produces itself (the validation filter an
 | `detail` of a 5xx outside Development | the exception type + message | none - use `traceId` to find the log entry |
 | Content-Type / `title` / `type` | `application/json`, enum name, no `type` | `application/problem+json`, framework text, `type` |
 | `traceId` | `HttpContext.TraceIdentifier` | `Activity.Current?.Id` first (W3C format with tracing) |
+| Equal invalid records in one request (e.g. two rows `{"sku": null}`) | only the first reported (`lines[0].sku`) | every one: `lines[0].sku`, `lines[2].sku`, … |
+| MiniValidation | a transitive dependency | gone: the package validates DataAnnotations itself. Code that used `MiniValidator` through it references MiniValidation directly; `[SkipRecursion]` is still honoured |
 
 ### Restoring v2 behavior where you need it
 
