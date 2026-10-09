@@ -209,7 +209,7 @@ Rules validating path definitions in OpenAPI specifications.
 
 | Rule ID        | Severity   | Description                                            |
 |----------------|------------|--------------------------------------------------------|
-| ATC_API_PTH001 | ❌ Error   | A path template the route or the generated code could not carry: unbalanced, empty or nested braces; a placeholder that is no parameter name (`{*rest}`, `{id:int}`, `{id?}` - ASP.NET route syntax is not OpenAPI); the same placeholder twice; an empty segment (`//`); a quote, backslash, whitespace, `?` or `#` in the path. Every strategy, `None` included (a path that does not start with `/` is dropped by the reader, which Standard and Strict report) |
+| ATC_API_PTH001 | ❌ Error   | A path template the route or the generated code could not carry: unbalanced, empty or nested braces; a placeholder that is no parameter name (`{*rest}`, `{id:int}`, `{id?}` - ASP.NET route syntax is not OpenAPI); the same placeholder twice; an empty segment (`//`); a quote, backslash, whitespace, `?` or `#` in the path; a path without its leading `/` (which the reader leaves out, with its operations). Every strategy, `None` included (a path that does not start with `/` is dropped by the reader, which Standard and Strict report) |
 | ATC_API_PTH002 | ⚠️ Warning | The specification has no operations (a models-only document, a multi-part base file whose parts are missing, an overlay that removed `paths`): no endpoints, handlers or client methods are generated, and the server's unified `Add…Api()`/`Map…Api()` extensions are not emitted. A document with webhooks is not warned about. Every strategy, `None` included |
 
 ---
