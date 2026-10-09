@@ -1986,7 +1986,27 @@ Accepted values are `single` and `array` (case-insensitive). The annotation over
 | `cookie`     | `[FromHeader]` of a header the generated pre-binding step fills from the cookie |
 | `body`       | `[FromBody]`   |
 
-> 💡 **How the server binds what the framework cannot.** Every endpoint with parameters gets `.WithWireBinding({Record}Wire.Parameters)`, a generated step that runs before ASP.NET Core binds the parameters record: an enum value is mapped from the value in the specification (`dark-blue`) to the member the binder reads, a cookie is copied to the header its property is bound from, an array query parameter's items are handed over as sent (a repeated key is one item each; a declared `explode: false`, `pipeDelimited` or `spaceDelimited` splits the value on its delimiter, nothing else, and an item keeps its spaces), and a value that does not parse answers a validation problem naming the parameter. Each parameter is described in a generated `{Record}Wire` class (its location, wire name, parser and an enum's wire values), so the step uses no reflection and works in a trimmed or Native AOT app.
+> 💡 **How the server binds what the framework cannot.** Every endpoint with parameters gets `.WithWireBinding({Record}Wire.Parameters)`, a generated step that runs before ASP.NET Core binds the parameters record: an enum value is mapped from the value in the specification (`dark-blue`) to the member the binder reads, a cookie is copied to the header its property is bound from, an array query parameter's items are handed over as sent (a repeated key is one item each; a declared `explode: false`, `pipeDelimited` or `spaceDelimited` splits the value on its delimiter, nothing else, and an item keeps its spaces; a path or header array is its items joined by commas, `/things/1,2,3`, `X-Tags: a,b`), and a value that does not parse answers a validation problem naming the parameter. Each parameter is described in a generated `{Record}Wire` class (its location, wire name, parser and an enum's wire values), so the step uses no reflection and works in a trimmed or Native AOT app.
+
+### 🔢 Arrays in the path and in headers
+
+A path or header parameter whose schema is an array is sent and bound in OpenAPI's `simple` style (the default there):
+the items joined by commas.
+
+```yaml
+- name: ids
+  in: path
+  required: true
+  schema: { type: array, items: { type: integer } }
+- name: X-Tags
+  in: header
+  schema: { type: array, items: { type: string } }
+```
+
+`GET /things/1,2,3` with `X-Tags: a,b` binds `Ids = [1, 2, 3]` and `Tags = ["a", "b"]`; an enum item is sent and read
+by its wire value, and an item that does not parse is a 400 naming the parameter. A comma inside an item cannot be told
+apart from the delimiter. A path parameter in `label` (`.5`) or `matrix` (`;id=5`) style is not supported
+(`ATC_API_OPR037`, an error) - declare it `simple`.
 
 ### 🧩 Objects in the query
 
