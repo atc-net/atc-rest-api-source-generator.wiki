@@ -149,6 +149,8 @@ An XML-only response is always XML, with the declared media type and `; charset=
 
 A model offered as XML gets a generated `BindAsync` (the record becomes `sealed partial`): XML is read by the mapping,
 JSON by the host's JSON options. The validation filter runs as for JSON; malformed XML, or XML with a DTD, is a `400`.
+A validation error is keyed by the names the client sent: an XML request by the XML names (`surname` for a property
+written `<surname>`), a JSON request by the JSON names; a missing body is the `""` key.
 
 ```csharp
 public partial record Pet
@@ -163,7 +165,7 @@ public partial record Pet
 
 A **list** offered as XML is bound the same way, into a generated `RequestBodyList<T>` - a `List<T>` with a
 `BindAsync` (an ASP.NET Core binder cannot be added to `List<T>` itself). The handler reads it as the list it is; each
-item is validated, and an error names the item (`Request[1].name`):
+item is validated, and an error names the item (`[1].name`):
 
 ```yaml
 requestBody:
@@ -305,9 +307,6 @@ See [[Working with Error Responses]] for the error contract.
 
 ## ⚠️ Limits
 
-- **Validation keys** for an XML request body are not yet the XML names (`Request.name`, in a list
-  `Request[1].name`). They wait on Atc.Rest.MinimalApi treating a `BindAsync` body as the body.
-- `format: date` is a `DateTimeOffset`, so JSON and XML both write a date-time.
 - The EndpointPerOperation client reads `text/xml` as text: a document that declares an encoding other than the
   `charset` parameter (or UTF-8) is not honoured there. The TypedClient reads the bytes.
 - Inline and polymorphic (`oneOf` / `anyOf` / discriminator) XML schemas are not mapped (OPR031).

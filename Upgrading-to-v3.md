@@ -602,7 +602,8 @@ What the package changes for errors it produces itself (the validation filter an
 
 | Change | v2 | v3 |
 |---|---|---|
-| Validation `errors` keys | `Request.Reason`, `PageSize` | the names the client sent: `reason`, `page-size`, `lines[2].sku` |
+| Validation `errors` keys | `Request.Reason`, `PageSize` | the names the client sent: `reason`, `page-size`, `lines[2].sku`; an XML request body by its XML names; a missing body under `""` |
+| A `ValidationException` thrown by a handler | 400 `title` "Bad Request", the messages in `detail` | 400 validation problem: the failures in `errors` (keyed through the JSON naming policy), no `detail`; a DataAnnotations exception without a member name under `""` |
 | `InvalidOperationException` | 409 | **500** |
 | `UnauthorizedAccessException` | 401 | **500** |
 | `ArgumentNullException`, `ArgumentOutOfRangeException` | 400 | **500** |

@@ -320,7 +320,7 @@ catch (HttpRequestException ex) when (ex.StatusCode is null)
 }
 ```
 
-A handler that throws a `ValidationException` (FluentValidation or DataAnnotations) answers 400. The clients expose it like any other 400: `IsBadRequest` / `BadRequestContent`, `StatusCode` 400 in the Result style, an `HttpRequestException` with status 400 in the Throw style. Today the body is a ProblemDetails whose `detail` is the exception message, and its field errors are not in `errors`. That is an Atc.Rest.MinimalApi limitation, to be fixed there.
+A handler that throws a `ValidationException` (FluentValidation or DataAnnotations) answers 400. The clients expose it like any other 400: `IsBadRequest` / `BadRequestContent`, `StatusCode` 400 in the Result style, an `HttpRequestException` with status 400 in the Throw style. The body is the same validation problem the ValidationFilter writes: its failures are in `errors`, keyed through the app's JSON naming policy (`Lines[2].Sku` is `lines[2].sku`), so `BadRequestContent.Errors` names the fields. A DataAnnotations exception without a member name is under the `""` key; a FluentValidation exception built from a message only keeps it in `detail`. A `[JsonPropertyName]` that differs from the naming policy is not followed here, because the middleware does not know the validated type: throw with the wire name in `PropertyName` for such a field.
 
 ### 🌊 Consuming Streaming Responses (`IAsyncEnumerable<T>`)
 
