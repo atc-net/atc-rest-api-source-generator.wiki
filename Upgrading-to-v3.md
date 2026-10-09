@@ -612,6 +612,8 @@ What the package changes for errors it produces itself (the validation filter an
 | Content-Type / `title` / `type` | `application/json`, enum name, no `type` | `application/problem+json`, framework text, `type` |
 | `traceId` | `HttpContext.TraceIdentifier` | `Activity.Current?.Id` first (W3C format with tracing) |
 | Equal invalid records in one request (e.g. two rows `{"sku": null}`) | only the first reported (`lines[0].sku`) | every one: `lines[0].sku`, `lines[2].sku`, … |
+| An object's `IValidatableObject.Validate` and type-level attributes when a member (or a nested object's member) failed | both reported | skipped: only the member errors (as .NET's `Validator` and `Microsoft.Extensions.Validation` do); `Validate` is also skipped when a type-level attribute failed |
+| A body nested deeper than the validation limit (default 32 levels, `ValidationFilterOptions.MaxValidationDepth`) | not validated, the request passed (200) | 400 with `errors[""]`: "The request body is nested too deeply to validate (more than 32 levels)." |
 | MiniValidation | a transitive dependency | gone: the package validates DataAnnotations itself. Code that used `MiniValidator` through it references MiniValidation directly; `[SkipRecursion]` is still honoured |
 
 ### Restoring v2 behavior where you need it
