@@ -155,7 +155,8 @@ src/api/
 │   ├── useUsers.ts
 │   └── index.ts
 ├── hubs/                     # (when x-signalr-hubs vendor extension present)
-│   ├── useNotificationsHub.ts # Typed SignalR hub hook per declared hub
+│   ├── notificationsHub.ts    # Typed SignalR connection per declared hub (no React)
+│   ├── useNotificationsHub.ts # Its React hook (with --hooks ReactQuery or Swr)
 │   └── index.ts
 ├── servers/                  # (when 2+ servers declared)
 │   ├── Servers.ts            # Typed const + ServerName keyof union
@@ -1374,7 +1375,7 @@ Dependencies are added conditionally:
 - `zod` (if `--zod` or `--zod-runtime-validate`)
 - `@tanstack/react-query` + `react` as peer deps (if `--hooks ReactQuery`)
 - `swr` + `react` as peer deps (if `--hooks Swr`)
-- `@microsoft/signalr` (if the spec declares `x-signalr-hubs`)
+- `@microsoft/signalr` (if the spec declares `x-signalr-hubs`; `react` only through a React hooks style)
 - `msw` as dev dependency (if `--msw`)
 - `@types/react` as dev dependency (if hooks enabled)
 
@@ -1641,9 +1642,12 @@ Consumers writing a webhook handler get a typed `req.body as CreateSubscriptionO
 
 > 💡 This is distinct from the OpenAPI 3.1 `webhooks:` root element. See [[Working with Webhooks]] for that (server-side) flavor.
 
-## 🔌 SignalR Hub Hooks (`x-signalr-hubs`)
+## 🔌 SignalR Hubs (`x-signalr-hubs`)
 
-The doc-level vendor extension `x-signalr-hubs` declares typed SignalR hubs. When present, the generator emits one `use<HubKey>Hub.ts` per declared hub under `hubs/`, plus a `hubs/index.ts` barrel that's wired into the root `api/index.ts`.
+The doc-level vendor extension `x-signalr-hubs` declares typed SignalR hubs. When present, the generator emits under
+`hubs/`, per declared hub, a framework-neutral `<hubKey>Hub.ts` (`create<HubKey>HubConnection`) and - with
+`--hooks ReactQuery` or `--hooks Swr` - its React hook `use<HubKey>Hub.ts`, plus a `hubs/index.ts` barrel that's wired
+into the root `api/index.ts`.
 
 ```yaml
 # OpenAPI doc root
@@ -1659,7 +1663,22 @@ x-signalr-hubs:
 
 > ⚠️ `payload` is a **plain string** containing the schema ref path (`#/components/schemas/<Name>`), not a `$ref:` object. The generator extracts the last path segment as the TypeScript type name. Events without a `payload` get an `unknown` parameter type.
 
-Generated hook:
+Each event has an optional callback, `on` + the event name in PascalCase: `device-updated` is `onDeviceUpdated`, and
+the connection still listens for `device-updated`. An event declared twice is generated once.
+
+Without React (any `--hooks`), the connection:
+
+```typescript
+import { createNotificationsHubConnection } from './api/hubs';
+
+const callbacks = { onSystemNotification: (event: SystemNotification) => toast.info(event.message) };
+const connection = createNotificationsHubConnection('https://api.contoso.com', () => callbacks);
+await connection.start();
+```
+
+The callbacks are read when an event arrives, so they can be swapped while the connection is open.
+
+Generated hook (`--hooks ReactQuery` or `Swr`):
 
 ```typescript
 const { connectionState, isConnected, connect, disconnect } = useNotificationsHub({
@@ -1676,7 +1695,7 @@ const { connectionState, isConnected, connect, disconnect } = useNotificationsHu
 
 - Uses `@microsoft/signalr`'s `HubConnectionBuilder` with `withAutomaticReconnect()`
 - StrictMode-safe (only mutates state when the active connection ref hasn't been replaced)
-- URL composes with `ApiClient.baseUrl` from the `ApiProvider` context — same environment wiring as the rest of the generated client
+- URL composes with `ApiService.baseUrl` from the `ApiProvider` context — same environment wiring as the rest of the generated client
 - Events without a `payload` ref type as `unknown`
 - Tears down in `useEffect` cleanup
 
