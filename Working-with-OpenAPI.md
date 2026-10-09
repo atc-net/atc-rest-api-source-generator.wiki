@@ -2007,7 +2007,9 @@ A query parameter whose schema is a model with one value per property (a string,
 
 The handler reads `parameters.Filter` (an `ItemFilter?`; null when none of its keys was sent). On the server the wire-binding step reads the keys, checks each property as its type (a value that does not parse, or a property the model requires missing from an object that was sent, is a 400 naming the key, `filter[size]`), and the model's generated `TryParse` builds it - so the parameter is described to ApiExplorer as the query parameter it is, and binds the same under the Request Delegate Generator. Both C# clients and the TypeScript clients send each property that is set by its key.
 
-Not supported (`ATC_API_OPR026`): `style: form` with `explode: false` (the property names are lost), a property that is an object or an array (OpenAPI defines no serialization for them), an inline object (it has no model type).
+A `form` object whose property is named like another query parameter of the operation is an error (`ATC_API_OPR038`): both would be one key.
+
+Not supported (`ATC_API_OPR037`: a client leaves the parameter out, a server reports an error): `style: form` with `explode: false` (the property names are lost), a property that is an object or an array (OpenAPI defines no serialization for them), an inline object (it has no model type).
 
 ### ✅ Validation Attribute Mapping
 

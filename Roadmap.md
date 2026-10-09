@@ -249,7 +249,7 @@ To provide a **production-ready, enterprise-grade** Roslyn source generator that
 | Server rules (SRV001-002)                  | ✅ Done |
 | Schema rules (SCH001-022)                  | ✅ Done |
 | Path rules (PTH001)                        | ✅ Done |
-| Operation rules (OPR001-037)               | ✅ Done |
+| Operation rules (OPR001-038)               | ✅ Done |
 | Rate-limiting rules (RL001-008)            | ✅ Done |
 | Caching rules (CACHE001)                   | ✅ Done |
 | Client rules (CLT001-002)                  | ✅ Done |
@@ -257,7 +257,7 @@ To provide a **production-ready, enterprise-grade** Roslyn source generator that
 | Version-migration rules (VER001-004)       | ✅ Done |
 | Webhook rules (WBH001-003)                 | ✅ Done |
 
-**📋 Total: 149 rule ids across 17 categories** (the ranges have gaps where a rule was retired; every id is listed on [[Analyzer Rules]])
+**📋 Total: 150 rule ids across 17 categories** (the ranges have gaps where a rule was retired; every id is listed on [[Analyzer Rules]])
 
 ---
 
@@ -390,7 +390,7 @@ public interface IGeneratorPlugin
 | 🖥️ Server features     | 60/60       | 100%       |
 | 📱 Client features     | 27/27       | 100%       |
 | 🟦 TypeScript client (core + variants + hooks + DX) | 60/60 | 100%       |
-| ✅ Validation rules    | 149/149     | 100%       |
+| ✅ Validation rules    | 150/150     | 100%       |
 | 🗄️ Caching features    | 20/20       | 100%       |
 | 📜 OpenAPI 3.0 support | ~95%        | ~95%       |
 | 📜 OpenAPI 3.1 support | ~80%        | ~80%       |
@@ -435,7 +435,7 @@ and a test-suite report (`docs/test-suite-report.html`) that shows what every ru
 - ✅ File upload/download support
 - ✅ IAsyncEnumerable streaming
 - ✅ Pagination with allOf
-- ✅ 149 diagnostic rules (see [[Analyzer Rules]])
+- ✅ 150 diagnostic rules (see [[Analyzer Rules]])
 - ✅ Rate Limiting
 - ✅ Resilience & Retry
 - ✅ Security Enhancements
