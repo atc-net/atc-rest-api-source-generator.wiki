@@ -323,6 +323,10 @@ The format applies to the error statuses the specification lists without a body.
 401/403/429 - because the framework writes those as a ProblemDetails) is read as `ProblemDetails`
 (`ValidationProblemDetails` for 400) in every format except `Custom`, which reads it as the custom model.
 
+> ⚠️ `Custom` assumes every undeclared error body **is** your model: a body of another shape (a ProblemDetails, a
+> proxy's page) fills only the properties it shares with the model and leaves the rest `null`, without an exception.
+> See [[Working with Error Responses]] for what each accessor does with an unexpected body.
+
 **Example with PlainText:**
 
 ```json

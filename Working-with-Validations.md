@@ -96,35 +96,78 @@ paths:
             maxLength: 50
 ```
 
-**⚙️ Generated Parameters Class:**
+**⚙️ Generated Parameters Record:**
 
 ```csharp
-public class ListPetsParameters
+public sealed record ListPetsParameters(
+    [property: FromQuery(Name = "limit"), Range(1, 100)] int? Limit,
+#nullable disable annotations
+    string Search)
+#nullable restore annotations
 {
-    [FromQuery(Name = "limit")]
-    [Range(1, 100)]
-    public int? Limit { get; set; }
-
     [FromQuery(Name = "search")]
-    [ApiMinLength(2), ApiMaxLength(50)]
-    public string? Search { get; set; }
+    [ApiMinLength(2)]
+    [ApiMaxLength(50)]
+    public string? Search { get; init; } = Search;
 }
 ```
 
+An optional string is declared nullable-oblivious in the constructor and `string?` on the property, so the record also
+compiles under ASP.NET Core's Request Delegate Generator (Native AOT).
+
 ### 📤 Response Format (400 Bad Request)
 
-When validation fails, ASP.NET Core returns a `ValidationProblemDetails` response:
+When validation fails, the `ValidationFilter` answers `400` with a validation problem
+(`application/problem+json`). For `POST /pets?limit=500&search=x` with the body `{"name":"","age":31}`:
 
 ```json
 {
-  "type": "https://tools.ietf.org/html/rfc7807",
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
   "title": "One or more validation errors occurred.",
   "status": 400,
   "errors": {
-    "Name": ["The field Name must be a string with a minimum length of 1 and a maximum length of 100."],
-    "Age": ["The field Age must be between 0 and 30."]
-  }
+    "limit": ["The field Limit must be between 1 and 100."],
+    "name": ["The Name field is required."],
+    "age": ["The field Age must be between 0 and 30."],
+    "search": ["The field Search must be a string or array type with a minimum length of '2'."]
+  },
+  "traceId": "0HNP6917NECKG:00000001"
 }
+```
+
+### 🔑 Error Keys
+
+Each key is the name the client sent, so a client maps an error straight back to its field:
+
+| Where the value came from | Key |
+|---|---|
+| A body property | its JSON name: `name`, `age` (the host's naming policy, or `[JsonPropertyName]`) |
+| A nested object / a collection row | the path: `address.city`, `tags[1].label` |
+| A query, route or header parameter | the parameter's `name` from the specification: `limit`, `page-size` |
+| An XML request body | the XML names (`[XmlElement]` / `[XmlAttribute]`), see [[Working with XML]] |
+| A missing body | the empty key `""`: `"A non-empty request body is required."` |
+| A `ValidationException` the handler throws | its failures, keyed through the JSON naming policy; no member name → `""` |
+
+For `{"name":"Rex","address":{"city":"Copenhagen"},"tags":[{"label":"ok"},{"label":"toolong"}]}`:
+
+```json
+"errors": {
+  "address.city": ["The field City must be a string or array type with a maximum length of '5'."],
+  "tags[1].label": ["The field Label must be a string or array type with a maximum length of '3'."]
+}
+```
+
+An object's own checks (`IValidatableObject.Validate`, class-level attributes) run only when its members passed, and a
+body nested deeper than 32 levels (`ValidationFilterOptions.MaxValidationDepth`) is a `400` with the `""` key.
+
+**v2 keys.** v2 used the C# member path (`Request.Name`). A host that needs it back registers:
+
+```csharp
+builder.Services.AddSingleton(new ValidationFilterOptions
+{
+    KeyStyle = ValidationKeyStyle.MemberPath,
+    SkipFirstLevelOnValidationKeys = true, // "Request.Name" -> "Name"
+});
 ```
 
 ---
@@ -366,43 +409,43 @@ When validation fails (either DataAnnotations or FluentValidation), the API retu
 
 ### 📦 Generated Types
 
-The client generator creates both `ProblemDetails` and `ValidationProblemDetails`:
+The client generator creates both `ProblemDetails` and `ValidationProblemDetails` (RFC 9457):
 
 ```csharp
-/// <summary>
-/// RFC 7807 error response.
-/// </summary>
 public record ProblemDetails(
     string? Type,
     string? Title,
     int? Status,
     string? Detail,
-    string? Instance);
+    string? Instance)
+{
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? Extensions { get; init; }
+}
 
-/// <summary>
-/// Extended ProblemDetails with validation errors dictionary.
-/// Used for 400 Bad Request responses.
-/// </summary>
 public record ValidationProblemDetails(
     string? Type,
     string? Title,
     int? Status,
     string? Detail,
     string? Instance,
-    Dictionary<string, string[]>? Errors);
+    Dictionary<string, string[]>? Errors)
+    : ProblemDetails(Type, Title, Status, Detail, Instance);
 ```
+
+`Extensions` holds the members the specification does not name, such as `traceId`.
 
 **📝 Example Error Response:**
 
 ```json
 {
-  "type": "https://tools.ietf.org/html/rfc7807",
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
   "title": "One or more validation errors occurred.",
   "status": 400,
   "errors": {
-    "FirstName": ["FirstName must start with an uppercase letter."],
-    "LastName": ["FirstName and LastName must not be the same."],
-    "Address": ["Address is required."]
+    "firstName": ["FirstName must start with an uppercase letter."],
+    "lastName": ["FirstName and LastName must not be the same."],
+    "address": ["Address is required."]
   }
 }
 ```

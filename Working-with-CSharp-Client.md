@@ -455,6 +455,16 @@ else
 
 Always check the flag before reading content — the `{Status}Content` properties are only populated for the branch that actually occurred.
 
+An error accessor never throws for a body of an unexpected shape:
+
+| The status is registered as | A body of another shape gives |
+|---|---|
+| `ProblemDetails` / `ValidationProblemDetails` | a ProblemDetails with the text as `Detail` (an empty body: just status and title) |
+| `string` (a declared string or text, `PlainText`, `PlainTextOnly`) | the `detail`, else the `title`, of an `application/problem+json` body; otherwise the text |
+| a model (declared, or `Custom`) | the properties the body shares with the model; the rest `null` |
+
+`result.Content` always holds the raw body. See [[Working with Error Responses]] for the full rules per status.
+
 ---
 
 ## 📤 Values on the Wire
