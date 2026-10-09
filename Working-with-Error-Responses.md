@@ -16,11 +16,11 @@ declares for it:
 |---|---|---|
 | nothing (no `content`) | `NotFound(string? message = null)` | `application/problem+json` - ProblemDetails, `detail` = the message |
 | a schema named `ProblemDetails` / `ValidationProblemDetails` (any JSON media type) | `NotFound(string? message = null)` **and** `NotFound(ProblemDetails problem)` (`NotFound(ValidationProblemDetails problem)` for the validation one; 400, 500 and 504 keep only their 2.x shape below, typed to the declared problem) | `application/problem+json` - ProblemDetails |
-| any other JSON schema `T` (`application/json`, `application/problem+json`, `application/vnd.x+json`, …) | `NotFound(T? error = null)` | JSON of `T`, with the **declared** media type |
+| any other JSON schema `T` (`application/json`, `application/problem+json`, `application/vnd.x+json`, …) | `NotFound(T error)` - the model is required; `NotFound(T? error = null)` only when `T` can hold a ProblemDetails (a `title`, `status` or `detail` property) | JSON of `T`, with the **declared** media type |
 | `type: string` under a JSON media type | `NotFound(string? message = null)` | a JSON string (`"…"`) |
 | `type: string` under `text/*` | `NotFound(string? message = null)` | raw text, with the declared media type |
 | a `$ref` to a primitive alias (`ErrorMessage: { type: string }`, `ErrorCode: { type: integer }`) | as the primitive: `NotFound(string? message = null)`, `Conflict(int? error = null)` | a JSON string / number |
-| a component model under an XML media type only (`application/xml`, `text/xml`, `+xml`) | `NotFound(T? error = null)` | the model's XML (generated mapping), with the declared media type - see [[Working with XML]] |
+| a component model under an XML media type only (`application/xml`, `text/xml`, `+xml`) | `NotFound(T error)` (optional as for JSON when `T` can hold a ProblemDetails) | the model's XML (generated mapping), with the declared media type - see [[Working with XML]] |
 
 > 💡 A ProblemDetails is `application/problem+json`. When the specification has XML bodies, the server also answers
 > `application/problem+xml` (RFC 9457 Appendix B) - but only to a request whose `Accept` rates it above every JSON
@@ -47,7 +47,7 @@ So existing handlers keep compiling:
 |---|---|---|
 | 400 (nothing or a problem declared) | `BadRequest(ValidationProblemDetails? errors = null)` (`ProblemDetails?` when the spec declares `ProblemDetails`) | written as a validation problem (`errors` dictionary) |
 | 500, 504 (nothing or `ProblemDetails` declared) | `InternalServerError(ProblemDetails? error = null)` | the problem you pass, with the response status |
-| 429 | `TooManyRequests(int? retryAfterSeconds = null, string? message = null)` - with a declared model `T`: `TooManyRequests(int? retryAfterSeconds = null, T? error = null)` | sets the `Retry-After` header; `TooManyRequests(30)` compiles for every declaration |
+| 429 | `TooManyRequests(int? retryAfterSeconds = null, string? message = null)` - with a declared model `T`: `TooManyRequests(T error, int? retryAfterSeconds = null)` (`TooManyRequests(int? retryAfterSeconds = null, T? error = null)` when `T` can hold a ProblemDetails) | sets the `Retry-After` header |
 | 403 | `Forbidden(string? message = null)` | a plain 403 ProblemDetails - **not** an authentication challenge |
 | `default` | `Error(string? message = null, int statusCode = 500)` / `Error(T error, int statusCode = 500)` | the status is a parameter |
 
@@ -102,15 +102,14 @@ A declared model:
 ```
 
 ```csharp
-public static CreateItemResult Conflict(ErrorResponse? error = null)
-    => new(error is null
-        ? TypedResults.StatusCode(409)
-        : TypedResults.Json(error, contentType: "application/json", statusCode: 409));
+public static CreateItemResult Conflict(ErrorResponse error)
+    => new(JsonTypeInfoHttpResult.Of(error, "application/json", 409));
 ```
 
-> ⚠️ `Conflict()` without the model sends no body of its own: the host writes its ProblemDetails, not an
-> `ErrorResponse`, so a client that reads `ErrorResponse` finds its fields empty. Pass the model to send the declared
-> body. The factory's remarks say so too.
+The model is required: a call without it would send no body of its own, the host would write its ProblemDetails, and a
+client reading `ErrorResponse` would find its fields empty. Only a model that can hold that ProblemDetails - one with a
+`title`, `status` or `detail` property - keeps the call without it (`Conflict(ApiProblem? error = null)`), and the
+factory's remarks say what that call writes.
 
 ---
 
