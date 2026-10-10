@@ -981,8 +981,9 @@ internal static async Task<IResult> Login(
   `400` ValidationProblem that names the field, before the framework binds. Form binding opts an endpoint into
   antiforgery validation, so it is disabled as for a file upload; a request of another media type is a `415`.
 - A body declared as a form **and** JSON is bound as JSON (and the clients send JSON); `ATC_API_OPR031` says so.
-- A field that is an **object** has no form encoding: `ATC_API_OPR031` reports it. Declare it as a scalar, a list
-  of scalars or a file.
+- A field that is an **object**, a **map** or a **`oneOf`/`anyOf`/`allOf` model** (or a list of one) has no form
+  encoding: `ATC_API_OPR037` - the clients leave the field out with a warning, a server generator reports an error.
+  Declare it as a scalar, a list of scalars or a file, or declare the body as `application/json`.
 
 **📤 Generated clients** send the form as declared - the C# clients a `MultipartFormDataContent` /
 `FormUrlEncodedContent` with every field as its wire text (a number and a date in the invariant culture, an enum
