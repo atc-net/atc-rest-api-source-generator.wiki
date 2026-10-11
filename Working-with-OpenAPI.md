@@ -981,13 +981,24 @@ internal static async Task<IResult> Login(
   `400` ValidationProblem that names the field, before the framework binds. Form binding opts an endpoint into
   antiforgery validation, so it is disabled as for a file upload; a request of another media type is a `415`.
 - A body declared as a form **and** JSON is bound as JSON (and the clients send JSON); `ATC_API_OPR031` says so.
-- A field that is an **object**, a **map** or a **`oneOf`/`anyOf`/`allOf` model** (or a list of one) has no form
-  encoding: `ATC_API_OPR037` - the clients leave the field out with a warning, a server generator reports an error.
-  Declare it as a scalar, a list of scalars or a file, or declare the body as `application/json`.
+- A field that is an **object**, a **map** or a **`oneOf`/`anyOf`/`allOf` model** of a `multipart/form-data` body is
+  an **`application/json` part**, as OpenAPI encodes it (a list of one is a part per item). The `WithWireFormBinding`
+  step reads it through the app's JSON options (`ConfigureHttpJsonOptions`, so a trimmed or Native AOT app reads it
+  from its `JsonSerializerContext`), from a form value or from a file part of the field's name (what a browser's
+  `FormData` sends for a `Blob`). A part that is no such value, a `null` for a required field and a missing required
+  field are a `400` naming the field. A field-by-field form is not checked against the model's DataAnnotations, so a
+  rule inside the object (a required property, a `maxLength`) is not checked either.
+- In an `application/x-www-form-urlencoded` body such a field has no encoding, nor has it in a multipart body whose
+  `encoding` gives it a media type other than JSON: `ATC_API_OPR037` - the clients leave the field out with a warning,
+  a server generator reports an error. Declare it as a scalar, a list of scalars or a file, declare the body as
+  `multipart/form-data`, or declare it as `application/json`.
 
 **📤 Generated clients** send the form as declared - the C# clients a `MultipartFormDataContent` /
 `FormUrlEncodedContent` with every field as its wire text (a number and a date in the invariant culture, an enum
-by its wire value, a boolean lowercase), the TypeScript clients a `FormData` / `URLSearchParams`:
+by its wire value, a boolean lowercase), the TypeScript clients a `FormData` / `URLSearchParams`. An object field of
+a multipart form is an `application/json` part written as a JSON body is: the typed client through its serializer
+options, the EndpointPerOperation client with Atc.Rest.Client's `WithFormJsonField` (2.3.0), the TypeScript clients
+as a `Blob` with the API's property names:
 
 ```csharp
 await client.LoginAsync(new LoginParameters(new Credentials("anna", "s3cret", Remember: true)));
