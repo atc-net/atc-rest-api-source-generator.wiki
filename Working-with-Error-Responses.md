@@ -309,7 +309,7 @@ if (result.IsBadRequest)
     ApiProblem problem = result.BadRequestContent;                  // the declared model, as declared
     if (result.BadRequestValidationErrors is { } errors)            // the ValidationFilter's field errors
     {
-        foreach (var (field, messages) in errors) { /* "Name": ["The Name field is required."] */ }
+        foreach (var (field, messages) in errors) { /* "name": ["The name field is required."] */ }
     }
 }
 ```

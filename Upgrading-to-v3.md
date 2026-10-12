@@ -174,6 +174,18 @@ the two calls at your leisure. Webhook receivers stay a call of their own, `app.
 
 ---
 
+## 🧱 Validation messages name the value as it was sent
+
+A validation message used to name the C# member while its key named the wire name: `"X-Tenant": ["The Tenant field is
+required."]`, `"name": ["The field Name must be ..."]`. The generated server models and parameter records now carry
+`[Display(Name = "...")]` with the JSON name, or the parameter's name in the specification, wherever it differs from
+the member name, so the message says `The X-Tenant field is required.` and `The field name must be ...`.
+
+| Change | Impact |
+|---|---|
+| The text of DataAnnotations messages: the wire name instead of the C# member name | code or tests that compare the message text; the keys are unchanged |
+| `[Display(Name = ...)]` on generated server members | anything else that reads a member's display name (a UI bound to the server models) now gets the wire name |
+
 ## 🧱 A server without the ValidationFilter
 
 A server generated without `Atc.Rest.MinimalApi` (or with `useValidationFilter: Disabled`) now rejects two requests it

@@ -126,10 +126,10 @@ When validation fails, the `ValidationFilter` answers `400` with a validation pr
   "title": "One or more validation errors occurred.",
   "status": 400,
   "errors": {
-    "limit": ["The field Limit must be between 1 and 100."],
-    "name": ["The Name field is required."],
-    "age": ["The field Age must be between 0 and 30."],
-    "search": ["The field Search must be a string or array type with a minimum length of '2'."]
+    "limit": ["The field limit must be between 1 and 100."],
+    "name": ["The name field is required."],
+    "age": ["The field age must be between 0 and 30."],
+    "search": ["The field search must be a string or array type with a minimum length of '2'."]
   },
   "traceId": "0HNP6917NECKG:00000001"
 }
@@ -152,10 +152,16 @@ For `{"name":"Rex","address":{"city":"Copenhagen"},"tags":[{"label":"ok"},{"labe
 
 ```json
 "errors": {
-  "address.city": ["The field City must be a string or array type with a maximum length of '5'."],
-  "tags[1].label": ["The field Label must be a string or array type with a maximum length of '3'."]
+  "address.city": ["The field city must be a string or array type with a maximum length of '5'."],
+  "tags[1].label": ["The field label must be a string or array type with a maximum length of '3'."]
 }
 ```
+
+The message names the value the same way: a body property by its JSON name, a parameter by its name in the
+specification (`The X-Tenant field is required.`, not the C# member `Tenant`). The generated server models and
+parameter records carry `[Display(Name = "...")]` for that wherever the two names differ. A message names the
+property itself, the key its whole path. For an XML request the key is the XML name while the message still uses the
+JSON name.
 
 An object's own checks (`IValidatableObject.Validate`, class-level attributes) run only when its members passed, and a
 body nested deeper than 32 levels (`ValidationFilterOptions.MaxValidationDepth`) is a `400` with the `""` key.
