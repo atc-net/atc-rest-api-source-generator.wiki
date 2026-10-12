@@ -160,10 +160,16 @@ app.MapMyApi(options => options.UseStatusCodePages = false);
 > That host has neither the ValidationFilter nor the global error handler, and the test-suite report's
 > *MapEndpoints host* tabs show exactly what that costs against the same specification and clients:
 >
-> - **Nothing validates a request.** A `[MaxLength]` violation, a missing required property or a missing required
->   query parameter is not a `ValidationProblemDetails` naming the field: the value reaches the handler (a missing
->   property as `null`), and a missing required query parameter is the framework's 400 - a ProblemDetails from the
->   host wiring that names no parameter. On .NET 10, `builder.Services.AddValidation()` validates the generated
+> - **Nothing validates a request.** A constraint - a `[MaxLength]`, a `[Range]`, a pattern - is not checked: the
+>   value reaches the handler. What the generated code checks itself, it checks on this host too:
+>   - a required query, header or cookie parameter that is not sent is a 400 `ValidationProblemDetails` naming it
+>     (`errors.{name}`: `The {name} field is required.`), like a value that does not parse and a required form
+>     field that is missing;
+>   - a JSON body that leaves a required property out is rejected: on this host the generated models carry
+>     `[JsonRequired]`, so the framework's JSON reader refuses it - a 400 ProblemDetails from the host wiring, which
+>     names no property (with the ValidationFilter it is a `ValidationProblemDetails` naming it).
+>
+>   On .NET 10, `builder.Services.AddValidation()` validates the generated
 >   models' DataAnnotations on this host too.
 > - **No exception → status mapping.** With `UseExceptionHandler` every unhandled exception is a 500 ProblemDetails
 >   with no `detail` outside Development - an `ArgumentException` is not a 400 here, a `TimeoutException` not a 504;

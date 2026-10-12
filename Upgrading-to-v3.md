@@ -174,6 +174,21 @@ the two calls at your leisure. Webhook receivers stay a call of their own, `app.
 
 ---
 
+## 🧱 A server without the ValidationFilter
+
+A server generated without `Atc.Rest.MinimalApi` (or with `useValidationFilter: Disabled`) now rejects two requests it
+would otherwise let through or answer without saying why:
+
+| Request | Without these checks | Now |
+|---|---|---|
+| A required query, header or cookie parameter is not sent | the framework's 400, naming no parameter | 400 `ValidationProblemDetails`, `errors.{name}`: `The {name} field is required.` |
+| A JSON body leaves a required property out | reached the handler, the property `null` | 400 (the models carry `[JsonRequired]`); the property is not named |
+
+A server with the ValidationFilter is unchanged for these two: the filter answers both, naming the member.
+
+On every server, a required **cookie** that is not sent is now named by the cookie (`errors.sid`: `The sid field is
+required.`). The ValidationFilter named the header the cookie is bound from (`x-cookie-sid`), which no caller sent.
+
 ## 🧱 C# models (server and client)
 
 **Length limits are `[ApiMinLength]` / `[ApiMaxLength]`.** A `minLength`/`maxLength` or `minItems`/`maxItems` is written with attributes the project generates in `{Project}.Generated`, derived from `MinLength`/`MaxLength` (v2 wrote those directly): validation, its messages and the OpenAPI document are unchanged, and the generated code no longer warns in a trimmed or Native AOT build. *Action:* nothing, unless code compares an attribute's exact type - `attribute is MinLengthAttribute` and `GetCustomAttribute<MinLengthAttribute>()` still find it, `GetType() == typeof(MinLengthAttribute)` does not.
