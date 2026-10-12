@@ -52,7 +52,7 @@ To provide a **production-ready, enterprise-grade** Roslyn source generator that
 | A response that is a model or a file (3.0) | ✅ Done |
 | XML bodies: `xml` keyword mapping, `Accept` negotiation, XML request binding (3.0) | ✅ Done |
 | `application/problem+xml` when `Accept` asks for it (3.0) | ✅ Done |
-| XML validation keys as XML names           | ⏳ Waiting on Atc.Rest.MinimalApi |
+| XML validation keys as XML names (3.0)     | ✅ Done |
 | XML list request bodies (`RequestBodyList<T>`) (3.0) | ✅ Done |
 | Handler scaffolding with assembly scanning | ✅ Done |
 
@@ -418,7 +418,7 @@ If migrating from [atc-rest-api-generator CLI](https://github.com/atc-net/atc-re
 
 The latest release on nuget.org. The list below is what it ships; the 3.0 items are marked.
 
-### 🏷️ Next: 3.0 (on the `feature/error-body-3.0` branch, waiting on `Atc.Rest.MinimalApi` 3.0.0)
+### 🏷️ Next: 3.0 (on the `feature/error-body-3.0` branch, on the released `Atc.Rest.MinimalApi` 3.0.0)
 
 Every change and its fix is on [[Upgrading to v3]]. In short: every error response is an RFC 9457 ProblemDetails on
 every side, `format: date` is `DateOnly`, every status below 400 is handled, request binding is proven end to end
