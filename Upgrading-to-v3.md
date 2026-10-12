@@ -328,8 +328,10 @@ To keep a property non-nullable, list it in `required` or give it a `default` - 
 - **TypedClient bounds.** An error's exception message carries at most 4 KB of its body (v2 read a 10 MB proxy page
   into it). `DownloadedFile.FileName` is the last segment of the name the server sent - `../../evil.txt`,
   `..\..\evil.txt` and `/etc/passwd` give `evil.txt` / `passwd`, `..` gives `null` - so it is safe to write into a
-  folder. The stream readers stop at `StreamReaders.MaxRecordLength` (16 MB; settable) per JSON Text Sequence record or
-  multipart part with an `InvalidDataException`.
+  folder. The stream readers stop at `StreamReaders.MaxRecordLength` (16 MB; settable) with an `InvalidDataException`: per
+  JSON Text Sequence record, multipart part and Server-Sent Event, and per line of a JSON Lines or multipart stream -
+  so a JSON Lines line or an event over 16 MB, which v2 read, needs the limit raised. The TypeScript clients have the same limit as
+  `streamLimits.maxRecordLength` (exported next to `ApiClient`; a `RangeError`), for every framing.
 - **Server-Sent Events survive what a stream carries besides items** (C# and TypeScript clients): an event without
   data and a named event whose data is no JSON (a heartbeat such as `event: ping` / `data: ping`) are skipped - v2 threw
   and the stream died. A `multipart/mixed` stream without a `boundary` is an error; v2 fell back to the generated

@@ -1049,6 +1049,14 @@ for await (const item of api.accounts.listAsyncEnumerableAccounts(undefined, con
 }
 ```
 
+A stream reader takes at most `streamLimits.maxRecordLength` characters (16 MB) of one record - a Server-Sent Event, a JSON Lines line, a JSON Text Sequence record, a JSON array element, a multipart part. A longer one, or a server that never ends one, rejects the iteration with a `RangeError` and cancels the body, so the buffer cannot grow without bound. The limit is exported next to `ApiClient` and can be set:
+
+```typescript
+import { streamLimits } from './client/ApiClient';
+
+streamLimits.maxRecordLength = 64 * 1024 * 1024;
+```
+
 ### 🪝 Streaming hooks (`useXxxStream`)
 
 With `--hooks ReactQuery` (or `Swr`), each streaming operation also gets a dedicated hook backed by `useState` + `useEffect` + `useRef` + `AbortController`:
