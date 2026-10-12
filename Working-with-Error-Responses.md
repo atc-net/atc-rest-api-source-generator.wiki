@@ -406,8 +406,9 @@ from `Error(body)` was read as an empty ProblemDetails.
 
 ### `TypedClient`
 
-- `Throw` style: a non-success status throws `HttpRequestException` whose message contains the status and the
-  **error body** - for every operation, GETs included.
+- `Throw` style: a non-success status throws the generated `ApiException` - an `HttpRequestException` - with the
+  status, the **error body** (`Content`, and in the message), the response's `Headers` and `RetryAfter` - for every
+  operation, GETs included.
 - `Result` style: `EndpointResponse` with `IsSuccess = false` and the raw body in `Content` - for file downloads
   too, whose `ContentObject` is the `DownloadedFile` only on success.
 

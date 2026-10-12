@@ -221,20 +221,42 @@ var client = host.Services.GetRequiredService<ElOverblikThirdPartyApiClient>();
 
 ### ⚠️ Error Handling
 
-A non-success status code throws `HttpRequestException` with the status code and response body in the message (at
-most the first 4 KB of the body, ending in `…` when cut - a proxy's error page does not end up whole in a log):
+A non-success status code throws the generated `ApiException` (in the client's root namespace, `{Project}.Generated`).
+It is an `HttpRequestException`, so a `catch (HttpRequestException)` still catches it, and it carries the response:
+
+| Member | What it is |
+|---|---|
+| `StatusCode` | the response's status (inherited from `HttpRequestException`) |
+| `Content` | the response body as text: at most its first 4 KB, ending in `…` when cut - a proxy's error page does not end up whole in a log |
+| `Headers` | the response's headers, `Content-Type` included; names compare without regard to case |
+| `RetryAfter` | the wait a `Retry-After` header asks for (a 429, a 503): its seconds, or the time left until its date; `null` without one |
+| `Message` | `HTTP {status} ({reason}): {body}`, as before |
 
 ```csharp
 try
 {
 	var result = await client.GetThirdpartyapiApiIsaliveAsync(new());
 }
+catch (ApiException ex) when (ex.StatusCode == HttpStatusCode.TooManyRequests)
+{
+	// An error response: its status, body and headers
+	await Task.Delay(ex.RetryAfter ?? TimeSpan.FromSeconds(1));
+}
+catch (ApiException ex)
+{
+	Console.WriteLine($"{(int?)ex.StatusCode}: {ex.Content} (trace {string.Join(",", ex.Headers.GetValueOrDefault("X-Trace-Id") ?? [])})");
+}
 catch (HttpRequestException ex)
 {
-	// Covers both transport failures and non-2xx responses.
+	// No response at all: the connection failed (the table further down lists these)
 	Console.WriteLine($"Request failed: {ex.Message}");
 }
 ```
+
+The exception has a public constructor, so a test of your own can throw one from a mocked client. A specification with
+a schema of its own named `ApiException` keeps that model; the exception is then named `ApiResponseException`.
+The typed error models (a declared `ProblemDetails`, your own error schema) are read by the `Result` style and by the
+EndpointPerOperation client, not by the exception.
 
 ### 🎁 Returning Results Instead of Throwing (`typedClientResultStyle`)
 
@@ -251,7 +273,7 @@ Exception-based error handling is awkward to unit test: asserting on a 404 means
 
 | Style | Operation returns | Non-success status |
 |-------|-------------------|--------------------|
-| `Throw` *(default)* | `Task<T>` / `Task` | throws `HttpRequestException` |
+| `Throw` *(default)* | `Task<T>` / `Task` | throws `ApiException` (an `HttpRequestException`) with the status, body and headers |
 | `Result` | `Task<EndpointResponse<T>>` / `Task<EndpointResponse>` | reported via `IsSuccess` / `StatusCode` |
 
 The status becomes an ordinary value you can branch on and assert against:
@@ -322,7 +344,7 @@ catch (HttpRequestException ex) when (ex.StatusCode is null)
 }
 ```
 
-A handler that throws a `ValidationException` (FluentValidation or DataAnnotations) answers 400. The clients expose it like any other 400: `IsBadRequest` / `BadRequestContent`, `StatusCode` 400 in the Result style, an `HttpRequestException` with status 400 in the Throw style. The body is the same validation problem the ValidationFilter writes: its failures are in `errors`, keyed through the app's JSON naming policy (`Lines[2].Sku` is `lines[2].sku`), so `BadRequestContent.Errors` names the fields. A DataAnnotations exception without a member name is under the `""` key; a FluentValidation exception built from a message only keeps it in `detail`. A `[JsonPropertyName]` that differs from the naming policy is not followed here, because the middleware does not know the validated type: throw with the wire name in `PropertyName` for such a field.
+A handler that throws a `ValidationException` (FluentValidation or DataAnnotations) answers 400. The clients expose it like any other 400: `IsBadRequest` / `BadRequestContent`, `StatusCode` 400 in the Result style, an `ApiException` with status 400 in the Throw style. The body is the same validation problem the ValidationFilter writes: its failures are in `errors`, keyed through the app's JSON naming policy (`Lines[2].Sku` is `lines[2].sku`), so `BadRequestContent.Errors` names the fields. A DataAnnotations exception without a member name is under the `""` key; a FluentValidation exception built from a message only keeps it in `detail`. A `[JsonPropertyName]` that differs from the naming policy is not followed here, because the middleware does not know the validated type: throw with the wire name in `PropertyName` for such a field.
 
 ### 🌊 Consuming Streaming Responses (`IAsyncEnumerable<T>`)
 
@@ -567,7 +589,7 @@ See [[Working with Resilience]] for spec-driven `x-retry-*` configuration.
 | DI registration     | `AddHttpClient<TClient>()`      | `Add{Namespace}Endpoints()` + named client       |
 | Client resolution   | Typed client                    | Named client via `Constants.HttpClientName`      |
 | Return value        | Payload directly                | Result wrapper with status branches              |
-| Non-success status  | Throws `HttpRequestException`   | `IsOk` / `IsUnauthorized` / … flags              |
+| Non-success status  | Throws `ApiException`           | `IsOk` / `IsUnauthorized` / … flags              |
 | Extra packages      | None                            | `Atc.Rest.Client`                                |
 | Mocking in tests    | Mock `HttpMessageHandler`       | Mock the single endpoint interface               |
 | Best for            | Small surface, few dependencies | Explicit status handling, fine-grained injection |

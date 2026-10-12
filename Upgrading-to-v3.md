@@ -346,6 +346,11 @@ To keep a property non-nullable, list it in `required` or give it a `default` - 
 - **`TypedClient`, `Throw` style:** GET operations no longer use `GetFromJsonAsync`, so the thrown
   `HttpRequestException` now contains the **error body**, like every other method. Code that parsed the old
   message text must be checked.
+- **`TypedClient`, `Throw` style: the exception is the generated `ApiException`** (`{Project}.Generated`), which
+  derives from `HttpRequestException` - nothing to change in a `catch (HttpRequestException)`, and the message is
+  the same. New: `Content` (the body as text), `Headers` and `RetryAfter`, so a 429's `Retry-After` and a
+  correlation header are readable without switching to the `Result` style. Code that compares the exception's
+  exact type (`ex.GetType() == typeof(HttpRequestException)`) must be checked.
 - Talking to a **v2** server with the default `ProblemDetails` format: its 404/409/422 JSON strings end up in
   `Detail` - nothing throws.
 - **String error accessors** (a declared string / text, `PlainText`, `PlainTextOnly`) now give an

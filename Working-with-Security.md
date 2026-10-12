@@ -576,7 +576,7 @@ app.UseStatusCodePages();       // before authentication and the endpoints
 
 | Generation Mode | Error Handling |
 |-----------------|----------------|
-| TypedClient | Throws `HttpRequestException` on 4xx/5xx (the message includes the error body) |
+| TypedClient | Throws `ApiException` (an `HttpRequestException`) on 4xx/5xx: the status, the error body, the headers and a 429's `RetryAfter` |
 | EndpointPerOperation | Depends on `errorResponseFormat` configuration (see below) |
 
 **EndpointPerOperation error types by `errorResponseFormat`:**
