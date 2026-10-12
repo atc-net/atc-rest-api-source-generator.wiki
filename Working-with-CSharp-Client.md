@@ -292,7 +292,9 @@ Both styles describe *responses*. When no response arrives, every generated C# c
 
 | What happened | Exception |
 |---|---|
-| The connection breaks (reset, refused, a body cut off mid-way) | `HttpRequestException` (also `HttpIOException`, a subclass) |
+| The connection breaks (reset, a body cut off mid-way) | `HttpRequestException` (also `HttpIOException`, a subclass) |
+| No server listens on the port (connection refused) | `HttpRequestException` whose `HttpRequestError` is `ConnectionError` |
+| The host name does not resolve | `HttpRequestException` whose `HttpRequestError` is `NameResolutionError` |
 | `HttpClient.Timeout` elapsed (100 s by default) | `TaskCanceledException` whose `InnerException` is a `TimeoutException`; its `CancellationToken` is not yours |
 | The operation's `x-retry-timeout-seconds` / policy timeout elapsed (`AddApiResilience`) | Polly's `TimeoutRejectedException`, after the attempts the policy allows |
 | You cancelled the `CancellationToken` you passed | `OperationCanceledException` (`TaskCanceledException`) with `ex.CancellationToken == yourToken`; the server sees the cancellation |
