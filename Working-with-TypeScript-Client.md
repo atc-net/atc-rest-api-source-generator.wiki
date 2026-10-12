@@ -1015,7 +1015,9 @@ The client's `responseType` union is `'json' | 'blob' | 'text'`. Every generated
 | `text/plain`, `text/csv`, `application/xml` (+ `type: string`) | `'text'` | `string`           |
 | `application/xml` (+ a component model)  | `'json'` with the `xml` option | the model, read by `helpers/xml.ts` - see [[Working with XML]] |
 
-> 💡 **Tip**: The underlying transport branches accordingly — the fetch variant calls `await response.text()`; the axios variant sets `responseType: 'text'`. Both strip the JSON code path so content types like `text/csv` round-trip without being mangled by a JSON parser.
+> 💡 **Tip**: A text operation skips the JSON code path, so content types like `text/csv` round-trip without being mangled by a JSON parser.
+
+**Text in another charset.** Every body the client reads as text - a `text/*` or XML success, a JSON body, an error body - is decoded by the charset its `Content-Type` names (`text/plain; charset=iso-8859-1`, `charset=utf-16le`), and as UTF-8 without one or for a name the runtime does not know. The transports do not do that on their own: fetch's `text()` and `json()`, Node's Axios adapter and Axios' fetch adapter read every body as UTF-8, so a proxy's or an older server's Latin-1 message arrived as `�`. Both clients therefore take the bytes and decode them (`decodeText` in `errors/ApiError.ts`); the Axios client asks every request for `responseType: 'arraybuffer'` to get them.
 
 The Fetch client reads the empty body of a 204, 205 or 304 to its end, so the browser does not report a successful call as a cancelled request.
 

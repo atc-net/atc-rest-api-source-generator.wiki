@@ -227,7 +227,7 @@ It is an `HttpRequestException`, so a `catch (HttpRequestException)` still catch
 | Member | What it is |
 |---|---|
 | `StatusCode` | the response's status (inherited from `HttpRequestException`) |
-| `Content` | the response body as text: at most its first 4 KB, ending in `…` when cut - a proxy's error page does not end up whole in a log |
+| `Content` | the response body as text, in the charset its `Content-Type` names (UTF-8 without one): at most its first 4 KB, ending in `…` when cut - a proxy's error page does not end up whole in a log |
 | `Headers` | the response's headers, `Content-Type` included; names compare without regard to case |
 | `RetryAfter` | the wait a `Retry-After` header asks for (a 429, a 503): its seconds, or the time left until its date; `null` without one |
 | `Message` | `HTTP {status} ({reason}): {body}`, as before |
