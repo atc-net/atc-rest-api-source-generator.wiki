@@ -63,7 +63,7 @@ Pick **`EndpointPerOperation`** when you want to handle each status code explici
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="Atc.Rest.Client" Version="2.5.0" />
+  <PackageReference Include="Atc.Rest.Client" Version="2.6.0" />
 </ItemGroup>
 
 <ItemGroup>
@@ -432,7 +432,7 @@ for (var attempt = 1; attempt <= 3; attempt++)
 }
 ```
 
-The TypedClient does not hand out an event's id: its Throw style returns the items only, and the `StreamingEndpointResponse<T>` of its Result style is built by the generated client, where Atc.Rest.Client's `LastEventId` stays `null`. When a resume matters with that client, make the id a property of the item (as the Showcase's `PriceTick.sequence` is) and send the last one read.
+The TypedClient's Result style returns a `StreamingEndpointResponse<T>` for an event stream with the same `LastEventId` (it reads the stream with Atc.Rest.Client's `ServerSentEventReader`), so the loop above works with it. Its Throw style returns the items only: when a resume matters there, make the id a property of the item (as the Showcase's `PriceTick.sequence` is) and send the last one read.
 
 In a test, build a result without a server: `ListPriceEventsEndpointResult.Ok(items)`, `ListPriceEventsEndpointResult.ServiceUnavailable(problem)`. The example is the Showcase sample's `listPriceEvents` operation (its Live Streams page reads the same prices in all five formats).
 
