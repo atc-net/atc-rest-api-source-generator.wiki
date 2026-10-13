@@ -419,17 +419,17 @@ When `clientName` is omitted, the name is derived from the namespace (or area) a
 
 ### 🧭 Namespace Resolution
 
-The root namespace for generated code resolves through a three-rule precedence chain:
+The root namespace for generated code resolves through a three-rule precedence chain - the same for the server contracts, the handlers and the client, so projects generated from one specification agree without a marker saying so:
 
 | # | Rule                          | Condition                                                          |
 |---|-------------------------------|--------------------------------------------------------------------|
 | 1 | `namespace` in the marker file | Used when set                                                      |
 | 2 | OpenAPI `info.title`           | Used **only** when it is already a valid C# identifier             |
-| 3 | The project name               | Fallback                                                           |
+| 3 | The specification file's name  | Fallback: `PetStore.yaml` is `PetStore`; a name that is no identifier is made one (`billing-api.yaml` is `BillingApi`) |
 
-The **specification file name never influences the namespace** — a file named `api-1.yaml` is not a usable C# identifier and is ignored. Likewise, API versioning comes solely from `info.version`, never from the file name.
+Rule 2 is deliberately strict: titles are used as-is, with no sanitising and no casing changes. A title such as `Eloverblik.Api.ThirdPartyApi` is used directly - so a file named `api-1.yaml` never gets to name anything - while `My API (v2)` falls through to the file name. API versioning comes solely from `info.version`, never from the file name.
 
-Rule 2 is deliberately strict: titles are used as-is, with no sanitising and no casing changes. A title such as `Eloverblik.Api.ThirdPartyApi` is used directly, while `My API (v2)` falls through to the project name.
+A marker `namespace` that is no C# namespace is written as one (`Contoso Api` is `ContosoApi`), and [`ATC_API_GEN022`](Analyzer-Rules#-generation-rules-gen) says which namespace the code is in.
 
 > 💡 **Tip**: If `info.title` already matches the namespace you want, you can omit `namespace` from the marker file entirely and let rule 2 resolve it.
 
