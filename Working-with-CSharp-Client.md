@@ -63,7 +63,7 @@ Pick **`EndpointPerOperation`** when you want to handle each status code explici
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="Atc.Rest.Client" Version="2.3.0" />
+  <PackageReference Include="Atc.Rest.Client" Version="2.4.0" />
 </ItemGroup>
 
 <ItemGroup>
@@ -359,11 +359,50 @@ await foreach (var account in client.ListAsyncEnumerableAccountsAsync(cancellati
 
 Pass a `CancellationToken` to stop enumerating early (for example, a Blazor component's `OnDisposed` token) - the generated method forwards it to the underlying HTTP read so the connection is torn down instead of continuing to buffer.
 
-A stream in one of the wire framings (Server-Sent Events, JSON Lines, JSON Text Sequence, `multipart/mixed`) is read with a limit: a line, an event, a record or a multipart part longer than `StreamReaders.MaxRecordLength` bytes (in the client's `…Generated.Streaming` namespace; 16 MB) ends the enumeration with an `InvalidDataException`, so a server that never ends a line cannot grow the client's memory without bound. Set the property once at startup to change it:
+**TypedClient.** A stream in one of the wire framings (Server-Sent Events, JSON Lines, JSON Text Sequence, `multipart/mixed`) is read with a limit: a line, an event, a record or a multipart part longer than `StreamReaders.MaxRecordLength` bytes (in the client's `…Generated.Streaming` namespace; 16 MB) ends the enumeration with an `InvalidDataException`, so a server that never ends a line cannot grow the client's memory without bound. Set the property once at startup to change it:
 
 ```csharp
 StreamReaders.MaxRecordLength = 64 * 1024 * 1024;
 ```
+
+**EndpointPerOperation.** A streamed operation has a result class like every other operation. It derives from Atc.Rest.Client's `StreamingEndpointResponse<T>`: the items are its `Content`, and an error is typed - `Is{Status}`, `{Status}Content` (the declared model, the `default` model, a `ProblemDetails`), and a property per [declared response header](Working-with-OpenAPI#-response-headers). Dispose the result; it owns the connection.
+
+```csharp
+using var result = await listPricesEndpoint.ExecuteAsync(new ListPricesParameters("ATC"), cancellationToken: cancellationToken);
+
+if (result.IsServiceUnavailable)
+{
+    logger.LogWarning("{Title} - retry after {Seconds} s", result.ServiceUnavailableContent.Title, result.RetryAfterHeader);
+    return;
+}
+
+await foreach (var tick in result.Content!.WithCancellation(cancellationToken))
+{
+    Show(tick);
+}
+```
+
+Atc.Rest.Client (2.4.0) reads the stream in the framing the operation declares - the generated client has no readers of its own:
+
+| Response media type | Framing | What is an item |
+|---|---|---|
+| `application/json` with `x-return-async-enumerable` | JSON array | an element; an empty body is no items |
+| `application/jsonl`, `application/x-ndjson` | JSON Lines | a line; blank lines are skipped |
+| `application/json-seq` | JSON Text Sequence (RFC 7464) | a record |
+| `text/event-stream` | Server-Sent Events | the `data` of an unnamed event (or one named `message`); comments, events without data and other named events (a heartbeat) are read past |
+| `multipart/mixed` | multipart | a part |
+
+One record (a line, an event, a part, an array element) is limited to 16 MiB and an error body to 1 MiB; a longer record ends the enumeration with an `InvalidDataException`, a longer error body is cut. Both are options of the library, one per service collection:
+
+```csharp
+services.Configure<AtcRestClientOptions>(options =>
+{
+    options.MaxStreamRecordLength = 64 * 1024 * 1024;   // int.MaxValue: no limit
+    options.MaxErrorContentLength = 4 * 1024 * 1024;
+});
+```
+
+In a test, build a result without a server: `ListPricesEndpointResult.Ok(items)`, `ListPricesEndpointResult.ServiceUnavailable(problem)`.
 
 ### 📄 Consuming Paginated Responses (`PaginatedResult<T>`)
 

@@ -1055,7 +1055,7 @@ internal static async Task<IResult> Login(
 `FormUrlEncodedContent` with every field as its wire text (a number and a date in the invariant culture, an enum
 by its wire value, a boolean lowercase), the TypeScript clients a `FormData` / `URLSearchParams`. An object field of
 a multipart form is an `application/json` part written as a JSON body is: the typed client through its serializer
-options, the EndpointPerOperation client with Atc.Rest.Client's `WithFormJsonField` (2.3.0), the TypeScript clients
+options, the EndpointPerOperation client with Atc.Rest.Client's `WithFormJsonField`, the TypeScript clients
 as a `Blob` with the API's property names:
 
 ```csharp
