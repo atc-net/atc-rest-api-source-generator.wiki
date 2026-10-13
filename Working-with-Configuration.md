@@ -53,7 +53,8 @@ This is what `options create` writes:
   "general": {
     "validateSpecificationStrategy": "Strict",
     "includeDeprecated": false,
-    "removeNamespaceGroupSeparatorInGlobalUsings": false
+    "removeNamespaceGroupSeparatorInGlobalUsings": false,
+    "overlays": []
   },
   "scaffolding": {
     "projectStructure": "ThreeProjects",
@@ -168,6 +169,7 @@ always wins over the file.
 | `validateSpecificationStrategy` | enum | `Strict` | `--no-strict` (sets `Standard`) | `None` (no checks), `Standard` (the OpenAPI parser's errors and structural checks), `Strict` (also the ATC rules: naming, security, schemas, operations) |
 | `includeDeprecated` | bool | `false` | `--include-deprecated` | Generate deprecated operations and schemas |
 | `removeNamespaceGroupSeparatorInGlobalUsings` | bool | `false` | – | Remove the blank lines between namespace groups in `GlobalUsings.cs` |
+| `overlays` | string[] | none | `--overlay` (adds to them) | [OpenAPI Overlay](Working-with-Overlays) files applied to the specification first, in the order listed and before the `--overlay` files of the command line. Paths are relative to the options file; a file that is not there stops the command. `generate server` and `generate client` copy them into the project and list them in the markers, as for `--overlay` |
 
 ### 🏗️ Scaffolding Section (`generate server`, `generate client`)
 
