@@ -382,14 +382,14 @@ await foreach (var tick in result.Content!.WithCancellation(cancellationToken))
 }
 ```
 
-Atc.Rest.Client (2.4.0) reads the stream in the framing the operation declares - the generated client has no readers of its own:
+Atc.Rest.Client (2.4.0) reads the stream in the framing the operation declares - the generated client has no readers of its own. The TypedClient's generated readers and the TypeScript clients follow the same rules:
 
 | Response media type | Framing | What is an item |
 |---|---|---|
 | `application/json` with `x-return-async-enumerable` | JSON array | an element; an empty body is no items |
 | `application/jsonl`, `application/x-ndjson` | JSON Lines | a line; blank lines are skipped |
 | `application/json-seq` | JSON Text Sequence (RFC 7464) | a record |
-| `text/event-stream` | Server-Sent Events | the `data` of an unnamed event (or one named `message`); comments, events without data and other named events (a heartbeat) are read past |
+| `text/event-stream` | Server-Sent Events | the `data` of an unnamed event (or one named `message`) and of the events the operation names with `x-sse-item-events`; comments, events without data and other named events (a heartbeat) are read past |
 | `multipart/mixed` | multipart | a part |
 
 One record (a line, an event, a part, an array element) is limited to 16 MiB and an error body to 1 MiB; a longer record ends the enumeration with an `InvalidDataException`, a longer error body is cut. Both are options of the library, one per service collection:

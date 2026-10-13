@@ -350,8 +350,20 @@ To keep a property non-nullable, list it in `required` or give it a `default` - 
   of `b`). A pretty-printed record or part of many lines is checked for completeness as it arrives instead of being
   read again at every line.
 - **Server-Sent Events survive what a stream carries besides items** (C# and TypeScript clients): an event without
-  data and a named event whose data is no JSON (a heartbeat such as `event: ping` / `data: ping`) are skipped - v2 threw
-  and the stream died. A `multipart/mixed` stream without a `boundary` is an error; v2 fell back to the generated
+  data and a named event (a heartbeat such as `event: ping`, with or without JSON data) are read past - v2 threw on
+  `data: ping` and the stream died, and read a heartbeat with JSON data as an item with default values. The item
+  event is the unnamed one (and `message`), as for a browser's `EventSource.onmessage`; an API whose items are named
+  events names them with `x-sse-item-events: [update]` on the operation. The TypedClient parses the events itself:
+  `System.Net.ServerSentEvents` reports the event after a named event without data under that event's name.
+- **A streamed JSON array without a body is no items** (TypedClient; the EndpointPerOperation client by
+  Atc.Rest.Client): a 204, or a 200 with nothing in it, threw a `JsonException` from the enumeration. The TypedClient
+  reads every streamed operation through its `StreamReaders` now, so that file is generated for a specification
+  whose only streams are JSON arrays as well.
+- **A multipart part without headers is read** (TypeScript clients): a part that goes straight from its boundary to
+  the blank line and the JSON was dropped.
+- **`ATC_API_OPR008` knows a stream.** A streamed response is a sequence of its schema: `listPriceEvents` answering
+  `text/event-stream` with one `PriceTick` at a time was reported as "pluralized but response is a single item".
+  The singular name of such an operation is `ATC_API_OPR009` now. A `multipart/mixed` stream without a `boundary` is an error; v2 fell back to the generated
   server's boundary, so a foreign server's stream ended empty, silently. See
   [What the clients read from an event stream](Working-with-OpenAPI#-return-200---iasyncenumerable-streaming).
 - **The C# clients dispose the responses they read.** The `TypedClient` methods that buffer an answer left the

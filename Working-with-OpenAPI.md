@@ -409,13 +409,28 @@ public interface IListAccountsAsAsyncEnumerableHandler
 >           $ref: '#/components/schemas/OrderStatusUpdate'
 > ```
 >
-> 📡 **What the clients read from an event stream.** Every event with data is an item, named (`event: update`) or not.
-> Skipped: comments (`: keep-alive`), events without data, and a *named* event whose data is no JSON (a heartbeat such
-> as `event: ping` / `data: ping`). An unnamed event that is no JSON fails the stream - it is the item event. A named
-> control frame whose data *is* JSON (`event: error` with `{"message":"…"}`) is read as an item, since the
-> specification has no way to say which event names carry the items. `Last-Event-ID` is not sent on a reconnect. A
-> `multipart/mixed` stream whose `Content-Type` names no `boundary` is an error (C#: `InvalidDataException`), not an
-> empty stream.
+> 📡 **What the clients read from an event stream.** The item event is the unnamed one (and `message`, which is the
+> same by the standard) - what a browser's `EventSource.onmessage` receives. Read past: comments (`: keep-alive`),
+> events without data, and every other *named* event (a heartbeat such as `event: ping`, a control frame such as
+> `event: error` with `{"message":"…"}`). An item event whose data is no JSON fails the stream. When an API sends its
+> items as named events, name them with `x-sse-item-events` on the operation; those are items too, by their exact
+> name:
+>
+> ```yaml
+> get:
+>   operationId: listOrderUpdates
+>   x-sse-item-events: [update]        # one name, or a list
+>   responses:
+>     '200':
+>       description: Events
+>       content:
+>         text/event-stream:
+>           schema:
+>             $ref: '#/components/schemas/OrderStatusUpdate'
+> ```
+>
+> `Last-Event-ID` is not sent on a reconnect. A `multipart/mixed` stream whose `Content-Type` names no `boundary` is
+> an error (C#: `InvalidDataException`), not an empty stream; a part needs no headers of its own.
 
 ### 📝 Return 200 - Plain Text / CSV / XML
 
@@ -1951,6 +1966,7 @@ The generator supports custom `x-*` OpenAPI extensions for fine-grained control:
 | `x-operation-response-cardinality` | Operation | `single` \| `array` | Asserts response cardinality for [[ATC_API_OPR008 / OPR009\|Analyzer Rules]] on a `GET` or `QUERY`. Overrides the name-based heuristic when the operationId is ambiguous (e.g. `getTotalDownloads` — plural-looking but aggregate). Absent = heuristic fallback. Has no effect on write methods, which those rules no longer check |
 | `x-implements` | Schema | `string` or `string[]` | Adds interface implementations to generated records (e.g., `x-implements: ISerializable`) |
 | `x-return-async-enumerable` | Operation | `boolean` | Streams the response's items as `IAsyncEnumerable<T>` (see [IAsyncEnumerable Streaming](#-return-200---iasyncenumerable-streaming)) |
+| `x-sse-item-events` | Operation | `string` or `string[]` | The names of the Server-Sent Events that carry an item of a streamed response, besides the unnamed event. Every other named event is read past (see [IAsyncEnumerable Streaming](#-return-200---iasyncenumerable-streaming)) |
 | `x-return-stream` | Operation | `boolean` | A file download that the EndpointPerOperation client returns as an open stream instead of bytes (see [[Working with Files]]) |
 | `x-retry-*` | Document, Path, Operation | various | Configures retry/resilience policies (see [[Working with Resilience]]) |
 | `x-ratelimit-*` | Document, Path, Operation | various | Configures rate limiting policies (see [[Working with Rate Limiting]]) |
