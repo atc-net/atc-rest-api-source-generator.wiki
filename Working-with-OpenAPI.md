@@ -841,6 +841,53 @@ Use for operations that succeed but have nothing to return.
 
 ---
 
+### 📨 Response headers
+
+The headers a response declares are parameters of that response's factory: optional, typed, and after the parameters the factory already has.
+
+```yaml
+responses:
+  '200':
+    description: The summary
+    headers:
+      ETag:
+        schema: { type: string }
+      X-Rate-Limit:
+        schema: { type: integer, format: int32 }
+      Last-Modified:
+        schema: { type: string, format: date-time }
+    content:
+      application/json:
+        schema: { $ref: '#/components/schemas/Summary' }
+  '304':
+    description: Not modified
+    headers:
+      ETag:
+        schema: { type: string }
+```
+
+```csharp
+return GetSummaryResult.Ok(summary, eTag: etag, xRateLimit: 5000, lastModified: document.ChangedAt);
+// ...
+return GetSummaryResult.NotModified(eTag: etag);
+```
+
+| Header schema | Parameter | Written as |
+|---------------|-----------|------------|
+| `string` (and anything not listed here) | `string?` | the text |
+| `integer` / `int64` | `int?` / `long?` | invariant digits |
+| `number` | `double?` | invariant, round-trip |
+| `boolean` | `bool?` | `true` / `false` |
+| `string`, `date-time` | `DateTimeOffset?` | RFC 3339 - or the HTTP date (`Tue, 13 Oct 2026 06:30:00 GMT`) for `Date`, `Expires`, `Last-Modified`, `Retry-After` and `Sunset` |
+| `string`, `date` | `DateOnly?` | `yyyy-MM-dd` |
+| `string`, `uuid` | `Guid?` | the usual 36 characters |
+| `array` of the above | `IEnumerable<T>?` | the values joined by commas |
+
+- **Every header parameter is optional, also for a header the specification marks `required`.** A header that is not given is not written - a middleware may write it (a rate limiter, API versioning) - and the factory then returns the result it always did. A call that compiled before still compiles and means the same.
+- **The name** is the header's in camel case (`X-Rate-Limit` is `xRateLimit`, `ETag` is `eTag`); one that is taken by another parameter of the factory gets `Header` appended (`messageHeader`).
+- **Not a parameter:** `Content-Type` and `Content-Length` (the body's own), and a header the factory already writes from a parameter it has (`Location` of a 201, 202 or redirect; `Retry-After` of a 429).
+- **A HEAD** has only its headers to answer with: `ProbeThingResult.Ok(eTag: etag)`.
+
 ## 📁 File Operations
 
 ### ⬆️ File Uploads
