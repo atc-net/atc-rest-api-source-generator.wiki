@@ -340,6 +340,12 @@ To keep a property non-nullable, list it in `required` or give it a `default` - 
   JSON Text Sequence record, multipart part and Server-Sent Event, and per line of a JSON Lines or multipart stream -
   so a JSON Lines line or an event over 16 MB, which v2 read, needs the limit raised. The TypeScript clients have the same limit as
   `streamLimits.maxRecordLength` (exported next to `ApiClient`; a `RangeError`), for every framing.
+- **The C# stream readers on what stands between records.** The limit of a `multipart/mixed` part is in bytes, as
+  for every other framing (it was in characters). Whitespace between two records is no record: a line of spaces in a
+  JSON Lines stream and a second line feed between two JSON Text Sequence records ended the enumeration with a
+  `JsonException`. A multipart boundary line is the boundary and nothing else (`--b--x` is not the closing boundary
+  of `b`). A pretty-printed record or part of many lines is checked for completeness as it arrives instead of being
+  read again at every line.
 - **Server-Sent Events survive what a stream carries besides items** (C# and TypeScript clients): an event without
   data and a named event whose data is no JSON (a heartbeat such as `event: ping` / `data: ping`) are skipped - v2 threw
   and the stream died. A `multipart/mixed` stream without a `boundary` is an error; v2 fell back to the generated

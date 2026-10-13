@@ -359,7 +359,7 @@ await foreach (var account in client.ListAsyncEnumerableAccountsAsync(cancellati
 
 Pass a `CancellationToken` to stop enumerating early (for example, a Blazor component's `OnDisposed` token) - the generated method forwards it to the underlying HTTP read so the connection is torn down instead of continuing to buffer.
 
-A stream in one of the wire framings (Server-Sent Events, JSON Lines, JSON Text Sequence, `multipart/mixed`) is read with a limit: a line, an event or a record longer than `StreamReaders.MaxRecordLength` (in the client's `…Generated.Streaming` namespace; 16 MB) ends the enumeration with an `InvalidDataException`, so a server that never ends a line cannot grow the client's memory without bound. Set the property once at startup to change it:
+A stream in one of the wire framings (Server-Sent Events, JSON Lines, JSON Text Sequence, `multipart/mixed`) is read with a limit: a line, an event, a record or a multipart part longer than `StreamReaders.MaxRecordLength` bytes (in the client's `…Generated.Streaming` namespace; 16 MB) ends the enumeration with an `InvalidDataException`, so a server that never ends a line cannot grow the client's memory without bound. Set the property once at startup to change it:
 
 ```csharp
 StreamReaders.MaxRecordLength = 64 * 1024 * 1024;
