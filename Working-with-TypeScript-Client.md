@@ -1057,6 +1057,30 @@ import { streamLimits } from './client/ApiClient';
 streamLimits.maxRecordLength = 64 * 1024 * 1024;
 ```
 
+An operation that streams Server-Sent Events takes one more argument, `onEvent`: it is called for every event that is yielded as an item, before it is yielded, with the id of the last event read (`lastEventId` - the event's own or an earlier one's), the event's name and the retry time the server asked for. The id is what a caller sends as `Last-Event-ID` to continue a stream that dropped - the client does not reconnect by itself:
+
+```typescript
+let lastEventId: string | undefined;
+for (let attempt = 1; attempt <= 3; attempt++) {
+  let seen = lastEventId;
+  try {
+    const prices = api.streams.listPriceEvents(
+      { count: 12, dropAfter: 5 },
+      lastEventId === undefined ? undefined : { 'Last-Event-ID': lastEventId },
+      signal,
+      (event) => { seen = event.lastEventId; },
+    );
+    for await (const tick of prices) show(tick);
+    break; // the server ended the stream
+  } catch (e) {
+    if (!seen || seen === lastEventId) throw e;
+    lastEventId = seen; // the connection dropped: go on after the last event that was read
+  }
+}
+```
+
+The stream hooks (`useXxxStream`) give the items only; for a resume, call the client method as above.
+
 ### 🪝 Streaming hooks (`useXxxStream`)
 
 With `--hooks ReactQuery` (or `Swr`), each streaming operation also gets a dedicated hook backed by `useState` + `useEffect` + `useRef` + `AbortController`:

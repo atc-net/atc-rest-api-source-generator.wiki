@@ -402,16 +402,18 @@ services.Configure<AtcRestClientOptions>(options =>
 });
 ```
 
-**Resuming an event stream.** The result of a Server-Sent Events operation has `LastEventId`: the `id:` of the last event read so far (it follows the enumeration, and a heartbeat with an id advances it too). Nothing reconnects by itself - when a stream drops, call the operation again and send that id as `Last-Event-ID`, a header parameter the operation declares like any other:
+**Resuming an event stream.** The result of a Server-Sent Events operation has `LastEventId`: the `id:` of the last event read so far (it follows the enumeration, and a heartbeat with an id advances it too). Nothing reconnects by itself - when a stream drops, call the operation again and send that id as `Last-Event-ID`, a header parameter the operation declares like any other. The Showcase's Live Streams page does exactly this (its API drops the stream after five events on request):
 
 ```csharp
 string? lastEventId = null;
-while (!cancellationToken.IsCancellationRequested)
+for (var attempt = 1; attempt <= 3; attempt++)
 {
-    using var result = await listPriceEventsEndpoint.ExecuteAsync(new ListPriceEventsParameters(count, closed, lastEventId), cancellationToken: cancellationToken);
+    using var result = await listPriceEventsEndpoint.ExecuteAsync(
+        new ListPriceEventsParameters(Count: 12, Closed: false, DropAfter: 5, LastEventId: lastEventId),
+        cancellationToken: cancellationToken);
     if (!result.IsOk)
     {
-        break;
+        return;
     }
 
     try
@@ -421,16 +423,16 @@ while (!cancellationToken.IsCancellationRequested)
             Show(tick);
         }
 
-        break;   // the server ended the stream
+        return;   // the server ended the stream
     }
-    catch (HttpRequestException)
+    catch (Exception) when (result.LastEventId is { Length: > 0 } id && id != lastEventId)
     {
-        lastEventId = result.LastEventId;   // the connection dropped: continue after the last event
+        lastEventId = id;   // the connection dropped: go on after the last event that was read
     }
 }
 ```
 
-(The example assumes the specification declares the `Last-Event-ID` header parameter and the server writes event ids; the generated server's own event writer writes none. The TypedClient and the TypeScript clients do not hand out the id.)
+The TypedClient does not hand out an event's id: its Throw style returns the items only, and the `StreamingEndpointResponse<T>` of its Result style is built by the generated client, where Atc.Rest.Client's `LastEventId` stays `null`. When a resume matters with that client, make the id a property of the item (as the Showcase's `PriceTick.sequence` is) and send the last one read.
 
 In a test, build a result without a server: `ListPriceEventsEndpointResult.Ok(items)`, `ListPriceEventsEndpointResult.ServiceUnavailable(problem)`. The example is the Showcase sample's `listPriceEvents` operation (its Live Streams page reads the same prices in all five formats).
 

@@ -429,7 +429,19 @@ public interface IListAccountsAsAsyncEnumerableHandler
 >             $ref: '#/components/schemas/OrderStatusUpdate'
 > ```
 >
-> `Last-Event-ID` is not sent on a reconnect. A `multipart/mixed` stream whose `Content-Type` names no `boundary` is
+> ✍️ **What the server writes.** A handler of an event-stream operation returns the items, and each is one event:
+> `{Operation}Result.Ok(items)`. To set what an event says besides its data - the id a client sends back as
+> `Last-Event-ID`, a name, the retry time - return the events themselves: the result has a second factory that takes
+> `IAsyncEnumerable<SseItem<T>>` (`System.Net.ServerSentEvents`).
+>
+> ```csharp
+> yield return new SseItem<PriceTick>(tick) { EventId = tick.Sequence.ToString(CultureInfo.InvariantCulture) };
+> ```
+>
+> No client reconnects by itself. The EndpointPerOperation client hands out the id of the last event read
+> (`result.LastEventId`) and the TypeScript clients tell it per item (`onEvent`), so a caller whose stream dropped
+> calls the operation again with it as the `Last-Event-ID` header - declare that header parameter on the operation;
+> see [Resuming an event stream](Working-with-CSharp-Client#-consuming-streaming-responses-iasyncenumerablet). A `multipart/mixed` stream whose `Content-Type` names no `boundary` is
 > an error (C#: `InvalidDataException`), not an empty stream; a part needs no headers of its own.
 
 ### 📝 Return 200 - Plain Text / CSV / XML

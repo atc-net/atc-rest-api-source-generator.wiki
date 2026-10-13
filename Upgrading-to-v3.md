@@ -355,6 +355,7 @@ To keep a property non-nullable, list it in `required` or give it a `default` - 
   event is the unnamed one (and `message`), as for a browser's `EventSource.onmessage`; an API whose items are named
   events names them with `x-sse-item-events: [update]` on the operation. The TypedClient parses the events itself:
   `System.Net.ServerSentEvents` reports the event after a named event without data under that event's name.
+- **An event stream can be resumed.** The server result of a Server-Sent Events operation has a second `Ok` that takes `IAsyncEnumerable<SseItem<T>>`, so a handler sets an event's id, name and retry time. The EndpointPerOperation result has `LastEventId` (Atc.Rest.Client 2.5.0), and a TypeScript client method of an event stream takes `onEvent` as its last argument. Additive: `Ok(items)` and the calls that exist are unchanged. A hand-written implementation of `I{Operation}EndpointResult` for an event stream needs the `LastEventId` member.
 - **A streamed JSON array without a body is no items** (TypedClient; the EndpointPerOperation client by
   Atc.Rest.Client): a 204, or a 200 with nothing in it, threw a `JsonException` from the enumeration. The TypedClient
   reads every streamed operation through its `StreamReaders` now, so that file is generated for a specification
