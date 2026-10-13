@@ -368,7 +368,7 @@ StreamReaders.MaxRecordLength = 64 * 1024 * 1024;
 **EndpointPerOperation.** A streamed operation has a result class like every other operation. It derives from Atc.Rest.Client's `StreamingEndpointResponse<T>`: the items are its `Content`, and an error is typed - `Is{Status}`, `{Status}Content` (the declared model, the `default` model, a `ProblemDetails`), and a property per [declared response header](Working-with-OpenAPI#-response-headers). Dispose the result; it owns the connection.
 
 ```csharp
-using var result = await listPricesEndpoint.ExecuteAsync(new ListPricesParameters("ATC"), cancellationToken: cancellationToken);
+using var result = await listPriceEventsEndpoint.ExecuteAsync(new ListPriceEventsParameters(count, closed), cancellationToken: cancellationToken);
 
 if (result.IsServiceUnavailable)
 {
@@ -402,7 +402,7 @@ services.Configure<AtcRestClientOptions>(options =>
 });
 ```
 
-In a test, build a result without a server: `ListPricesEndpointResult.Ok(items)`, `ListPricesEndpointResult.ServiceUnavailable(problem)`.
+In a test, build a result without a server: `ListPriceEventsEndpointResult.Ok(items)`, `ListPriceEventsEndpointResult.ServiceUnavailable(problem)`. The example is the Showcase sample's `listPriceEvents` operation (its Live Streams page reads the same prices in all five formats).
 
 ### 📄 Consuming Paginated Responses (`PaginatedResult<T>`)
 
