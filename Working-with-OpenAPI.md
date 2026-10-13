@@ -888,6 +888,17 @@ return GetSummaryResult.NotModified(eTag: etag);
 - **Not a parameter:** `Content-Type` and `Content-Length` (the body's own), and a header the factory already writes from a parameter it has (`Location` of a 201, 202 or redirect; `Retry-After` of a 429).
 - **A HEAD** has only its headers to answer with: `ProbeThingResult.Ok(eTag: etag)`.
 
+**Reading them in a client.** The EndpointPerOperation client's result has a typed property per header the operation's responses declare, named after the header with `Header` appended:
+
+```csharp
+var result = await getSummary.ExecuteAsync(new GetSummaryParameters(id, IfNoneMatch: etag));
+var current = result.ETagHeader;            // string?
+var left = result.XRateLimitHeader;         // int?
+var changed = result.LastModifiedHeader;    // DateTimeOffset?
+```
+
+A header that is absent, or is not what the specification says (`X-Rate-Limit: soon`), is `null` - reading a header never throws - and the name is matched whatever its casing. The same header declared with different types on two responses is a `string?`. The typed client (`EndpointResponse<T>`) and the TypeScript clients (`result.response.headers`) give the headers as the response has them.
+
 ## 📁 File Operations
 
 ### ⬆️ File Uploads
