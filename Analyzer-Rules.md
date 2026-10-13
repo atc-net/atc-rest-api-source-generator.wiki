@@ -30,6 +30,7 @@ All rule IDs follow the pattern: `ATC_API_[CAT][NNN]`
 | 📡 Streaming    | STREAM | Streaming feature support diagnostics        |
 | 🕳️ Version      | VER    | Constructs that change meaning between OpenAPI versions |
 | 🔔 Webhooks     | WBH    | Webhook operations (OpenAPI 3.1 `webhooks:`)  |
+| 🧊 Native AOT   | AOT    | What a project that aims at trimming or Native AOT must know |
 
 ---
 
@@ -81,6 +82,17 @@ Rules related to required package and assembly references.
 | ATC_API_DEP009 | ⚠️ Warning | healthChecks config conflicts with health paths in OpenAPI spec | Remove health paths from spec or disable healthChecks |
 | ATC_API_DEP010 | ℹ️ Info    | healthChecks enabled — structured JSON responses available | `Atc.Rest.HealthChecks` (recommended)           |
 | ATC_API_DEP011 | ❌ Error   | EndpointPerOperation client references an Atc.Rest.Client older than 2.3.0 | `Atc.Rest.Client` 2.3.0 or later              |
+
+---
+
+## 🧊 Native AOT Rules (AOT)
+
+Reported by the server generator when the project turns the Request Delegate Generator on - `EnableRequestDelegateGenerator`, which `PublishAot` sets. A project that does not is told nothing.
+
+| Rule ID        | Severity   | Description |
+|----------------|------------|-------------|
+| ATC_API_AOT001 | ⚠️ Warning | The Request Delegate Generator does not see the endpoints this generator emits - one source generator's output is not another's input - so they are bound by reflection at run time (`RequestDelegateFactory`), which trimming and Native AOT do not support. The build's trim and AOT analysis does not report it: this warning is the only sign. A Native AOT server is not supported yet (the C# clients are) |
+| ATC_API_AOT002 | ⚠️ Warning | The root namespace's first segment is a name found from inside `Microsoft.AspNetCore.Http.Generated` before the global namespace: a public type of `Microsoft.AspNetCore.Http` (`HttpMethods`, `Results`, `TypedResults`, `StatusCodes`, `HttpContext`, ...) or a namespace of `Microsoft.AspNetCore` or `Microsoft` (`Routing`, `Builder`, `Extensions`, ...). The Request Delegate Generator writes an `[AsParameters]` type without `global::` there, so its generated code does not compile (`CS0426`) for an endpoint with parameters whose types are in such a namespace. Give the project another root namespace - the marker's `namespace`, or the name of the specification file |
 
 ---
 
