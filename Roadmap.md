@@ -390,7 +390,7 @@ public interface IGeneratorPlugin
 | 🖥️ Server features     | 60/60       | 100%       |
 | 📱 Client features     | 27/27       | 100%       |
 | 🟦 TypeScript client (core + variants + hooks + DX) | 60/60 | 100%       |
-| ✅ Validation rules    | 150/150     | 100%       |
+| ✅ Validation rules    | 157/157     | 100%       |
 | 🗄️ Caching features    | 20/20       | 100%       |
 | 📜 OpenAPI 3.0 support | ~95%        | ~95%       |
 | 📜 OpenAPI 3.1 support | ~80%        | ~80%       |
@@ -497,8 +497,6 @@ Want to help implement a feature?
 
 ### 🌱 Good First Issues
 
-- Add array URL encoding support in TypedClient mode
-- Implement OpenAPI 3.1 nullable type arrays
 - Add request/response logging support
 - Vue 3 composables (`--hooks VueQuery`) — mirror the React Query hook extractor against `@tanstack/vue-query`
 
