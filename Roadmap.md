@@ -272,8 +272,9 @@ To provide a **production-ready, enterprise-grade** Roslyn source generator that
 
 **⚠️ OpenAPI 3.1 specific features not yet supported:**
 
-- `$ref` with sibling properties
-- JSON Schema 2020-12
+- JSON Schema 2020-12 keywords the generators do not read: `$dynamicRef` is an error (`ATC_API_SCH027`), `unevaluatedProperties` is reported (`ATC_API_SCH017`)
+
+A `$ref` with siblings is supported for what a property says about itself: its `description`, `deprecated` and `default` are the referencing property's own (`ATC_API_SCH015` names them); other siblings are not read.
 
 OpenAPI 3.1 `webhooks:` root element and operation-level `callbacks:` are supported (the latter emits typed TypeScript payload aliases under `webhooks/Webhooks.ts`).
 

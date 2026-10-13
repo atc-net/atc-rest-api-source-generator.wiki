@@ -201,7 +201,7 @@ Rules validating schema definitions in OpenAPI specifications.
 | ATC_API_SCH012 | ❌ Error   | Missing key/name for object property                             |
 | ATC_API_SCH013 | ❌ Error   | Schema reference does not exist in components.schemas            |
 | ATC_API_SCH014 | ⚠️ Warning | Multiple non-null types in type array (OpenAPI 3.1)              |
-| ATC_API_SCH015 | ⚠️ Warning | `$ref` with sibling properties detected (OpenAPI 3.1)            |
+| ATC_API_SCH015 | ℹ️ Info    | `$ref` with sibling properties (OpenAPI 3.1): the `description`, `deprecated` and `default` next to a `$ref` are the referencing property's own and are generated for it |
 | ATC_API_SCH016 | ℹ️ Info    | Schema uses `const` value (JSON Schema 2020-12) — value is noted but not enforced at runtime |
 | ATC_API_SCH017 | ℹ️ Info    | Schema uses `unevaluatedProperties: false` (JSON Schema 2020-12) — silently ignored |
 | ATC_API_SCH018 | ❌ Error   | Two or more distinct schema names sanitize to the same C# identifier, compared without case (`User` and `user`, `Foo-Bar` and `Foo_Bar`): they would be one type with one file name. Every strategy, `None` included |
