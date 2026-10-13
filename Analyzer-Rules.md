@@ -82,7 +82,7 @@ Rules related to required package and assembly references.
 | ATC_API_DEP008 | ⚠️ Warning | injectLogger enabled but logging abstractions not available | `Microsoft.Extensions.Logging.Abstractions` (part of `Microsoft.AspNetCore.App`) |
 | ATC_API_DEP009 | ⚠️ Warning | healthChecks config conflicts with health paths in OpenAPI spec | Remove health paths from spec or disable healthChecks |
 | ATC_API_DEP010 | ℹ️ Info    | healthChecks enabled — structured JSON responses available | `Atc.Rest.HealthChecks` (recommended)           |
-| ATC_API_DEP011 | ❌ Error   | EndpointPerOperation client references an Atc.Rest.Client older than 2.4.0 | `Atc.Rest.Client` 2.4.0 or later              |
+| ATC_API_DEP011 | ❌ Error   | EndpointPerOperation client references an Atc.Rest.Client older than 2.5.0 | `Atc.Rest.Client` 2.5.0 or later              |
 
 ---
 

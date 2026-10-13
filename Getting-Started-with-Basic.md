@@ -23,7 +23,7 @@ Some features require additional ATC packages:
 <!-- Add to .csproj if using EndpointPerOperation mode or file uploads -->
 <ItemGroup>
   <PackageReference Include="Atc" Version="3.*" />
-  <PackageReference Include="Atc.Rest.Client" Version="2.4.0" />
+  <PackageReference Include="Atc.Rest.Client" Version="2.5.0" />
 </ItemGroup>
 ```
 

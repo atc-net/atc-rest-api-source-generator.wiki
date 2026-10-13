@@ -63,7 +63,7 @@ Pick **`EndpointPerOperation`** when you want to handle each status code explici
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="Atc.Rest.Client" Version="2.4.0" />
+  <PackageReference Include="Atc.Rest.Client" Version="2.5.0" />
 </ItemGroup>
 
 <ItemGroup>
@@ -382,7 +382,7 @@ await foreach (var tick in result.Content!.WithCancellation(cancellationToken))
 }
 ```
 
-Atc.Rest.Client (2.4.0) reads the stream in the framing the operation declares - the generated client has no readers of its own. The TypedClient's generated readers and the TypeScript clients follow the same rules:
+Atc.Rest.Client reads the stream in the framing the operation declares - the generated client has no readers of its own. The TypedClient's generated readers and the TypeScript clients follow the same rules:
 
 | Response media type | Framing | What is an item |
 |---|---|---|
@@ -401,6 +401,36 @@ services.Configure<AtcRestClientOptions>(options =>
     options.MaxErrorContentLength = 4 * 1024 * 1024;
 });
 ```
+
+**Resuming an event stream.** The result of a Server-Sent Events operation has `LastEventId`: the `id:` of the last event read so far (it follows the enumeration, and a heartbeat with an id advances it too). Nothing reconnects by itself - when a stream drops, call the operation again and send that id as `Last-Event-ID`, a header parameter the operation declares like any other:
+
+```csharp
+string? lastEventId = null;
+while (!cancellationToken.IsCancellationRequested)
+{
+    using var result = await listPriceEventsEndpoint.ExecuteAsync(new ListPriceEventsParameters(count, closed, lastEventId), cancellationToken: cancellationToken);
+    if (!result.IsOk)
+    {
+        break;
+    }
+
+    try
+    {
+        await foreach (var tick in result.Content!.WithCancellation(cancellationToken))
+        {
+            Show(tick);
+        }
+
+        break;   // the server ended the stream
+    }
+    catch (HttpRequestException)
+    {
+        lastEventId = result.LastEventId;   // the connection dropped: continue after the last event
+    }
+}
+```
+
+(The example assumes the specification declares the `Last-Event-ID` header parameter and the server writes event ids; the generated server's own event writer writes none. The TypedClient and the TypeScript clients do not hand out the id.)
 
 In a test, build a result without a server: `ListPriceEventsEndpointResult.Ok(items)`, `ListPriceEventsEndpointResult.ServiceUnavailable(problem)`. The example is the Showcase sample's `listPriceEvents` operation (its Live Streams page reads the same prices in all five formats).
 
