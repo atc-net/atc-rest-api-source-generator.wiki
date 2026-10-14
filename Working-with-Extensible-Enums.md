@@ -331,7 +331,10 @@ Extensible enums are on by default. To get C# enums (and closed TypeScript union
 ```
 
 With the setting off, the generated code is exactly what v3 generates for enums without this feature, including
-`ToWireValue()`.
+`ToWireValue()`. A value the client does not know then fails the **whole response** with a `JsonException` (the
+EndpointPerOperation client: `RestClientDeserializationException`), not just the property - also the C# member name a
+server built on 2.x writes (`Rtsp` for `rtsp`). For a server still on 2.x, add `"readEnumMemberNames": true`: the
+member name is then read as its value, in either kind of enum.
 
 > 💡 The setting belongs to the project that **generates** the client. If you publish a client as a NuGet package,
 > your choice applies to every application that uses it - turning it off means a value you add later breaks all of

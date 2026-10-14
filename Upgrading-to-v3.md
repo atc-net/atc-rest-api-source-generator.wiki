@@ -83,6 +83,10 @@ components:
         instance: { type: string }
 ```
 
+An EndpointPerOperation client from the same specification uses its own `ProblemDetails` for it and says nothing:
+the schema is RFC 9457's shape, which the client's type holds. `ATC_API_SCH021` warns only when the schema has a
+property that type drops (`code`, `traceId`) or a field of another type.
+
 **Handler unit tests.** What `result.Result` holds changed, so a test that asserts the concrete framework type
 (`BeOfType<NotFound<string>>()`, `Conflict<string>`, `BadRequest<Error>`) fails:
 
@@ -110,6 +114,8 @@ Additive changes, source compatible:
 - `Error(T error)` became `Error(T error, int statusCode = 500)`; `Error(string? message = null, int statusCode = 500)`.
 - `Unauthorized(string? message = null)` and `Forbidden(string? message = null)` take an optional message.
 - A declared `ProblemDetails` adds an `X(ProblemDetails problem)` overload next to `X(string? message = null)`; `X(null)` still resolves to the string overload, as in v2 (`[OverloadResolutionPriority]`).
+- `BadRequest(string message)` refuses a request for a reason that is no field error, as `NotFound("…")` does: a 400
+  ProblemDetails with the message as `detail`. `BadRequest()` and `BadRequest(null)` keep the validation problem.
 
 ### Behavior changes you cannot see at compile time
 
@@ -185,6 +191,23 @@ Additive changes, source compatible:
   a path, a query string or a header as its number (`?level=3`, v2: `?level=High`). *Action:* a host that relied on
   its `JsonStringEnumConverter` to write integer enums as names, or a naming policy on it to rewrite string enum
   values, gets the specification's values now.
+- **A string enum whose values are not its member names: v2 and v3 do not understand each other.** Most
+  specifications write their values in lowercase or camelCase (`enum: [rtsp, http]`, `[topLeft, bottomRight]`,
+  `[in-progress, done]`). v2 wrote such a value in a JSON body as the C# member name (`Rtsp`, `TopLeft`,
+  `InProgress`) - against the specification. v3 writes the value, and reads only the value:
+  - **a v2 client against a v3 server:** a body the v2 client sends with `"protocol": "Rtsp"` is a **400** ("Failed
+    to read parameter … from the request body as JSON"). It may still read what the server writes, but it cannot save;
+  - **a v3 client against a v2 server:** `"protocol": "Rtsp"` in a response **fails the whole response** with
+    `"extensibleEnums": false` (`RestClientDeserializationException` in the EndpointPerOperation client, a
+    `JsonException` in the TypedClient). An extensible enum takes `Rtsp` as `rtsp` (it takes a listed value in any
+    casing), but `InProgress` as a value it does not know (`IsKnown` false).
+
+  Parameters in the path, the query string, a header or a cookie are not affected: the server binds the member name
+  there too. *Action:* update servers and clients together. Where that is not possible - a desktop client installed
+  apart from its server - set `"readEnumMemberNames": true` in the server marker (and in the client's, for a server
+  still on v2) for the rollout: a JSON body may then also carry the member name, in any casing when only one member
+  has it, and the value is still what is written. Remove it once every peer is on v3. See
+  [Marker Files](Marker-Files#-server-contracts-atc-rest-api-server).
 - **Property names are written exactly as the specification declares them.** A property whose name already is the
   C# name (`UserId`, `Status`) got no `[JsonPropertyName]` in v2, so ASP.NET Core's camelCase default wrote it as
   `userId` / `status`. Clients that read the camelCase name from a v3 server must use the declared name - the
@@ -552,7 +575,9 @@ is on [[Working with Extensible Enums]].
   applies its own default). On the server, and for an integer enum everywhere, the default is the member
   (`Color Color = Color.Red`).
 - **Opt out** with `"extensibleEnums": false` in the client marker (or `client.extensibleEnums` in
-  `ApiGeneratorOptions.json`, `--no-extensible-enums` on the CLI): the enums are then exactly as before.
+  `ApiGeneratorOptions.json`, `--no-extensible-enums` on the CLI): the enums are then exactly as before. With it off,
+  a value the client does not know - one the server added, or a member name a v2 server writes - fails the **whole
+  response**, not just the property.
 
 ---
 
@@ -690,6 +715,7 @@ file, and an XML body of a component model is a model. The full picture is on [[
 | Each marker can reference its JSON schema with `$schema` (the CLI writes it): completion and validation in the editor - see [Editor support](Marker-Files#-editor-support-and-checks) | optional: add `$schema` to existing markers |
 | `migrate execute` writes `"validateSpecificationStrategy": "Standard"` for a non-strict old configuration (v2 wrote `"Default"`, which the build read as standard) | nothing |
 | New client setting `extensibleEnums` (default `true`) - see [Extensible enums](#-extensible-enums-c-and-typescript-clients) | `false` keeps C# enums |
+| New setting `readEnumMemberNames` (server and client markers, default `false`): a string enum is also read by its C# member name, for a rollout next to v2 peers - see [the enum break](#behavior-changes-you-cannot-see-at-compile-time) | nothing - opt-in |
 | New setting `overlays` in every marker: OpenAPI Overlay files applied to the specification before it is validated and generated - see [[Working with Overlays]] | nothing - opt-in |
 
 ---
@@ -824,3 +850,7 @@ Better than restoring: throw a domain exception mapped with `MapException`, or r
 11. Build the code that uses a generated client and fix the enum uses the compiler reports (`switch` over `.Value`
     with `Names`, `KnownValues`); then look for the places where a value the client does not know should be handled
     (`IsKnown`) - see [[Working with Extensible Enums]].
+12. A client or server that stays on v2 while its peer moves to v3: look for string enums whose values are not their
+    member names (`rtsp`, `topLeft`, `in-progress`). v2 wrote the member name in a JSON body, v3 reads only the
+    value - update both together, or set `"readEnumMemberNames": true` for the rollout
+    ([the enum break](#behavior-changes-you-cannot-see-at-compile-time)).

@@ -20,6 +20,9 @@ Every marker file can name its JSON schema with `$schema` - the CLI writes it in
 | `.atc-rest-api-server-handlers` | `https://raw.githubusercontent.com/atc-net/atc-rest-api-source-generator/main/schemas/atc-rest-api-server-handlers.schema.json` |
 | `.atc-rest-api-client` | `https://raw.githubusercontent.com/atc-net/atc-rest-api-source-generator/main/schemas/atc-rest-api-client.schema.json` |
 
+> ℹ️ The schemas come with v3: until v3 is on `main`, these addresses find no schema, and the editor offers no
+> completion. The build does not use them - a marker builds the same with or without `$schema`.
+
 The schema lists every setting with its description and default, and every value a setting accepts, so the editor
 completes them and underlines a misspelled one. An editor uses it only for a file it treats as JSON:
 
@@ -90,6 +93,7 @@ Configuration for server-side code generation including models, parameters, resu
 | `multiPartConfiguration` | `object?` | `null`        | Configuration for multi-part OpenAPI specification support (auto-discovery with `ErrorOnDuplicate` strategy by default) |
 | `inlineParameterEnums`   | `enum`    | `"Enum"`      | How to generate an inline `enum` declared directly on a path/query/header parameter (see [Inline Parameter Enum Modes](#-inline-parameter-enum-modes)) |
 | `useAntiforgery`         | `boolean` | `false`       | Whether the endpoints that bind a form (a file upload, a URL-encoded form) validate an antiforgery token. Off by default - they call `DisableAntiforgery()`, as an API's callers send a token in a header. Turn it on for browser clients that authenticate with a cookie; the host then calls `AddAntiforgery()` and `UseAntiforgery()` (see [[Working with Security]]) |
+| `readEnumMemberNames`     | `boolean` | `false`       | Read a string enum in a JSON body by its C# member name too (`Rtsp` for `rtsp`, in any casing when only one member has it); the value is still what is written. For a rollout next to clients built on 2.x, which wrote the member name - see [Upgrading to v3](Upgrading-to-v3). Never a number, a number as text or a list of names |
 
 ### 🏥 Health Check Options
 
@@ -225,6 +229,7 @@ Configuration for client-side code generation including HTTP client and models.
 | `strictRequiredProperties`     | `boolean` | `false`            | Enforce the spec's `required` properties when reading JSON: they get `[JsonRequired]`, so a response that leaves one out fails with a `JsonException` naming it (off: a `null` / `0` in a non-nullable property). Off by default - third-party specs often mark properties required that the API sometimes omits |
 | `preferXml`                    | `boolean` | `false`            | For an operation that offers its body as JSON **and** XML: ask for XML first (`Accept: application/xml, application/problem+xml;q=0.9, application/problem+json;q=0.8`) and send such a request body as XML. Off: JSON first. Either way the response is read by its `Content-Type` (see [[Working with XML]]) |
 | `extensibleEnums`              | `boolean` | `true`             | Generate string enums as extensible enums: a `readonly record struct` over the wire value with the listed values as members (`DeviceStatus.Online`), `Names` constants for a `switch` and `KnownValues`. A value the specification does not list is kept with `IsKnown` false instead of failing the response. `false` gives C# enums (an unknown value throws a `JsonException`). Integer enums and servers always use C# enums (see [[Working with Extensible Enums]]) |
+| `readEnumMemberNames`          | `boolean` | `false`            | Read a string enum in a response by its C# member name too (`Rtsp` for `rtsp`, in any casing when only one member has it); the value is still what is written. For a server still on 2.x, which wrote the member name. An extensible enum already takes a listed value in any casing; the key adds the member name (`InProgress` for `in-progress`) |
 | `errorResponseFormat`          | `enum`    | `"ProblemDetails"` | Error body expected for error statuses the spec declares **no** body for (see [Error Response Formats](#-error-response-formats)). Only applies to `EndpointPerOperation` mode |
 | `customErrorResponseModel`     | `object?` | `null`             | Custom error response model definition. Required when `errorResponseFormat` is `"Custom"`                                                         |
 | `multiPartConfiguration`       | `object?` | `null`             | Configuration for multi-part OpenAPI specification support                                                                                        |
@@ -355,13 +360,16 @@ The format applies to the error statuses the specification lists without a body.
 
 #### When the spec declares its own `ProblemDetails`
 
-In `EndpointPerOperation` mode the generator always emits its own `ProblemDetails` and `ValidationProblemDetails` into `{project}.Generated`. A schema in the specification with either of those names is **skipped**, and `ATC_API_SCH021` is reported so the override is visible.
+In `EndpointPerOperation` mode the generator always emits its own `ProblemDetails` and `ValidationProblemDetails` into `{project}.Generated`. A schema in the specification with either of those names is **skipped**. When it is RFC 9457's shape - only `type`, `title`, `detail`, `instance` (strings), `status` (an integer), and `errors` on a `ValidationProblemDetails` - the built-in type holds all of it and nothing is reported (the shape *Upgrading to v3* recommends declaring). A schema with a property of its own (`code`, `traceId`) or a field of another type is reported as `ATC_API_SCH021`, because that part is dropped.
 
 ```yaml
 components:
   schemas:
-    ProblemDetails:      # ignored in EndpointPerOperation mode — ATC_API_SCH021
+    ProblemDetails:      # ignored in EndpointPerOperation mode — ATC_API_SCH021 (code is dropped)
       type: object
+      properties:
+        title: { type: string }
+        code: { type: string }
 ```
 
 If the specification is a third party's and cannot be edited, suppress the rule in the consuming project:

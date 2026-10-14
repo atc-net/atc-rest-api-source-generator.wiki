@@ -45,7 +45,7 @@ So existing handlers keep compiling:
 
 | Status | Factory | Notes |
 |---|---|---|
-| 400 (nothing or a problem declared) | `BadRequest(ValidationProblemDetails? errors = null)` (`ProblemDetails?` when the spec declares `ProblemDetails`) | written as a validation problem (`errors` dictionary) |
+| 400 (nothing or a problem declared) | `BadRequest(ValidationProblemDetails? errors = null)` (`ProblemDetails?` when the spec declares `ProblemDetails`), and `BadRequest(string message)` | written as a validation problem (`errors` dictionary); the message as a ProblemDetails' `detail`, for a refusal that is no field error |
 | 500, 504 (nothing or `ProblemDetails` declared) | `InternalServerError(ProblemDetails? error = null)` | the problem you pass, with the response status |
 | 429 | `TooManyRequests(int? retryAfterSeconds = null, string? message = null)` - with a declared model `T`: `TooManyRequests(T error, int? retryAfterSeconds = null)` (`TooManyRequests(int? retryAfterSeconds = null, T? error = null)` when `T` can hold a ProblemDetails) | sets the `Retry-After` header |
 | 403 | `Forbidden(string? message = null)` | a plain 403 ProblemDetails - **not** an authentication challenge |
@@ -246,7 +246,8 @@ paths:
 
 > ℹ️ A schema named `ProblemDetails` or `ValidationProblemDetails` is never generated as a model: the server
 > binds the name to `Microsoft.AspNetCore.Mvc`, the `EndpointPerOperation` client to its built-in type
-> (`ATC_API_SCH021`). A `TypedClient` generates it.
+> (`ATC_API_SCH021` when the schema has a property that type drops; RFC 9457's shape is not reported). A
+> `TypedClient` generates it.
 
 An **inline** error schema is generated as `{Operation}{Status}Error` (e.g. `GetItemNotFoundError`), so it never
 collides with the inline success model (`{Operation}Response`).
