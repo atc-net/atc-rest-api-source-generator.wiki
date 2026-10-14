@@ -206,7 +206,8 @@ Additive changes, source compatible:
   there too. *Action:* update servers and clients together. Where that is not possible - a desktop client installed
   apart from its server - set `"readEnumMemberNames": true` in the server marker (and in the client's, for a server
   still on v2) for the rollout: a JSON body may then also carry the member name, in any casing when only one member
-  has it, and the value is still what is written. Remove it once every peer is on v3. See
+  has it, and the value is still what is written. Remove it once every peer is on v3 - each build says it is on
+  (`ATC_API_GEN023`, an info diagnostic), so it is not forgotten. See
   [Marker Files](Marker-Files#-server-contracts-atc-rest-api-server).
 - **Property names are written exactly as the specification declares them.** A property whose name already is the
   C# name (`UserId`, `Status`) got no `[JsonPropertyName]` in v2, so ASP.NET Core's camelCase default wrote it as
