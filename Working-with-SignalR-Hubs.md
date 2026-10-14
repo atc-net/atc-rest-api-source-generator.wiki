@@ -46,6 +46,12 @@ x-signalr-hubs:
       - name: GetHistory
         payload: { type: integer, format: int32 }
         returns: { type: array, items: { $ref: '#/components/schemas/SystemNotification' } }
+      - name: SwapCameras             # several arguments, in their order on the wire
+        arguments:
+          - name: cameraId
+            payload: { type: string, format: uuid }
+          - name: direction
+            payload: SwapDirection
 ```
 
 | Field | On | Meaning |
@@ -53,7 +59,8 @@ x-signalr-hubs:
 | `url` | hub | The path the server maps the hub at, from the server's root - not under the API's base path (`servers`). Default `/hubs/{key}` |
 | `events[].name` | event | The event's name on the wire |
 | `methods[].name` | method | The method's name on the wire |
-| `payload` | event, method | What the event carries, or the method's argument. Leave it out for nothing |
+| `payload` | event, method | What the event carries, or the method's argument: the short form of **one** argument, named `payload` in the generated code. Leave it out for nothing |
+| `arguments` | event, method | **Several** arguments, in their order on the wire, each `{ name, payload }` - what SignalR sends for `SwapCameras(Guid cameraId, SwapDirection direction)`. At most 8 (what SignalR's typed handlers take). Use `payload` or `arguments`, not both |
 | `returns` | method | What the method answers. Leave it out for nothing (`Task`, `Promise<void>`) |
 
 A payload is written short or as a schema:
@@ -66,6 +73,19 @@ A payload is written short or as a schema:
 | `number` | `{ type: number }` (`format: float`) | `double` (`float`) | `number` |
 | `boolean` | `{ type: boolean }` | `bool` | `boolean` |
 | `Notice[]`, `string[]` | `{ type: array, items: ... }` | `IReadOnlyList<Notice>` | `Notice[]` |
+
+Each argument is a parameter under its own name on every side: `Task SwapCameras(Guid cameraId, SwapDirection
+direction)` on the hub's interface, `SwapCamerasAsync(cameraId, direction, cancellationToken)` and
+`OnCamerasSwapped(Action<Guid, SwapDirection>)` in the C# client, `swapCameras(cameraId, direction)` and
+`onCamerasSwapped?: (cameraId, direction) => void` in TypeScript. A name a generated member takes itself
+(`cancellationToken`, `clients` in C#; `connection`, `callbacks`, `event` and reserved words in TypeScript) is numbered
+there (`cancellationToken2`) - the wire is positional, so the names never travel.
+
+A member the generator cannot read is an error (`ATC_API_HUB001`, naming the hub, the member and the field), never an
+event or a method generated without the value it carries: a payload, an answer or an argument it does not understand,
+`payload` next to `arguments`, an argument without a name or a payload, a name twice, more than 8 arguments, `returns` on
+an event, a member without a name. **An inline object or enum is not read** - move it to `components/schemas` and refer
+to it.
 
 A payload that names a schema the document does not have is an error (`ATC_API_SCH013`, naming the hub, the
 member and the schema) under every validation strategy, as any other dangling reference. A schema that is an array or

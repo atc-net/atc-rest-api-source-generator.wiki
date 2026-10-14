@@ -241,7 +241,8 @@ x-signalr-hubs:
 - The generated TypeScript connection takes the server URL only - no access-token option. For a hub that requires
   authentication, build the `HubConnection` yourself (`withUrl(url, { accessTokenFactory })`) and use
   `{hub}HubMethods(connection)` with it. The C# client takes your own `HubConnection`, token included.
-- One payload per event or method; hub streaming (`IAsyncEnumerable` / `ChannelReader` members) is not modelled.
+- Hub streaming (`IAsyncEnumerable` / `ChannelReader` members) is not modelled. An event or a method carries one
+  `payload`, or several `arguments` (at most 8) in their order on the wire.
 
 Details: [[Working with SignalR Hubs]].
 
