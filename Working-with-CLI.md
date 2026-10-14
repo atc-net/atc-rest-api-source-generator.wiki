@@ -377,7 +377,7 @@ atc-rest-api-gen generate client-typescript -s <PATH> -o <PATH> [options]
 | `--no-extensible-enums` | Close the Union enums and Zod enum schemas to the listed values (see [[Working with Extensible Enums]]) | |
 | `--client-type <TYPE>` | HTTP client library: `Fetch` or `Axios`                                | `Fetch`     |
 | `--hooks <STYLE>`      | Hook generation: `None`, `ReactQuery`, or `Swr`                        | `None`      |
-| `--hooks-mode <MODE>`  | React Query variant: `Standard`, `Suspense`, or `Both`                 | `Standard`  |
+| `--hooks-mode <MODE>`  | React Query variant: `Standard`, `Suspense`, or `Both` (only with `--hooks ReactQuery`; an error otherwise) | `Standard`  |
 | `--naming-strategy`    | Property casing: `CamelCase`, `Original`, or `PascalCase`              | `CamelCase` |
 | `--convert-dates`      | Map `date`/`date-time` to native `Date` type with auto-serialization   |             |
 | `--no-readonly`        | Omit `readonly` modifier from model properties                         |             |
@@ -525,7 +525,9 @@ These commands help migrate projects from the old `atc-rest-api-generator` CLI t
 
 ### 🔍 migrate validate
 
-Checks if a project is eligible for migration and reports what changes will be made.
+Checks if a project is eligible for migration and reports what changes will be made. A referenced Atc.Rest.MinimalApi
+older than 3.0.0 or Atc.Rest.Client older than 2.6.0 is a warning: the generated code needs them, and the first build
+stops with `ATC_API_DEP013` / `ATC_API_DEP011` until they are updated.
 
 ```bash
 atc-rest-api-gen migrate validate -s <PATH> [--solution <PATH>] [options]

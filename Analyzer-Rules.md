@@ -84,6 +84,7 @@ Rules related to required package and assembly references.
 | ATC_API_DEP010 | ℹ️ Info    | healthChecks enabled — structured JSON responses available | `Atc.Rest.HealthChecks` (recommended)           |
 | ATC_API_DEP011 | ❌ Error   | EndpointPerOperation client, or a TypedClient in the Result style, references an Atc.Rest.Client older than 2.6.0 | `Atc.Rest.Client` 2.6.0 or later |
 | ATC_API_DEP012 | ℹ️ Info    | The specification declares SignalR hubs (`x-signalr-hubs`) and the client project does not reference the SignalR client: the typed hub clients (`{Hub}HubClient`) are not generated | `Microsoft.AspNetCore.SignalR.Client` |
+| ATC_API_DEP013 | ❌ Error   | The server builds on Atc.Rest.MinimalApi (`useMinimalApiPackage`, `useValidationFilter` or `useGlobalErrorHandler`) and references a version older than 3.0.0, whose validation keys, `ValidationException` and problem bodies differ on the wire | `Atc.Rest.MinimalApi` 3.0.0 or later |
 
 ---
 

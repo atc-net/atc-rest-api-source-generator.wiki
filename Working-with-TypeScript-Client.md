@@ -24,7 +24,7 @@ atc-rest-api-gen generate client-typescript -s api.yaml -o ./src/api
 | `--overlay`            | An OpenAPI Overlay applied to the specification first; repeat for several (see [[Working with Overlays]]) | |
 | `--client-type`          | HTTP client library: `Fetch` or `Axios`                          | `Fetch`     |
 | `--hooks`                | Hook generation: `None`, `ReactQuery`, or `Swr`                  | `None`      |
-| `--hooks-mode`           | React Query variant: `Standard`, `Suspense`, or `Both`           | `Standard`  |
+| `--hooks-mode`           | React Query variant: `Standard`, `Suspense`, or `Both` (only with `--hooks ReactQuery`; an error otherwise) | `Standard`  |
 | `--msw`                  | Generate Mock Service Worker handlers for testing                |             |
 | `--naming-strategy`      | Property casing: `CamelCase`, `Original`, or `PascalCase`        | `CamelCase` |
 | `--convert-dates`        | Map `date`/`date-time` to native `Date` type                     |             |
