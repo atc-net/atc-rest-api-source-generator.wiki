@@ -365,6 +365,8 @@ public record PaginatedResult<T>(
 
 Stream large datasets efficiently.
 
+> 💡 A stream, a SignalR hub, webhooks or polling - which one fits? See [[Working with Server Push]].
+
 **📄 OpenAPI YAML:**
 
 ```yaml
@@ -388,10 +390,10 @@ paths:
 **⚙️ Generated Code:**
 
 ```csharp
-// Handler returns IAsyncEnumerable
+// The handler returns the items through its result: ListAccountsAsAsyncEnumerableResult.Ok(IAsyncEnumerable<Account>)
 public interface IListAccountsAsAsyncEnumerableHandler
 {
-    IAsyncEnumerable<Account> ExecuteAsync(
+    Task<ListAccountsAsAsyncEnumerableResult> ExecuteAsync(
         CancellationToken cancellationToken = default);
 }
 ```

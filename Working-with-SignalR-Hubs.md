@@ -3,6 +3,8 @@
 This guide explains how to declare the SignalR hubs of an API in its OpenAPI specification, and what the generators
 make of them.
 
+> 💡 Choosing between a hub, a stream, webhooks and polling? See [[Working with Server Push]].
+
 ## Overview
 
 An API often pushes beside its HTTP operations: notifications, progress, live values. With SignalR, the names of the

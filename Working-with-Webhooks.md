@@ -2,6 +2,8 @@
 
 This guide explains how to use OpenAPI 3.1 webhooks with the source generator.
 
+> 💡 Choosing between webhooks, a stream, a SignalR hub and polling? See [[Working with Server Push]].
+
 ## Overview
 
 Webhooks are API callbacks — instead of your server responding to client requests, the API **sends data to your endpoint** when an event occurs. The source generator creates all the infrastructure you need to receive and handle webhook callbacks.
