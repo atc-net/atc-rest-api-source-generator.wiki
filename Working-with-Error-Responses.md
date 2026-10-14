@@ -140,7 +140,25 @@ app.MapMyApi(options => options.UseStatusCodePages = false);
 
 `UseStatusCodePages` is only applied when ProblemDetails is registered: on its own it writes `text/plain`.
 
-> ⚠️ Without `Atc.Rest.MinimalApi` (you write `Program.cs` yourself and call `app.MapEndpoints()`), add the three lines yourself:
+`Add{Project}Api()` / `Map{Project}Api()` are generated **with or without `Atc.Rest.MinimalApi`**. Without the
+package there is no ValidationFilter and no global error handler, and `Map{Project}Api()` adds the framework's
+`UseExceptionHandler()` in the error handler's place (outside Development, where the developer exception page shows
+the exception; `options.UseExceptionHandler = false` turns it off). Everything else is the same in both:
+
+| Wired by `Add…Api()` / `Map…Api()` | Without it |
+|---|---|
+| `AddProblemDetails()` and `UseStatusCodePages()` | an error without a body, and a framework error (a 404 for no route, a 401, a 429), is an empty response |
+| an unhandled exception as a ProblemDetails 500 | an empty 500 |
+| the generated enum converter, first in the HTTP JSON options | an enum converter the host registers decides how the specification's enums are written |
+| `AllowOutOfOrderMetadataProperties` | a polymorphic body is read only when its discriminator is the first property |
+| the output cache policies and middleware (`x-cache-type: output`) | the policies are attached, nothing is cached |
+| authentication before a rate limiter that partitions by user | every caller is one partition |
+| the `application/problem+xml` writer (a specification with XML bodies) | problems are JSON only |
+
+So a host that called `AddApiHandlersFromDomain()` + `MapEndpoints()` in 2.x should call `Add{Project}Api()` and
+`Map{Project}Api()` instead of adding these one by one.
+
+> ⚠️ A host that still calls `app.MapEndpoints()` alone gets none of the above. The least it has to add itself:
 >
 > ```csharp
 > builder.Services.AddProblemDetails();

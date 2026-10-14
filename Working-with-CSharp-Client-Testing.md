@@ -526,6 +526,51 @@ public async Task ExecuteAsync_MapsUnauthorizedResponse()
 }
 ```
 
+### A class built by `[EndpointRegistration]` ✅
+
+A gateway class with `[EndpointRegistration("MyApi")]` gets a generated constructor that takes every endpoint
+interface of the client - 25 of them for 25 operations. Do not fake them by hand to test one method: register the
+real endpoints with the generated `Add{Namespace}Endpoints()`, put a `FakeHttpMessageHandler` under the client's named
+`HttpClient`, and let the container build the class. The test then covers the gateway **and** the generated request
+and response mapping, and only the HTTP exchange is faked:
+
+```csharp
+public static class GatewayHost
+{
+	public static (TGateway Gateway, FakeHttpMessageHandler Handler) Create<TGateway>(
+		params Func<HttpResponseMessage>[] responses)
+		where TGateway : class
+	{
+		var handler = new FakeHttpMessageHandler(responses);
+
+		var services = new ServiceCollection();
+		services
+			.AddHttpClient(Constants.HttpClientName, client => client.BaseAddress = new Uri("http://localhost/"))
+			.ConfigurePrimaryHttpMessageHandler(() => handler);
+		services.AddMyApiEndpoints();
+		services.AddTransient<TGateway>();
+
+		return (services.BuildServiceProvider().GetRequiredService<TGateway>(), handler);
+	}
+}
+```
+
+```csharp
+[Fact]
+public async Task GetCameras_ReturnsTheCamerasTheApiAnswers()
+{
+	var (sut, handler) = GatewayHost.Create<GatewayService>(
+		() => HttpResponseMessageFactory.Json(new[] { new Camera("cam-1") }));
+
+	var cameras = await sut.GetCamerasAsync(TestContext.Current.CancellationToken);
+
+	cameras.Should().ContainSingle().Which.Id.Should().Be("cam-1");
+	handler.Requests.Should().ContainSingle().Which.GetPath().Should().Be("/cameras");
+}
+```
+
+The endpoints a test does not call cost nothing: they are resolved and never used.
+
 ---
 
 ## 🔐 Testing Auth Handlers

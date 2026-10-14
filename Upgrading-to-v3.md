@@ -55,6 +55,54 @@ The factory sets the object's `Status` to the response's status.
 | a spec schema named `ProblemDetails` / `ValidationProblemDetails` used as `MyApi.Generated.Models.ProblemDetails` | not generated on the server when nothing else references it; the factories use `Microsoft.AspNetCore.Mvc.ProblemDetails`. When another schema extends it or holds it as a property, it is still generated (the models need it), and the Results files alias the name to the Mvc type | use the Mvc type in handlers |
 | an inline (unnamed) error schema - in 2.x it shared the `{Operation}Response` naming of the inline success model and could fail to compile | now generated as `{Operation}{Status}Error`, e.g. `GetItemNotFoundError` | nothing, unless you worked around the 2.x build error - then use the new name |
 
+**Every error is one `Error` model.** A specification that declares `Error { code, message }` as
+`application/json` for its 400/404/409/503 hits the first row at every `NotFound("…")`. Besides returning the model
+or removing the `content`, there is a third fix that keeps the specification documenting the body and keeps the
+handlers as they are: declare the error as a schema **named `ProblemDetails`**. No model is generated for it, the
+factories take the framework's type, and `NotFound(string? message = null)` stays. It is the schema's name that
+decides, under `application/problem+json` (what is on the wire) as well as under `application/json`:
+
+```yaml
+responses:
+  '404':
+    description: Not found
+    content:
+      application/problem+json:
+        schema:
+          $ref: '#/components/schemas/ProblemDetails'
+components:
+  schemas:
+    ProblemDetails:
+      type: object
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer, format: int32 }
+        detail: { type: string }
+        instance: { type: string }
+```
+
+**Handler unit tests.** What `result.Result` holds changed, so a test that asserts the concrete framework type
+(`BeOfType<NotFound<string>>()`, `Conflict<string>`, `BadRequest<Error>`) fails:
+
+| Factory | `result.Result` in v3 |
+|---|---|
+| a success with a body (`Ok(model)`, `Created(model)`) | the framework's typed result (`Ok<T>`, `Created<T>`) |
+| an error given as a message or without one (`NotFound("…")`, `Conflict()`) | `ProblemHttpResult` - a ProblemDetails with the message as `Detail` |
+| a validation error (`BadRequest(errors)`) | `ProblemHttpResult` whose `ProblemDetails` is the problem with the field errors |
+| an error given as its declared model (`NotFound(error)`) | a generated result (internal to the contracts assembly) with the model as its value |
+| any of them with a declared response header (`Ok(model, eTag: …)`) | a generated wrapper around the result above |
+
+Assert what the response says instead of which class says it - it holds for every row, and for the next change:
+
+```csharp
+var result = await handler.ExecuteAsync(parameters, cancellationToken);
+
+var inner = result.Result;
+((IStatusCodeHttpResult)inner).StatusCode.Should().Be(StatusCodes.Status404NotFound);
+((IValueHttpResult)inner).Value.Should().BeOfType<ProblemDetails>().Which.Detail.Should().Be("No such camera");
+```
+
 Additive changes, source compatible:
 
 - `TooManyRequests(int? retryAfterSeconds = null, string? message = null)` now sets `Retry-After`.
@@ -169,8 +217,15 @@ app.MapMyApi(options => options.UseStatusCodePages = false);
 A host that already calls `AddProblemDetails()` / `UseStatusCodePages()` itself (as the 2.x FAQ recommended) keeps
 working: `AddProblemDetails()` only registers what is missing, and a second status-code-pages middleware skips a
 response that already has a body. You can remove your own calls - keep them only if they configure something
-(`AddProblemDetails(o => o.CustomizeProblemDetails = …)`). If you write `Program.cs` yourself (no
-Atc.Rest.MinimalApi), add the two lines yourself - see [[Working with Error Responses]].
+(`AddProblemDetails(o => o.CustomizeProblemDetails = …)`).
+
+**Without Atc.Rest.MinimalApi too.** v2 generated `Add{Project}Api()` / `Map{Project}Api()` only for a project that
+references the package; a server on the generator alone had `MapEndpoints()` and wired the rest by hand. v3 generates
+the pair for both, so the host wiring does not depend on a second package: without it `Map{Project}Api()` adds
+`UseExceptionHandler()` where the package's error handler would stand. If your `Program.cs` is
+`AddApiHandlersFromDomain()` + `MapEndpoints()`, switch to `Add{Project}Api()` + `Map{Project}Api()` - the table in
+[[Working with Error Responses]] lists what `MapEndpoints()` alone leaves out (ProblemDetails, the enum converter,
+the output cache, authentication before a user-partitioned rate limiter, the XML problem writer).
 
 **Output caching is wired too** when the specification has `x-cache-type: output`. In v2 the policies were generated
 and attached to the endpoints, but nothing cached until the host called `AddApiOutputCaching()` and
@@ -311,7 +366,16 @@ public sealed record Pet(
 | passes it on to a non-nullable parameter (`isActive: request.IsActive`) | decide what a missing value means - often "leave unchanged" on an update: `request.IsActive ?? existing.IsActive` |
 | creates a model positionally (`new Pet("x", "Rex", …)`) where the spec lists an optional property before a required one - the parameter order changed | named arguments: `new Pet(Tag: "x", Name: "Rex")` |
 | implements an interface with it (`long Id` for an optional `id`) | an explicit implementation, or make the property required in the spec |
-| a property the API always sends, now with `?` noise everywhere | list it in the schema's `required` - that is what the specification should say |
+| a property the API always sends, now with `?` noise everywhere | list it in the schema's `required` - that is what the specification should say (for a schema that is **only a response**; see below) |
+
+**A schema that travels both ways.** `required` means *present*, in both directions. A schema that is a `GET`
+response **and** a `PUT`/`PATCH` body - a settings object, say - cannot be required one way and optional the other:
+make its properties `required` and a client built before a property existed sends a body without it and gets a 400.
+Split it: the full schema for the response (everything `required`), and a request schema of its own
+(`UpdateSettingsRequest`) with optional properties, where a missing one means "leave unchanged". Do not put a
+`default` on an update request to keep a property non-nullable - an absent property would then overwrite the stored
+value with the default. `readOnly` / `writeOnly` do not solve this: they say which direction a property travels in,
+not whether it must be there.
 
 To keep a property non-nullable, list it in `required` or give it a `default` - in Strict mode ATC_API_SCH022 (Info) lists the object schemas without a `required` list. New, opt-in: `"strictRequiredProperties": true` in the client marker makes a response that leaves out a required property fail with a `JsonException` instead of a `null` inside a non-nullable property.
 
@@ -355,6 +419,8 @@ To keep a property non-nullable, list it in `required` or give it a `default` - 
   event is the unnamed one (and `message`), as for a browser's `EventSource.onmessage`; an API whose items are named
   events names them with `x-sse-item-events: [update]` on the operation. The TypedClient parses the events itself:
   `System.Net.ServerSentEvents` reports the event after a named event without data under that event's name.
+- **A streamed `ExecuteAsync` takes `StreamReadOptions`.** The EndpointPerOperation endpoint of a streamed operation has one more optional parameter, last: `streamReadOptions`. It carries a limit on one record for this call (`MaxRecordLength`), what is told per event of an event stream (`OnEvent`: the last event id, the event's name, the `retry:` time the server asks for - a back-off for a client that reconnects), and item event names of the caller's own in place of the specification's `x-sse-item-events`. A hand-written implementation of a streamed `I{Operation}Endpoint` needs the parameter.
+- **Component schemas no operation uses are generated in every client too** - the EndpointPerOperation client, the TypedClient and the TypeScript clients, as on the server (`{root}.Generated.Models`) - with every schema they refer to. A payload that travels beside the HTTP operations (a SignalR hub event, a queue message) is one generated type on every side.
 - **An event stream can be resumed.** The server result of a Server-Sent Events operation has a second `Ok` that takes `IAsyncEnumerable<SseItem<T>>`, so a handler sets an event's id, name and retry time. The EndpointPerOperation result has `LastEventId` (Atc.Rest.Client 2.5.0), as has the `StreamingEndpointResponse<T>` of the TypedClient's Result style (it reads the stream with the library's `ServerSentEventReader`, 2.6.0), and a TypeScript client method of an event stream takes `onEvent` as its last argument. Additive: `Ok(items)` and the calls that exist are unchanged. A hand-written implementation of `I{Operation}EndpointResult` for an event stream needs the `LastEventId` member.
 - **A streamed JSON array without a body is no items** (TypedClient; the EndpointPerOperation client by
   Atc.Rest.Client): a 204, or a 200 with nothing in it, threw a `JsonException` from the enumeration. The TypedClient

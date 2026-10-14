@@ -402,6 +402,19 @@ services.Configure<AtcRestClientOptions>(options =>
 });
 ```
 
+**A long-lived stream on the client's one `HttpClient`.** Every endpoint of an EndpointPerOperation client is sent through one named `HttpClient`, and a stream that stays open for hours is fine on it. A streamed operation is sent with `HttpCompletionOption.ResponseHeadersRead`, so everything that times a request stops counting when the response headers have arrived:
+
+| What | Ends at | So for a stream |
+|---|---|---|
+| `HttpClient.Timeout` | the response headers | limits how long the server may take to *start* the stream, not the stream |
+| the attempt and total timeouts of `AddStandardResilienceHandler()` (Microsoft.Extensions.Http.Resilience) | the response headers - the handler returns the response and its timeouts with it | same; and nothing is retried once the stream has started |
+| the generated `AddApiResilience` (`x-retry-*`) | the response headers for a stream (it reads a body inside the attempt only for the responses it buffers, never a stream) | same |
+| the `CancellationToken` you pass | when you cancel it | the way to stop a stream - with breaking out of the `await foreach` and disposing the result |
+
+What ends an idle stream is outside the client: a proxy's or a load balancer's idle timeout. That is the server's to prevent with a heartbeat (see [What the server writes](Working-with-OpenAPI#-return-200---iasyncenumerable-streaming)); a client that wants to notice a dead connection itself cancels its token when no item or event (`StreamReadOptions.OnEvent`) has arrived for too long. When the stream should have a client of its own all the same - another base address, no resilience handler - register a second named client and pass its name: `ExecuteAsync(parameters, httpClientName: "prices-stream", cancellationToken)`.
+
+**Options for one call.** The last parameter of a streamed `ExecuteAsync` is `StreamReadOptions? streamReadOptions = null`: a limit on one record for this operation, and for an event stream `OnEvent`, called before each item with the last event id, the event's name and the `retry:` time the server last asked for.
+
 **Resuming an event stream.** The result of a Server-Sent Events operation has `LastEventId`: the `id:` of the last event read so far (it follows the enumeration, and a heartbeat with an id advances it too). Nothing reconnects by itself - when a stream drops, call the operation again and send that id as `Last-Event-ID`, a header parameter the operation declares like any other. The Showcase's Live Streams page does exactly this (its API drops the stream after five events on request):
 
 ```csharp
