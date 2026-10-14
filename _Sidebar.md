@@ -30,6 +30,7 @@
 - 📎 [[Working with Files]]
 - 🧾 [[Working with XML]]
 - 🔔 [[Working with Webhooks]]
+- 📡 [[Working with SignalR Hubs]]
 - ☁️ [[Working with Aspire]]
 - 🛣️ [[Working with Endpoint Definitions]]
 - 📄 [[Working with Multi-Part Specs]]

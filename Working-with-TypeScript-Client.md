@@ -1680,62 +1680,66 @@ Consumers writing a webhook handler get a typed `req.body as CreateSubscriptionO
 
 ## 🔌 SignalR Hubs (`x-signalr-hubs`)
 
-The doc-level vendor extension `x-signalr-hubs` declares typed SignalR hubs. When present, the generator emits under
-`hubs/`, per declared hub, a framework-neutral `<hubKey>Hub.ts` (`create<HubKey>HubConnection`) and - with
-`--hooks ReactQuery` or `--hooks Swr` - its React hook `use<HubKey>Hub.ts`, plus a `hubs/index.ts` barrel that's wired
-into the root `api/index.ts`.
+When the specification declares SignalR hubs with the document extension `x-signalr-hubs` (the format is in
+[[Working with SignalR Hubs]]), the generator emits under `hubs/`, per hub, a framework-neutral `<hubKey>Hub.ts` and -
+with `--hooks ReactQuery` or `--hooks Swr` - its React hook `use<HubKey>Hub.ts`, plus a `hubs/index.ts` barrel that's
+wired into the root `api/index.ts`. The package scaffold adds `@microsoft/signalr`.
 
 ```yaml
-# OpenAPI doc root
 x-signalr-hubs:
   notifications:
     url: /hubs/notifications
     events:
       - name: SystemNotification
         payload: '#/components/schemas/SystemNotification'
-      - name: UserActivity
+      - name: user-activity
         payload: '#/components/schemas/UserActivityEvent'
+    methods:
+      - name: Subscribe
+        payload: string[]
+        returns: string
 ```
 
-> ⚠️ `payload` is a **plain string** containing the schema ref path (`#/components/schemas/<Name>`), not a `$ref:` object. The generator extracts the last path segment as the TypeScript type name. Events without a `payload` get an `unknown` parameter type.
+Each event has an optional callback, `on` + the event name in PascalCase: `user-activity` is `onUserActivity`, and the
+connection still listens for `user-activity`. Each method has a function, its name in camelCase.
 
-Each event has an optional callback, `on` + the event name in PascalCase: `device-updated` is `onDeviceUpdated`, and
-the connection still listens for `device-updated`. An event declared twice is generated once.
-
-Without React (any `--hooks`), the connection:
+Without React (any `--hooks`):
 
 ```typescript
-import { createNotificationsHubConnection } from './api/hubs';
+import { createNotificationsHubConnection, notificationsHubMethods } from './api/hubs';
 
 const callbacks = { onSystemNotification: (event: SystemNotification) => toast.info(event.message) };
 const connection = createNotificationsHubConnection('https://api.contoso.com', () => callbacks);
 await connection.start();
+
+const subscriptionId = await notificationsHubMethods(connection).subscribe(['System']);
 ```
 
-The callbacks are read when an event arrives, so they can be swapped while the connection is open.
+The callbacks are read when an event arrives, so they can be swapped while the connection is open. A payload whose
+model renames properties or carries dates is converted both ways, as in the HTTP client.
 
 Generated hook (`--hooks ReactQuery` or `Swr`):
 
 ```typescript
-const { connectionState, isConnected, connect, disconnect } = useNotificationsHub({
-  onSystemNotification: (event) => {
-    // event is fully typed as SystemNotification
-    toast.info(event.message);
-  },
-  onUserActivity: (event) => {
-    // event is fully typed as UserActivityEvent
-    console.log(event.actorId, event.action);
-  },
+const { connectionState, isConnected, connect, disconnect, methods } = useNotificationsHub({
+  onSystemNotification: (event) => toast.info(event.message),   // typed as SystemNotification
+  onUserActivity: (event) => console.log(event.action),          // typed as UserActivityEvent
 });
+
+await connect();
+await methods.subscribe(['System', 'User']);
 ```
 
 - Uses `@microsoft/signalr`'s `HubConnectionBuilder` with `withAutomaticReconnect()`
-- StrictMode-safe (only mutates state when the active connection ref hasn't been replaced)
-- URL composes with `ApiService.baseUrl` from the `ApiProvider` context — same environment wiring as the rest of the generated client
-- Events without a `payload` ref type as `unknown`
-- Tears down in `useEffect` cleanup
+- Connects to the hub's path on the server the `ApiProvider`'s `baseUrl` is on (`https://host/api/v1` connects to
+  `https://host/hubs/notifications`; a relative base URL to the page's server)
+- A connection that closes is let go of, so `connect()` starts a new one; only the current connection updates the state
+- StrictMode-safe: a stop waits for the start to settle (stopping during the negotiation fails the start)
+- `methods` (when the hub has any) invoke on the connection of the moment and reject while there is none
+- Events without a `payload` type as `unknown`
 
-> 💡 No other OpenAPI TypeScript generator emits this. The Showcase app uses a hand-written `useNotificationHub.ts` today — migrating it to the generated equivalent is on the follow-up list.
+> 💡 The Showcase React apps' `useNotificationHub` wraps the generated `useNotificationsHub`, adding which subscription
+> is open. The same hub is generated for the server and the C# client - see [[Working with SignalR Hubs]].
 
 ## 🎭 Discriminated `oneOf` / `anyOf` Unions
 

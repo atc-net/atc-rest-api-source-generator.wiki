@@ -1,0 +1,178 @@
+# Working with SignalR Hubs
+
+This guide explains how to declare the SignalR hubs of an API in its OpenAPI specification, and what the generators
+make of them.
+
+## Overview
+
+An API often pushes beside its HTTP operations: notifications, progress, live values. With SignalR, the names of the
+events and methods and the shape of what they carry are strings and types written by hand twice - on the server
+(`Clients.All.SendAsync("SystemNotification", ...)`) and again in every client (`connection.On<SystemNotification>("SystemNotification", ...)`).
+A typo or a renamed model compiles on both sides and fails at runtime.
+
+The document extension `x-signalr-hubs` writes a hub down once, in the specification, and every generator reads it:
+
+| Generator | What it generates per hub |
+|-----------|---------------------------|
+| Server (`.atc-rest-api-server`) | `I{Hub}HubClient` (the events, for a strongly typed hub), `I{Hub}Hub` (the methods, for the hub class to implement), `{Hub}HubContract` (the path, the names on the wire, `Send{Event}Async` for an untyped proxy) |
+| C# client (`.atc-rest-api-client`, every mode) | `{Hub}HubClient` over a `HubConnection`: `On{Event}` per event, `{Method}Async` per method |
+| TypeScript client (`generate client-typescript`) | `{hub}Hub.ts`: `create{Hub}HubConnection` (events to callbacks) and `{hub}HubMethods`; with React hooks `use{Hub}Hub` |
+
+The payloads are the specification's component schemas, so a hub's events carry the same models as its operations,
+generated once. A schema that only a hub uses is generated all the same (every generator emits every component schema).
+
+## Declaring a hub
+
+`x-signalr-hubs` is a document-level object: one entry per hub, its key names the hub.
+
+```yaml
+x-signalr-hubs:
+  notifications:
+    url: /hubs/notifications          # where the server maps it (default: /hubs/{key})
+    events:                           # server to client
+      - name: SystemNotification
+        payload: '#/components/schemas/SystemNotification'
+      - name: user-activity           # a name that is no identifier stays as it is on the wire
+        payload: '#/components/schemas/UserActivityEvent'
+      - name: Heartbeat               # no payload: the event carries nothing
+    methods:                          # client to server
+      - name: Subscribe
+        payload: string[]
+        returns: string
+      - name: Unsubscribe
+        payload: string
+      - name: GetHistory
+        payload: { type: integer, format: int32 }
+        returns: { type: array, items: { $ref: '#/components/schemas/SystemNotification' } }
+```
+
+| Field | On | Meaning |
+|-------|----|---------|
+| `url` | hub | The path the server maps the hub at, from the server's root - not under the API's base path (`servers`). Default `/hubs/{key}` |
+| `events[].name` | event | The event's name on the wire |
+| `methods[].name` | method | The method's name on the wire |
+| `payload` | event, method | What the event carries, or the method's argument. Leave it out for nothing |
+| `returns` | method | What the method answers. Leave it out for nothing (`Task`, `Promise<void>`) |
+
+A payload is written short or as a schema:
+
+| Short | Schema | C# | TypeScript |
+|-------|--------|----|------------|
+| `'#/components/schemas/Notice'` or `Notice` | `{ $ref: '#/components/schemas/Notice' }` | `Notice` | `Notice` |
+| `string` | `{ type: string }` (`format`: `uuid`, `date-time`, `date`, `uri`) | `string` (`Guid`, `DateTimeOffset`, `DateOnly`, `Uri`) | `string` |
+| `integer` | `{ type: integer }` (`format: int64`) | `int` (`long`) | `number` |
+| `number` | `{ type: number }` (`format: float`) | `double` (`float`) | `number` |
+| `boolean` | `{ type: boolean }` | `bool` | `boolean` |
+| `Notice[]`, `string[]` | `{ type: array, items: ... }` | `IReadOnlyList<Notice>` | `Notice[]` |
+
+An event or a method declared twice is read once. A name that is no C# identifier (`user-activity`) is written in
+PascalCase in code (`OnUserActivity`, `onUserActivity`) and stays as it is on the wire. Two names that give one
+identifier, or a name a generated class already has a member of (an event `Events`, a method `Start`), are told apart
+by a number (`Start2Async`) - the same in C# and TypeScript.
+
+## Server
+
+The server generator writes the hub's contract in `{Project}.Generated.Hubs`. The hub class implements it:
+
+```csharp
+public sealed class NotificationHub(INotificationService notifications)
+    : Hub<INotificationsHubClient>, INotificationsHub
+{
+    public async Task<string> Subscribe(IReadOnlyList<string> payload)
+    {
+        await Clients.Caller.SystemNotification(new SystemNotification(...));   // typed: name and payload from the spec
+        return await notifications.SubscribeAsync(Context.ConnectionId, payload);
+    }
+
+    public Task Unsubscribe(string payload) => ...;
+
+    public Task<IReadOnlyList<SystemNotification>> GetHistory(int payload) => ...;
+}
+
+builder.Services.AddSignalR();
+app.MapHub<NotificationHub>(NotificationsHubContract.Url);
+```
+
+- `I{Hub}HubClient` has a method per event whose name is a C# identifier - SignalR sends a method of a typed hub under
+  its name. Use it with `Hub<I{Hub}HubClient>` and with `IHubContext<THub, I{Hub}HubClient>` (a service that pushes
+  outside a hub call).
+- An event whose name is no identifier (`user-activity`) cannot be a method of that interface. Send it with
+  `{Hub}HubContract`'s extension on an untyped proxy: `hubContext.Clients.All.SendUserActivityAsync(activity)`, where
+  `hubContext` is an `IHubContext<THub>`. Every event has a `Send{Event}Async`, so an untyped hub can use them all.
+- `I{Hub}Hub` has the methods under their names on the wire. A method whose name is no identifier is named in
+  PascalCase and needs `[HubMethodName({Hub}HubContract.Methods.X)]` on the hub's method.
+- A hub may have more methods than the specification declares; only the declared ones are in the clients.
+
+## C# client
+
+A client project that references `Microsoft.AspNetCore.SignalR.Client` gets `{Hub}HubClient` in
+`{Project}.Generated.Hubs`, in every generation mode. Without the package the generator reports
+[ATC_API_DEP012](Analyzer-Rules) (information) and generates no hub client - the rest of the client is unaffected.
+
+```csharp
+await using var hub = new NotificationsHubClient(
+    new HubConnectionBuilder()
+        .WithUrl(new Uri(serverAddress, NotificationsHubClient.Url))
+        .WithAutomaticReconnect()
+        .Build());
+
+using var notifications = hub.OnSystemNotification(n => Show(n));          // Action<T> or Func<T, Task>
+using var activity = hub.OnUserActivity(async a => await StoreAsync(a));   // dispose to unsubscribe
+
+await hub.StartAsync(cancellationToken);
+var subscriptionId = await hub.SubscribeAsync(["System", "User"], cancellationToken);
+var history = await hub.GetHistoryAsync(10, cancellationToken);
+```
+
+The connection is the caller's to build: the address, the access token (`AccessTokenProvider`), the transports and the
+reconnect policy are all `HubConnectionBuilder`'s. `hub.Connection` is the `HubConnection` itself, for its `State` and
+its `Closed` / `Reconnecting` / `Reconnected` events. `Url` is the hub's path; `Events` and `Methods` hold the names on
+the wire.
+
+## TypeScript client
+
+Per hub, `hubs/{hub}Hub.ts`:
+
+```typescript
+import { createNotificationsHubConnection, notificationsHubMethods } from './api/hubs';
+
+const callbacks = { onSystemNotification: (n: SystemNotification) => toast.info(n.message) };
+const connection = createNotificationsHubConnection('https://api.contoso.com', () => callbacks);
+await connection.start();
+
+const hub = notificationsHubMethods(connection);
+const subscriptionId = await hub.subscribe(['System', 'User']);
+```
+
+- `create{Hub}HubConnection(serverUrl, callbacks)` builds the connection with `withAutomaticReconnect()`; each event
+  goes to its callback, read when the event arrives (so callbacks can be swapped while it is open). An event without a
+  payload types its argument as `unknown`.
+- `{hub}HubMethods(connection)` has a function per method: it invokes the method under its name on the wire and
+  resolves with its answer. A payload whose model renames properties or carries dates is converted both ways, as the
+  HTTP client does.
+
+With `--hooks ReactQuery` or `--hooks Swr`, `hubs/use{Hub}Hub.ts`:
+
+```typescript
+const { connectionState, isConnected, connect, disconnect, methods } = useNotificationsHub({
+  onSystemNotification: (event) => toast.info(event.message),
+});
+
+await connect();
+const subscriptionId = await methods.subscribe(['System']);
+```
+
+- It connects to the hub's path on the server the `ApiProvider`'s `baseUrl` is on: `https://host/api/v1` connects to
+  `https://host/hubs/notifications`, a relative `/api/v1` to the page's server.
+- A connection that closes (the server went away, the reconnects gave up) is let go of, so `connect()` starts a new one.
+- A stop waits for the start to settle: React's StrictMode unmounts a component right after mounting it, and stopping
+  during the negotiation would fail the start.
+- `methods` (when the hub has any) invoke on the connection of the moment and reject while there is none.
+
+## In the Showcase
+
+The [[Showcase Demo]] declares its `notifications` hub in `Showcase.yaml`. The API's `NotificationHub` is a
+`Hub<INotificationsHubClient>, INotificationsHub` and its notification service pushes through
+`IHubContext<NotificationHub, INotificationsHubClient>`; the Blazor app's `NotificationHubService` is built on the
+generated `NotificationsHubClient`; the React apps' `useNotificationHub` wraps the generated `useNotificationsHub`.
+The Playwright specs `notifications` and `webhook-demo` receive the hub's events in all three apps.

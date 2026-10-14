@@ -30,7 +30,7 @@ A Roslyn Source Generator that automatically generates REST API server and clien
 |            | ⚛️ **React Hooks**               | React Query (`useQuery`/`useMutation`/`useInfiniteQuery`/`useSuspenseQuery`) + SWR (`useSWR`/`useSWRMutation`/`useSWRInfinite`) — streaming hooks for `IAsyncEnumerable` |
 |            | 🪪 **Branded ID types**          | `--branded-ids` emits nominal types — `getUser(petId)` becomes a compile error  |
 |            | 🔍 **Runtime Zod validation**    | `--zod-runtime-validate` wires Zod into response parsing — spec-drift detection  |
-|            | 🔌 **SignalR Hub Hooks**         | `x-signalr-hubs` extension → typed `use<Hub>Hub()` with auto-reconnect          |
+|            | 🔌 **SignalR Hubs**              | `x-signalr-hubs` extension → typed hub connection, methods and `use<Hub>Hub()`   |
 |            | 📋 **Spec Validation**           | `spec validate` validates OpenAPI specs with strict/standard modes               |
 |            | 🔗 **Multi-Part Specs**          | `spec merge` / `spec split` for large API specifications                         |
 |            | ⚙️ **Options Management**        | `options create` / `options validate` for configuration files                    |

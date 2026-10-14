@@ -1985,7 +1985,7 @@ The generator supports custom `x-*` OpenAPI extensions for fine-grained control:
 | `x-cache-*` | Path | various | Configures caching policies (see [[Working with Caching]]) |
 | `x-authentication-required`, `x-authentication-schemes`, `x-authorize-roles` | Document, Path, Operation | `boolean`, `string[]`, `string[]` | Authorization beside the standard `security` requirements (see [[Working with Security]]) |
 | `x-authentication-scheme` | securityScheme | `string` | The registered ASP.NET Core scheme name a securityScheme maps to (see [[Working with Security]]) |
-| `x-signalr-hubs` | Document | object | Describes SignalR hubs for the TypeScript client's hub hooks (see [[Working with TypeScript Client]]) |
+| `x-signalr-hubs` | Document | object | The SignalR hubs beside the HTTP operations: their path, events and methods with their payloads. The server gets the hub contract, the C# and TypeScript clients typed hub clients (see [[Working with SignalR Hubs]]) |
 
 > ℹ️ **Every other `x-` extension is ignored**, without a diagnostic - the OpenAPI reader keeps it, the generator never reads it. That includes extensions other tools define, such as `x-enum-varnames`, `x-enum-descriptions`, `x-pattern-message` and `x-sunset`: a third-party specification that carries them generates the same code as one without them (enum member names come from the values, patterns are validated with the generic message, a sunset date is not surfaced).
 

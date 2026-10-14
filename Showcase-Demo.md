@@ -598,7 +598,7 @@ sample/Showcase/Showcase.ReactApp/
 │   ├── config/
 │   │   └── api.ts               # 🔌 Client instances + base URL
 │   ├── hooks/                   # 🛠️ App-specific hooks (non-generated)
-│   │   └── useNotificationHub.ts #   SignalR hub connection (slated for migration to generated x-signalr-hubs hooks)
+│   │   └── useNotificationHub.ts #   The subscription over the generated useNotificationsHub (x-signalr-hubs)
 │   ├── pages/                   # 📄 Route components
 │   ├── layout/                  # 🧭 AppLayout + NavMenu
 │   ├── components/              # 🧩 Shared components (ConfirmDialog)
