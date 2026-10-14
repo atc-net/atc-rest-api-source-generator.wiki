@@ -1,11 +1,11 @@
-# Working with SignalR Hubs
+# 📡 Working with SignalR Hubs
 
 This guide explains how to declare the SignalR hubs of an API in its OpenAPI specification, and what the generators
 make of them.
 
 > 💡 Choosing between a hub, a stream, webhooks and polling? See [[Working with Server Push]].
 
-## Overview
+## 📖 Overview
 
 An API often pushes beside its HTTP operations: notifications, progress, live values. With SignalR, the names of the
 events and methods and the shape of what they carry are strings and types written by hand twice - on the server
@@ -23,7 +23,7 @@ The document extension `x-signalr-hubs` writes a hub down once, in the specifica
 The payloads are the specification's component schemas, so a hub's events carry the same models as its operations,
 generated once. A schema that only a hub uses is generated all the same (every generator emits every component schema).
 
-## Declaring a hub
+## ✍️ Declaring a hub
 
 `x-signalr-hubs` is a document-level object: one entry per hub, its key names the hub.
 
@@ -98,7 +98,7 @@ PascalCase in code (`OnUserActivity`, `onUserActivity`) and stays as it is on th
 identifier, or a name a generated class already has a member of (an event `Events`, a method `Start`), are told apart
 by a number (`Start2Async`) - the same in C# and TypeScript.
 
-## Server
+## 🖥️ Server
 
 The server generator writes the hub's contract in `{Project}.Generated.Hubs`. The hub class implements it:
 
@@ -131,7 +131,7 @@ app.MapHub<NotificationHub>(NotificationsHubContract.Url);
   PascalCase and needs `[HubMethodName({Hub}HubContract.Methods.X)]` on the hub's method.
 - A hub may have more methods than the specification declares; only the declared ones are in the clients.
 
-## C# client
+## 🟣 C# client
 
 A client project that references `Microsoft.AspNetCore.SignalR.Client` gets `{Hub}HubClient` in
 `{Project}.Generated.Hubs`, in every generation mode. Without the package the generator reports
@@ -158,7 +158,7 @@ reconnect policy are all `HubConnectionBuilder`'s. `hub.Connection` is the `HubC
 its `Closed` / `Reconnecting` / `Reconnected` events. `Url` is the hub's path; `Events` and `Methods` hold the names on
 the wire.
 
-## TypeScript client
+## 🟦 TypeScript client
 
 Per hub, `hubs/{hub}Hub.ts`:
 
@@ -198,14 +198,14 @@ const subscriptionId = await methods.subscribe(['System']);
   during the negotiation would fail the start.
 - `methods` (when the hub has any) invoke on the connection of the moment and reject while there is none.
 
-## Azure SignalR Service
+## 🔷 Azure SignalR Service
 
 With Azure SignalR Service, the service holds the clients' connections instead of the API's instances. Each API
 instance keeps a few connections of its own to the service, and the service routes every client's messages through
 them. It is a hosting choice: the specification and the generated code stay as they are, and the hub's path, events,
 methods and payloads are the same on the wire.
 
-### Why use it
+### 🤔 Why use it
 
 Plain SignalR keeps every client connection in the API process. That is fine for one instance. With two or more, a
 client must reach the instance that holds its connection (sticky sessions), and a broadcast must reach the clients of
@@ -227,12 +227,12 @@ every instance (a backplane, such as Redis). Azure SignalR Service removes both.
 - Local development differs: the local emulator only serves `Serverless` mode, so locally you run plain SignalR.
 - The hub's methods still run in the API: the service takes the connections, not the work.
 
-**When it is worth it:** more than one API instance, or more clients than one instance holds comfortably. One
+🎯 **When it is worth it:** more than one API instance, or more clients than one instance holds comfortably. One
 instance with a few hundred clients is fine on plain SignalR.
 
-### Examples
+### 💡 Examples
 
-**The server.** Reference `Microsoft.Azure.SignalR` and add one call. The connection string is read from
+🖥️ **The server.** Reference `Microsoft.Azure.SignalR` and add one call. The connection string is read from
 `Azure:SignalR:ConnectionString`:
 
 ```csharp
@@ -243,7 +243,7 @@ builder.Services
 app.MapHub<NotificationHub>(NotificationsHubContract.Url);   // unchanged
 ```
 
-**The connection string.** It names the resource and how the API signs in to it. Prefer a managed identity to an
+🔑 **The connection string.** It names the resource and how the API signs in to it. Prefer a managed identity to an
 access key:
 
 | Connection string | Signs in with |
@@ -252,7 +252,7 @@ access key:
 | `Endpoint=https://<name>.service.signalr.net;AuthType=azure;Version=1.0;` | `DefaultAzureCredential` - on a developer's machine, the account of `az login` or Visual Studio |
 | `Endpoint=https://<name>.service.signalr.net;AccessKey=...;Version=1.0;` | an access key - keep it in user secrets, app settings or Key Vault, never in source |
 
-**A credential in code** instead of a connection string (with `Azure.Identity`):
+🪪 **A credential in code** instead of a connection string (with `Azure.Identity`):
 
 ```csharp
 builder.Services
@@ -266,7 +266,7 @@ builder.Services
     });
 ```
 
-**Plain SignalR locally, the service where it is configured:**
+🏠 **Plain SignalR locally, the service where it is configured:**
 
 ```csharp
 var signalR = builder.Services.AddSignalR();
@@ -276,7 +276,7 @@ if (!string.IsNullOrEmpty(builder.Configuration["Azure:SignalR:ConnectionString"
 }
 ```
 
-**Several APIs on one resource.** The service names a hub by its class (`NotificationHub`), not by its path. Two APIs
+🏘️ **Several APIs on one resource.** The service names a hub by its class (`NotificationHub`), not by its path. Two APIs
 with a hub class of the same name would share its connections, groups and broadcasts. Give each API its own
 `ApplicationName`:
 
@@ -286,7 +286,7 @@ builder.Services
     .AddAzureSignalR(options => options.ApplicationName = "orders");
 ```
 
-**Aspire.** The AppHost declares the resource and passes it to the API, which reads it as the connection string
+🚀 **Aspire.** The AppHost declares the resource and passes it to the API, which reads it as the connection string
 `signalr`:
 
 ```csharp
@@ -301,7 +301,7 @@ builder.Services
     .AddAzureSignalR(builder.Configuration.GetConnectionString("signalr"));
 ```
 
-**Provisioning with the Azure CLI.** Create the resource in `Default` mode, and let the API's managed identity sign
+🛠️ **Provisioning with the Azure CLI.** Create the resource in `Default` mode, and let the API's managed identity sign
 in with the role *SignalR App Server*:
 
 ```bash
@@ -313,7 +313,7 @@ az role assignment create --role "SignalR App Server" \
   --scope $(az signalr show --name orders-signalr --resource-group orders-rg --query id -o tsv)
 ```
 
-**Pushing from a service: unchanged.** `IHubContext` sends through the service:
+📤 **Pushing from a service: unchanged.** `IHubContext` sends through the service:
 
 ```csharp
 public sealed class OrderNotifier(IHubContext<OrdersHub, IOrdersHubClient> hub)
@@ -323,7 +323,7 @@ public sealed class OrderNotifier(IHubContext<OrdersHub, IOrdersHubClient> hub)
 }
 ```
 
-**The clients: unchanged.** They connect to the hub's path on the API. The API's negotiate answers with the service's
+🔌 **The clients: unchanged.** They connect to the hub's path on the API. The API's negotiate answers with the service's
 address and an access token, and the client follows it:
 
 ```csharp
@@ -338,7 +338,7 @@ await using var hub = new OrdersHubClient(
 const connection = createOrdersHubConnection('https://api.contoso.com', () => callbacks);   // as before
 ```
 
-### Things to watch
+### ⚠️ Things to watch
 
 - **Service mode `Default`.** The hub's methods (`I{Hub}Hub`) run in the API, so the service must forward to it.
   `Serverless` mode has no hub server: the events can still be sent through the service's REST API, but no declared
@@ -353,14 +353,14 @@ const connection = createOrdersHubConnection('https://api.contoso.com', () => ca
 - **An instance that stops.** The clients routed to it lose their connection and reconnect, to another instance. The
   generated connections reconnect by themselves; re-read what a client may have missed, as after any reconnect.
 
-### Why the specification does not say it
+### 📜 Why the specification does not say it
 
 The specification describes the contract on the wire, and that contract is the same with or without the service.
 Where the connections are held, and with which credentials, belongs to each deployment's configuration: a local run,
 a test environment and production can differ, and a connection string has no place in a document the clients are
 generated from.
 
-## In the Showcase
+## 🎪 In the Showcase
 
 The [[Showcase Demo]] declares its `notifications` hub in `Showcase.yaml`. The API's `NotificationHub` is a
 `Hub<INotificationsHubClient>, INotificationsHub` and its notification service pushes through

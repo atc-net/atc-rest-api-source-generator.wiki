@@ -242,7 +242,7 @@ x-signalr-hubs:
   `Reconnected` (a method like `GetHistory`, or an ordinary GET).
 - **Scaling out** needs sticky sessions and a backplane (Redis) or Azure SignalR Service - SignalR's requirement, not
   the generator's. A generated hub moves to Azure SignalR Service with a host setting; see
-  [[Working with SignalR Hubs#azure-signalr-service|Azure SignalR Service]].
+  [[Working with SignalR Hubs#-azure-signalr-service|Azure SignalR Service]].
 - **More moving parts:** a hub class, a client package, a connection to manage; WebSockets can be blocked by a proxy
   (SignalR then falls back).
 - The generated TypeScript connection takes the server URL only - no access-token option. For a hub that requires
