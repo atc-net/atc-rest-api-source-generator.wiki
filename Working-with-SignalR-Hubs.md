@@ -198,6 +198,72 @@ const subscriptionId = await methods.subscribe(['System']);
   during the negotiation would fail the start.
 - `methods` (when the hub has any) invoke on the connection of the moment and reject while there is none.
 
+## Azure SignalR Service
+
+With Azure SignalR Service, the service holds the clients' connections instead of the API's instances. Scaling out then
+needs no sticky sessions and no backplane. It is a hosting choice: the specification and the generated code stay as
+they are, and the hub's path, events, methods and payloads are the same on the wire.
+
+On the server, reference `Microsoft.Azure.SignalR` and add one call:
+
+```csharp
+builder.Services
+    .AddSignalR()
+    .AddAzureSignalR();   // reads Azure:SignalR:ConnectionString
+
+app.MapHub<NotificationHub>(NotificationsHubContract.Url);   // unchanged
+```
+
+The connection string names the resource and how the API signs in to it. Prefer a managed identity to an access key:
+
+| Connection string | Signs in with |
+|-------------------|---------------|
+| `Endpoint=https://<name>.service.signalr.net;AuthType=azure.msi;Version=1.0;` | the app's system-assigned managed identity (`;ClientId=<id>` for a user-assigned one) |
+| `Endpoint=https://<name>.service.signalr.net;AuthType=azure;Version=1.0;` | `DefaultAzureCredential` - on a developer's machine, the account of `az login` or Visual Studio |
+| `Endpoint=https://<name>.service.signalr.net;AccessKey=...;Version=1.0;` | an access key - keep it in user secrets, app settings or Key Vault, never in source |
+
+**What stays the same**
+
+- The hub class (`Hub<I{Hub}HubClient>, I{Hub}Hub`) and the services that push through
+  `IHubContext<THub, I{Hub}HubClient>`. The SDK replaces what is underneath them.
+- The clients. The generated C# `{Hub}HubClient` and the TypeScript `create{Hub}HubConnection` / `use{Hub}Hub` connect
+  to the hub's path on the API as before. The API's negotiate answers with the service's address and an access token,
+  and the client follows it. The negotiation must not be skipped: do not set `SkipNegotiation` on the
+  `HubConnectionBuilder` (the generated TypeScript connection does not set it).
+- Authentication. The client's token (`AccessTokenProvider`, `accessTokenFactory`) is checked by the API's negotiate,
+  and `Context.User` in the hub is the user who negotiated. `[Authorize]` on the hub works as before.
+
+**What to watch**
+
+- **Service mode `Default`.** The hub's methods (`I{Hub}Hub`) run in the API, so the service must forward to it.
+  `Serverless` mode has no hub server: the events can still be sent through the service's REST API, but no declared
+  method is ever called.
+- **The hub's name on the service is the class name** (`NotificationHub`), not its path. Two APIs on one resource with
+  a hub class of the same name share its connections, groups and broadcasts. Set `ApplicationName` per API to keep
+  them apart: `.AddAzureSignalR(o => o.ApplicationName = "orders")`.
+- **CORS.** A browser client now also connects to `<name>.service.signalr.net`. The resource's own CORS settings decide
+  which origins it accepts; the API's CORS still covers the negotiate.
+- **Local development.** The local emulator only serves `Serverless` mode, so run the plain SignalR locally and turn
+  the service on where a connection string is configured:
+
+```csharp
+var signalR = builder.Services.AddSignalR();
+if (!string.IsNullOrEmpty(builder.Configuration["Azure:SignalR:ConnectionString"]))
+{
+    signalR.AddAzureSignalR();
+}
+```
+
+With Aspire, the AppHost declares the resource (`builder.AddAzureSignalR("signalr")`) and passes it to the API with
+`.WithReference(signalr)`. The API then reads it as the connection string `signalr`:
+`.AddAzureSignalR(builder.Configuration.GetConnectionString("signalr"))`.
+
+**Why the specification does not say it.** The specification describes the contract on the wire, and that contract
+is the same with or without the service. Where the connections are held, and with which credentials, belongs to each
+deployment's configuration. A local run, a test environment and production can differ, and a connection string has
+no place in a document the clients are generated from. An `x-` key for it would also have nothing to generate: the
+server's `AddSignalR()` and `MapHub` are the host's own two lines, and the clients do not change.
+
 ## In the Showcase
 
 The [[Showcase Demo]] declares its `notifications` hub in `Showcase.yaml`. The API's `NotificationHub` is a
