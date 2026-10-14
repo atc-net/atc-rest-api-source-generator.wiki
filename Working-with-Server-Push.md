@@ -121,8 +121,14 @@ get:
 | C# client (TypedClient) | use `typedClientResultStyle` Result: the Throw style throws for a 304, as for any 3xx it did not follow |
 | TypeScript client | `result.status === 'notModified'` |
 
-**✅ Pros:** works everywhere, stateless, scales like any GET, a client that was offline simply reads the current state.
-**❌ Cons:** news is as late as the interval; every client costs a request per interval even when nothing changed.
+**✅ Pros**
+- Works everywhere.
+- Stateless: scales like any GET.
+- A client that was offline simply reads the current state.
+
+**❌ Cons**
+- News is as late as the interval.
+- Every client costs a request per interval, even when nothing changed.
 
 > ⚠️ **React Query and SWR hooks:** a hook's query throws for anything but `ok`, so passing `If-None-Match` to a hook
 > turns a 304 into an error. In a browser, let the HTTP cache send the condition (it revalidates a response that has

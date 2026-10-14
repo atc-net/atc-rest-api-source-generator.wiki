@@ -154,8 +154,13 @@ Use when data is process-local:
 x-cache-mode: in-memory
 ```
 
-✅ **Pros:** Fastest access, no external dependencies
-❌ **Cons:** Not shared across instances, lost on restart
+**✅ Pros**
+- Fastest access
+- No external dependencies
+
+**❌ Cons**
+- Not shared across instances
+- Lost on restart
 
 ### 🌐 L2 (Distributed)
 
@@ -165,8 +170,13 @@ Use when data must be shared across all instances:
 x-cache-mode: distributed
 ```
 
-✅ **Pros:** Shared across instances, survives restarts
-❌ **Cons:** Network latency, requires external cache
+**✅ Pros**
+- Shared across instances
+- Survives restarts
+
+**❌ Cons**
+- Network latency
+- Requires an external cache
 
 ### 🔀 L1+L2 (Hybrid)
 

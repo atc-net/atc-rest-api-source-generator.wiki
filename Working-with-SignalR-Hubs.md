@@ -200,21 +200,51 @@ const subscriptionId = await methods.subscribe(['System']);
 
 ## Azure SignalR Service
 
-With Azure SignalR Service, the service holds the clients' connections instead of the API's instances. Scaling out then
-needs no sticky sessions and no backplane. It is a hosting choice: the specification and the generated code stay as
-they are, and the hub's path, events, methods and payloads are the same on the wire.
+With Azure SignalR Service, the service holds the clients' connections instead of the API's instances. Each API
+instance keeps a few connections of its own to the service, and the service routes every client's messages through
+them. It is a hosting choice: the specification and the generated code stay as they are, and the hub's path, events,
+methods and payloads are the same on the wire.
 
-On the server, reference `Microsoft.Azure.SignalR` and add one call:
+### Why use it
+
+Plain SignalR keeps every client connection in the API process. That is fine for one instance. With two or more, a
+client must reach the instance that holds its connection (sticky sessions), and a broadcast must reach the clients of
+every instance (a backplane, such as Redis). Azure SignalR Service removes both.
+
+**✅ Pros**
+- No sticky sessions and no backplane: any instance can serve any request, and a broadcast reaches every client.
+- The connections scale apart from the API: the service holds thousands of clients per unit while each API instance
+  holds a few connections to the service, so the API can scale on its own load.
+- The API no longer handles the clients' WebSockets, their keep-alives and their transport fallbacks, and the host's
+  connection limits no longer cap the number of clients.
+- Managed: TLS, metrics and logs in Azure Monitor, private endpoints, and Premium tier autoscale.
+- Nothing generated changes: the hub class, the `IHubContext` pushes and every generated client work as before.
+
+**❌ Cons**
+- A paid Azure resource, billed per unit and per message. The Free tier (20 connections) is for development only.
+- One more hop between client and API, so a little more latency.
+- One more resource to provision, secure and monitor, and a dependency on Azure.
+- Local development differs: the local emulator only serves `Serverless` mode, so locally you run plain SignalR.
+- The hub's methods still run in the API: the service takes the connections, not the work.
+
+**When it is worth it:** more than one API instance, or more clients than one instance holds comfortably. One
+instance with a few hundred clients is fine on plain SignalR.
+
+### Examples
+
+**The server.** Reference `Microsoft.Azure.SignalR` and add one call. The connection string is read from
+`Azure:SignalR:ConnectionString`:
 
 ```csharp
 builder.Services
     .AddSignalR()
-    .AddAzureSignalR();   // reads Azure:SignalR:ConnectionString
+    .AddAzureSignalR();
 
 app.MapHub<NotificationHub>(NotificationsHubContract.Url);   // unchanged
 ```
 
-The connection string names the resource and how the API signs in to it. Prefer a managed identity to an access key:
+**The connection string.** It names the resource and how the API signs in to it. Prefer a managed identity to an
+access key:
 
 | Connection string | Signs in with |
 |-------------------|---------------|
@@ -222,29 +252,21 @@ The connection string names the resource and how the API signs in to it. Prefer 
 | `Endpoint=https://<name>.service.signalr.net;AuthType=azure;Version=1.0;` | `DefaultAzureCredential` - on a developer's machine, the account of `az login` or Visual Studio |
 | `Endpoint=https://<name>.service.signalr.net;AccessKey=...;Version=1.0;` | an access key - keep it in user secrets, app settings or Key Vault, never in source |
 
-**What stays the same**
+**A credential in code** instead of a connection string (with `Azure.Identity`):
 
-- The hub class (`Hub<I{Hub}HubClient>, I{Hub}Hub`) and the services that push through
-  `IHubContext<THub, I{Hub}HubClient>`. The SDK replaces what is underneath them.
-- The clients. The generated C# `{Hub}HubClient` and the TypeScript `create{Hub}HubConnection` / `use{Hub}Hub` connect
-  to the hub's path on the API as before. The API's negotiate answers with the service's address and an access token,
-  and the client follows it. The negotiation must not be skipped: do not set `SkipNegotiation` on the
-  `HubConnectionBuilder` (the generated TypeScript connection does not set it).
-- Authentication. The client's token (`AccessTokenProvider`, `accessTokenFactory`) is checked by the API's negotiate,
-  and `Context.User` in the hub is the user who negotiated. `[Authorize]` on the hub works as before.
+```csharp
+builder.Services
+    .AddSignalR()
+    .AddAzureSignalR(options =>
+    {
+        options.Endpoints =
+        [
+            new ServiceEndpoint(new Uri("https://<name>.service.signalr.net"), new DefaultAzureCredential()),
+        ];
+    });
+```
 
-**What to watch**
-
-- **Service mode `Default`.** The hub's methods (`I{Hub}Hub`) run in the API, so the service must forward to it.
-  `Serverless` mode has no hub server: the events can still be sent through the service's REST API, but no declared
-  method is ever called.
-- **The hub's name on the service is the class name** (`NotificationHub`), not its path. Two APIs on one resource with
-  a hub class of the same name share its connections, groups and broadcasts. Set `ApplicationName` per API to keep
-  them apart: `.AddAzureSignalR(o => o.ApplicationName = "orders")`.
-- **CORS.** A browser client now also connects to `<name>.service.signalr.net`. The resource's own CORS settings decide
-  which origins it accepts; the API's CORS still covers the negotiate.
-- **Local development.** The local emulator only serves `Serverless` mode, so run the plain SignalR locally and turn
-  the service on where a connection string is configured:
+**Plain SignalR locally, the service where it is configured:**
 
 ```csharp
 var signalR = builder.Services.AddSignalR();
@@ -254,15 +276,89 @@ if (!string.IsNullOrEmpty(builder.Configuration["Azure:SignalR:ConnectionString"
 }
 ```
 
-With Aspire, the AppHost declares the resource (`builder.AddAzureSignalR("signalr")`) and passes it to the API with
-`.WithReference(signalr)`. The API then reads it as the connection string `signalr`:
-`.AddAzureSignalR(builder.Configuration.GetConnectionString("signalr"))`.
+**Several APIs on one resource.** The service names a hub by its class (`NotificationHub`), not by its path. Two APIs
+with a hub class of the same name would share its connections, groups and broadcasts. Give each API its own
+`ApplicationName`:
 
-**Why the specification does not say it.** The specification describes the contract on the wire, and that contract
-is the same with or without the service. Where the connections are held, and with which credentials, belongs to each
-deployment's configuration. A local run, a test environment and production can differ, and a connection string has
-no place in a document the clients are generated from. An `x-` key for it would also have nothing to generate: the
-server's `AddSignalR()` and `MapHub` are the host's own two lines, and the clients do not change.
+```csharp
+builder.Services
+    .AddSignalR()
+    .AddAzureSignalR(options => options.ApplicationName = "orders");
+```
+
+**Aspire.** The AppHost declares the resource and passes it to the API, which reads it as the connection string
+`signalr`:
+
+```csharp
+// AppHost
+var signalr = builder.AddAzureSignalR("signalr");
+builder.AddProject<Projects.Orders_Api>("api")
+    .WithReference(signalr);
+
+// Orders.Api
+builder.Services
+    .AddSignalR()
+    .AddAzureSignalR(builder.Configuration.GetConnectionString("signalr"));
+```
+
+**Provisioning with the Azure CLI.** Create the resource in `Default` mode, and let the API's managed identity sign
+in with the role *SignalR App Server*:
+
+```bash
+az signalr create --name orders-signalr --resource-group orders-rg \
+  --sku Standard_S1 --unit-count 1 --service-mode Default
+
+az role assignment create --role "SignalR App Server" \
+  --assignee <the API's managed identity principal id> \
+  --scope $(az signalr show --name orders-signalr --resource-group orders-rg --query id -o tsv)
+```
+
+**Pushing from a service: unchanged.** `IHubContext` sends through the service:
+
+```csharp
+public sealed class OrderNotifier(IHubContext<OrdersHub, IOrdersHubClient> hub)
+{
+    public Task OrderChangedAsync(Order order)
+        => hub.Clients.Group($"customer-{order.CustomerId}").OrderChanged(order);
+}
+```
+
+**The clients: unchanged.** They connect to the hub's path on the API. The API's negotiate answers with the service's
+address and an access token, and the client follows it:
+
+```csharp
+await using var hub = new OrdersHubClient(
+    new HubConnectionBuilder()
+        .WithUrl(new Uri(apiAddress, OrdersHubClient.Url), o => o.AccessTokenProvider = GetTokenAsync)
+        .WithAutomaticReconnect()
+        .Build());
+```
+
+```typescript
+const connection = createOrdersHubConnection('https://api.contoso.com', () => callbacks);   // as before
+```
+
+### Things to watch
+
+- **Service mode `Default`.** The hub's methods (`I{Hub}Hub`) run in the API, so the service must forward to it.
+  `Serverless` mode has no hub server: the events can still be sent through the service's REST API, but no declared
+  method is ever called.
+- **Do not skip the negotiation.** Do not set `SkipNegotiation` on the `HubConnectionBuilder`: the redirect to the
+  service is in the negotiate answer. The generated TypeScript connection does not skip it.
+- **Authentication stays in the API.** The client's token (`AccessTokenProvider`, `accessTokenFactory`) is checked by
+  the API's negotiate. `Context.User` in the hub is the user who negotiated, and `[Authorize]` on the hub works as
+  before.
+- **CORS.** A browser client now also connects to `<name>.service.signalr.net`. The resource's own CORS settings
+  decide which origins it accepts; the API's CORS still covers the negotiate.
+- **An instance that stops.** The clients routed to it lose their connection and reconnect, to another instance. The
+  generated connections reconnect by themselves; re-read what a client may have missed, as after any reconnect.
+
+### Why the specification does not say it
+
+The specification describes the contract on the wire, and that contract is the same with or without the service.
+Where the connections are held, and with which credentials, belongs to each deployment's configuration: a local run,
+a test environment and production can differ, and a connection string has no place in a document the clients are
+generated from.
 
 ## In the Showcase
 
