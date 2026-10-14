@@ -5,7 +5,7 @@
 > [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) ProblemDetails, and that reads every body by its declared media
 > type.
 >
-> v3 requires **Atc.Rest.MinimalApi 3.0**, which makes the same move for the errors it produces (validation,
+> A server that references **Atc.Rest.MinimalApi** needs **3.0**, which makes the same move for the errors it produces (validation,
 > unhandled exceptions). A server that builds on an older package stops with `ATC_API_DEP013`, and
 > `migrate validate` warns about it (and about an Atc.Rest.Client older than 2.6.0) before a migration. Both are covered here, per consumer: [the server](#-server-handlers-and-the-wire),
 > [the C# client](#-c-client), [the TypeScript client](#-typescript-client),
@@ -539,6 +539,11 @@ is on [[Working with Extensible Enums]].
   `DeviceStatus.KnownValues`, and `[InlineData(DeviceStatus.Online)]` becomes `MemberData`. The compiler reports
   each place (CS9135, CS0315, CS0030). In v2 a value the client did not know made `System.Text.Json` throw, and the
   caller lost the whole response.
+- **A string becomes the enum only when written out:** `(DeviceStatus)"online"` or `new DeviceStatus("online")`
+  (`DeviceStatus s = "online";` does not compile, CS0266), so `cond ? null : DeviceStatus.Online` is a
+  `DeviceStatus?`. Two things compile and still need a change: `Enum.TryParse<DeviceStatus>` / `Enum.Parse` /
+  `Enum.IsDefined` throw at run time (use `DeviceStatus.TryParse` or the conversion), and a `switch` on an optional
+  property goes over `status?.Value`.
 - **TypeScript clients:** a union is `'online' | 'offline' | (string & {})` and a Zod enum schema accepts any
   string. A `switch` needs a `default`; a `never` check in it no longer compiles.
 - **Servers keep strict C# enums**, and integer enums stay C# enums everywhere (they already hold any number).
@@ -799,7 +804,7 @@ Better than restoring: throw a domain exception mapped with `MapException`, or r
 
 ## ✅ Checklist
 
-1. Update `Atc.Rest.Api.SourceGenerator` and `Atc.Rest.MinimalApi` to 3.x together, and `Atc.Rest.Client` (for
+1. Update `Atc.Rest.Api.SourceGenerator` to 3.x and, where the server references it, `Atc.Rest.MinimalApi` to 3.x with it, and `Atc.Rest.Client` (for
    EndpointPerOperation clients and the TypedClient's Result style) to 2.6.0.
 2. Build. Fix the [source breaks](#source-breaks) the compiler reports (typically `NotFound("…")` where the spec
    declares a model).
@@ -816,6 +821,6 @@ Better than restoring: throw a domain exception mapped with `MapException`, or r
 9. Browser clients that need a download's file name: expose `Content-Disposition` in the API's CORS policy.
 10. Properties and parameters declared `format: date` are `DateOnly` now: fix the code that built or read them as
     `DateTimeOffset`, and tell API consumers the wire value is `yyyy-MM-dd`.
-. Build the code that uses a generated client and fix the enum uses the compiler reports (`switch` over `.Value`
+11. Build the code that uses a generated client and fix the enum uses the compiler reports (`switch` over `.Value`
     with `Names`, `KnownValues`); then look for the places where a value the client does not know should be handled
     (`IsKnown`) - see [[Working with Extensible Enums]].

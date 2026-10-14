@@ -111,7 +111,7 @@ public readonly record struct DeviceStatus : IParsable<DeviceStatus>
     public string Value { get; }                 // the value on the wire
     public bool IsKnown { get; }                 // true for a value the specification lists
 
-    public static implicit operator DeviceStatus(string value);
+    public static explicit operator DeviceStatus(string value);   // (DeviceStatus)"rebooting"
     public string ToWireValue();                 // = Value
     public override string ToString();           // = Value
 
@@ -136,7 +136,7 @@ public static class DeviceStatusExtensions
 | `Value` | The value as it is on the wire (`"in-maintenance"`); `null` only for `default(DeviceStatus)` |
 | `IsKnown` | Whether the value is one the specification lists |
 | `ToString()` / `ToWireValue()` | The value on the wire (empty for `default`) |
-| implicit conversion from `string`, `Parse`, `TryParse` | Accept **any** value; `IsKnown` tells you whether it is listed. `TryParse` fails only for `null` |
+| explicit conversion from `string`, `Parse`, `TryParse` | Accept **any** value; `IsKnown` tells you whether it is listed. `TryParse` fails only for `null` |
 
 On the wire it is the plain JSON string, also as a dictionary key (`Dictionary<DeviceStatus, int>` reads and writes
 `{"online": 3}`). Reading is case-insensitive for the listed values, as `JsonStringEnumConverter` was: `"ONLINE"` is
@@ -177,7 +177,8 @@ var colour = device.Status.Value switch
 };
 ```
 
-For a nullable value, switch on `status?.Value`. The `_` arm is not optional any more: it is where a value the
+For a nullable value - an optional property is one - switch on `status?.Value`: `status.Value` is
+`Nullable<DeviceStatus>.Value`, the struct, not the wire string, and does not compile in a `case`. The `_` arm is not optional any more: it is where a value the
 server added later ends up - which is exactly the case the compiler could not warn you about with a C# enum.
 
 ### List the values: `KnownValues`
@@ -210,7 +211,7 @@ Think about the places where a fallback used to be implicit. A `!= DeviceStatus.
 ### Create a value: from a string, from another enum
 
 ```csharp
-DeviceStatus status = "rebooting";                       // implicit conversion - any value
+var status = (DeviceStatus)"rebooting";                  // written out - any value
 var parsed = DeviceStatus.Parse(input);                  // the same
 var fromServerEnum = new DeviceStatus(serverStatus.ToString());   // map from a C# enum by name
 ```
@@ -225,9 +226,12 @@ type, or through a small `switch`.
   written as JSON `null`. A C# enum's default was its first member. The client only produces it for a property
   that is missing from a response, or `null` in it.
 - `DeviceStatus? x = null` is a nullable struct, as before.
-- `new DeviceStatus(null!)` and the implicit conversion of a `null` string throw `ArgumentNullException`. Watch out
-  for `condition ? null : DeviceStatus.Online`: the `null` binds to the implicit conversion (the compiler warns with
-  CS8625). Write `condition ? (DeviceStatus?)null : DeviceStatus.Online`.
+- `new DeviceStatus(null!)` and `(DeviceStatus)(string)null!` throw `ArgumentNullException`. The conversion from a
+  string is explicit, so a `null` never turns into one by accident: `condition ? null : DeviceStatus.Online` is a
+  `DeviceStatus?` that is `null` (an implicit conversion took the `null` for a string and threw).
+- `Enum.TryParse<DeviceStatus>`, `Enum.Parse<DeviceStatus>` and `Enum.IsDefined` **compile** - their constraint is
+  only `struct` - and throw `ArgumentException` ("Type provided must be an Enum") at run time. Use
+  `DeviceStatus.TryParse`, `(DeviceStatus)s` or `new DeviceStatus(s)`.
 
 ### Tests
 
@@ -346,7 +350,9 @@ Everything that compares, assigns or passes a value keeps compiling. These patte
 | `case DeviceStatus.Online:` / `DeviceStatus.Online => …` | `switch (x.Value) { case DeviceStatus.Names.Online: … }` |
 | `x is DeviceStatus.Online` / `is DeviceStatus.A or DeviceStatus.B` | `x == DeviceStatus.Online` / `x.Value is DeviceStatus.Names.A or DeviceStatus.Names.B` |
 | `Enum.GetValues<DeviceStatus>()` / `Enum.GetNames<…>()` | `DeviceStatus.KnownValues` / `DeviceStatus.KnownValues.Select(v => v.Value)` |
-| `Enum.TryParse<DeviceStatus>(s, out var v)` | `DeviceStatus v = s;` then check `v.IsKnown` |
+| `Enum.TryParse<DeviceStatus>(s, out var v)` - **compiles, throws at run time** | `DeviceStatus.TryParse(s, null, out var v)` or `var v = (DeviceStatus)s;`, then check `v.IsKnown` |
+| `switch (x.Status)` on an optional (nullable) property | `switch (x.Status?.Value)` - `.Value` alone is the `Nullable<T>` value |
+| `cond ? null : DeviceStatus.Online` | unchanged, and now a `DeviceStatus?` |
 | a helper constrained `where T : struct, Enum` | relax it to `where T : struct` when it only uses `ToString()` |
 | `(int)x`, `(DeviceStatus)999`, `x.HasFlag(…)` | not available - use `new DeviceStatus("…")` for an unknown value |
 | `[InlineData(DeviceStatus.Online)]` | `[MemberData]` with a `TheoryData<DeviceStatus>` |
