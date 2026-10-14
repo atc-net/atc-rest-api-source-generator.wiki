@@ -65,6 +65,12 @@ A payload is written short or as a schema:
 | `boolean` | `{ type: boolean }` | `bool` | `boolean` |
 | `Notice[]`, `string[]` | `{ type: array, items: ... }` | `IReadOnlyList<Notice>` | `Notice[]` |
 
+A payload that names a schema the document does not have is an error (`ATC_API_SCH013`, naming the hub, the
+member and the schema) under every validation strategy, as any other dangling reference. A schema that is an array or
+primitive alias (`Tasks: array of Task`, `Score: integer`) is the type it names, as wherever else it is used. In C#
+a model is written fully qualified (`global::{Project}.Generated[.{Segment}].Models.{Name}`), so a schema named like a
+.NET type the hub file uses (`Task`) is still the model.
+
 An event or a method declared twice is read once. A name that is no C# identifier (`user-activity`) is written in
 PascalCase in code (`OnUserActivity`, `onUserActivity`) and stays as it is on the wire. Two names that give one
 identifier, or a name a generated class already has a member of (an event `Events`, a method `Start`), are told apart
@@ -108,6 +114,7 @@ app.MapHub<NotificationHub>(NotificationsHubContract.Url);
 A client project that references `Microsoft.AspNetCore.SignalR.Client` gets `{Hub}HubClient` in
 `{Project}.Generated.Hubs`, in every generation mode. Without the package the generator reports
 [ATC_API_DEP012](Analyzer-Rules) (information) and generates no hub client - the rest of the client is unaffected.
+`atc-rest-api-gen generate client` adds the package to the project it scaffolds when the specification declares hubs.
 
 ```csharp
 await using var hub = new NotificationsHubClient(
