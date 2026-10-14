@@ -443,6 +443,42 @@ public interface IListAccountsAsAsyncEnumerableHandler
 > calls the operation again with it as the `Last-Event-ID` header - declare that header parameter on the operation;
 > see [Resuming an event stream](Working-with-CSharp-Client#-consuming-streaming-responses-iasyncenumerablet). A `multipart/mixed` stream whose `Content-Type` names no `boundary` is
 > an error (C#: `InvalidDataException`), not an empty stream; a part needs no headers of its own.
+>
+> 🫀 **A long-lived event stream** needs three things besides its items, and the Showcase's `listLivePriceEvents`
+> (`ListLivePriceEventsHandler`, `LivePriceFeed`) does all three:
+>
+> - **A heartbeat.** A proxy or load balancer closes a connection that is quiet for a while (often 60 seconds or less), so
+>   send something well within that - every 15 seconds is common. The event writer (`TypedResults.ServerSentEvents`,
+>   `SseFormatter`) writes items only and has no comment line (`: keep-alive`), so the heartbeat is a named event:
+>   `new SseItem<T>(default!, "ping")`. Every generated client reads a named event past, so the callers never see it;
+>   give it no id, so it does not move the client's `Last-Event-ID`. The handler waits for the next item and sends the
+>   ping when that takes longer than the interval - the wait for the item goes on across pings, so none is missed.
+> - **Replay.** The event id is the item's sequence. Keep a bounded buffer of the latest items; a client that sends
+>   `Last-Event-ID` gets the items after it from the buffer, then the live ones - take the buffer's part and join the
+>   live feed under one lock, so nothing comes twice or goes missing between them. When the id is older than the buffer,
+>   the stream starts at the oldest item it still has and a declared response header says how many are gone
+>   (`X-Events-Missed`); the client sees the gap in the ids as well.
+> - **Fan-out.** One feed, a bounded queue (`Channel.CreateBounded`) per subscriber. A subscriber whose queue is full is
+>   cut off - its stream ends as a dropped connection does, and it resumes from the buffer - so a slow reader never
+>   holds up the feed or the other readers.
+>
+> 📐 **OpenAPI 3.2: `itemSchema`.** In a 3.2 document, declare a stream with `itemSchema` on the streaming media type,
+> and nothing else: `itemSchema` alone makes the operation a stream on the server and in every client, without
+> `x-return-async-enumerable`. `schema` + `x-return-async-enumerable` is the spelling for 3.0 and 3.1 documents, and
+> keeps working in 3.2. Don't declare both `schema` and `itemSchema` on one media type: `itemSchema` describes each
+> item, `schema` the whole body.
+>
+> ```yaml
+> openapi: 3.2.0
+> # ...
+>       responses:
+>         '200':
+>           description: Events
+>           content:
+>             text/event-stream:
+>               itemSchema:
+>                 $ref: '#/components/schemas/OrderStatusUpdate'
+> ```
 
 ### 📝 Return 200 - Plain Text / CSV / XML
 

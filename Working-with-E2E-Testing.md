@@ -142,6 +142,7 @@ export class NavigationPage {
 | notifications | `/notifications` | SignalR: subscribe, receive its own message, nothing after unsubscribe; the HTTP stream's first event |
 | notification-subscriptions | `/notifications/subscriptions` | Create, details (`getSubscriptionById`), delete - checked against the API |
 | webhook-demo | `/webhooks/demo` | Each of the three webhooks reaches the page over SignalR |
+| live-price-feed | API only | The live price feed: two subscribers read one feed, a resume after `Last-Event-ID` (and `X-Events-Missed` from the start), `ping` events in a quiet market |
 | auth | API only | No token: 401; a token without the scopes: 403; with both scopes: 201 and delete |
 | exception-testing | `/testing/exceptions` | Run all tests, results |
 | navigation | sidebar | Nav items, click navigation |
