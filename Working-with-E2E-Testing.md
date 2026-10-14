@@ -1,8 +1,8 @@
-# Working with E2E Testing
+# 🧪 Working with E2E Testing
 
 The Showcase sample includes a Playwright end-to-end test suite that tests both the Blazor WASM and React frontends using the same test specs.
 
-## Architecture
+## 🏗️ Architecture
 
 ```
 test/Showcase.E2ETests/
@@ -16,7 +16,7 @@ test/Showcase.E2ETests/
 
 **Key design**: Playwright's multi-project feature runs every spec file against both apps automatically. `page.goto('/accounts')` resolves to `http://localhost:5048/accounts` for Blazor and `http://localhost:5173/accounts` for React.
 
-### Selector Strategy
+### 🎯 Selector Strategy
 
 Both MudBlazor and MUI render semantic HTML, so role-based selectors work across both apps:
 
@@ -29,7 +29,7 @@ page.getByRole('table')                             // both apps
 
 Only the navigation sidebar needs app-specific selectors (Blazor renders `<a>` links, React renders `<div role="button">`). The `navigation.page.ts` page object handles this via the `appType` fixture.
 
-## Prerequisites
+## 📋 Prerequisites
 
 ```bash
 cd test/Showcase.E2ETests
@@ -37,7 +37,7 @@ npm install
 npx playwright install chromium
 ```
 
-## Running Tests
+## ▶️ Running Tests
 
 The `webServer` config in `playwright.config.ts` starts the API and the frontends from the current source. If something already holds one of the ports (an Aspire or IDE run, an older build), the run fails rather than testing it. Stop it, or set `PW_REUSE=1` to test the running apps on purpose (never in CI). A cold start may take a few minutes. Tests are not retried: a test that fails once is reported as failing.
 
@@ -49,7 +49,7 @@ npm run test:ui           # interactive UI mode
 npm run report            # view HTML report from last run
 ```
 
-### Useful Flags
+### 🚩 Useful Flags
 
 ```bash
 npx playwright test accounts.spec.ts          # single spec file
@@ -58,7 +58,7 @@ npx playwright test --headed --project=react  # visible browser, React only
 npx playwright test --debug                   # step-by-step debugger
 ```
 
-## Ports
+## 🔌 Ports
 
 | App | Port | Source |
 |-----|------|--------|
@@ -69,7 +69,7 @@ npx playwright test --debug                   # step-by-step debugger
 
 The tests read the ports from `test/Showcase.E2ETests/ports.ts`; a spec that calls the API directly imports `apiBaseUrl` from there.
 
-## Page Object Pattern
+## 📄 Page Object Pattern
 
 Each page has a thin page object wrapping its key elements. Page objects use Locator properties and action methods — no abstract base classes or inheritance hierarchies.
 
@@ -91,7 +91,7 @@ export class AccountsPage {
 }
 ```
 
-### Handling App Differences
+### 🔀 Handling App Differences
 
 When Blazor and React render different text for the same element, use regex:
 
@@ -118,7 +118,7 @@ export class NavigationPage {
 }
 ```
 
-## Test Coverage
+## 📊 Test Coverage
 
 21 spec files cover the Showcase pages. Each spec creates its own data and checks the outcome both in the UI and against the API:
 
@@ -147,7 +147,7 @@ export class NavigationPage {
 | exception-testing | `/testing/exceptions` | Run all tests, results |
 | navigation | sidebar | Nav items, click navigation |
 
-## Browser errors fail a test
+## 🚨 Browser errors fail a test
 
 Every test watches its page through the automatic `browserErrors` fixture (`fixtures/test.ts`). An uncaught exception, a console error or a failed request fails the test. A test that causes an error on purpose names it, with a reason:
 
@@ -167,7 +167,7 @@ Two kinds of noise are tolerated. On every app: a GET cancelled before its answe
 
 The Blazor tests load fonts from fonts.gstatic.com, and a seeded user's details page loads map tiles from openstreetmap.org, so an offline runner fails them.
 
-## Writing New Tests
+## ✍️ Writing New Tests
 
 1. Create a page object in `page-objects/` with role-based selectors
 2. Create a spec in `specs/` importing `{ test, expect }` from `'../fixtures/test'`

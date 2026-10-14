@@ -1,16 +1,16 @@
-# Working with Webhooks
+# 🔔 Working with Webhooks
 
 This guide explains how to use OpenAPI 3.1 webhooks with the source generator.
 
 > 💡 Choosing between webhooks, a stream, a SignalR hub and polling? See [[Working with Server Push]].
 
-## Overview
+## 📖 Overview
 
 Webhooks are API callbacks — instead of your server responding to client requests, the API **sends data to your endpoint** when an event occurs. The source generator creates all the infrastructure you need to receive and handle webhook callbacks.
 
 > **Requires OpenAPI 3.1** — Webhooks use the `webhooks` root element, which is only available in OpenAPI 3.1+. For OpenAPI 3.0 specs, use regular paths instead.
 
-## What Gets Generated
+## 📦 What Gets Generated
 
 For each webhook definition, the generator creates:
 
@@ -22,9 +22,9 @@ For each webhook definition, the generator creates:
 | `WebhookEndpointExtensions` | Minimal API endpoint registration |
 | `WebhookServiceCollectionExtensions` | DI registration template |
 
-## Defining Webhooks
+## ✍️ Defining Webhooks
 
-### OpenAPI YAML
+### 📄 OpenAPI YAML
 
 Webhooks are defined at the document root level (not inside `paths`):
 
@@ -99,7 +99,7 @@ components:
           type: string
 ```
 
-### Key Rules
+### 📏 Key Rules
 
 - Each webhook has a **name** (e.g., `newPet`, `orderShipped`)
 - Use `operationId` to control the generated class names (defaults to `On{WebhookName}`)
@@ -107,9 +107,9 @@ components:
 - `responses` define the HTTP status codes your handler can return
 - Webhooks are typically `post`, but any HTTP method is supported
 
-## Generated Code
+## ⚙️ Generated Code
 
-### Handler Interface
+### 🧩 Handler Interface
 
 ```csharp
 namespace MyApi.Generated.Webhooks.Handlers;
@@ -126,7 +126,7 @@ public interface IOnNewPetWebhookHandler
 }
 ```
 
-### Parameter Class
+### 📥 Parameter Class
 
 ```csharp
 namespace MyApi.Generated.Webhooks.Parameters;
@@ -143,7 +143,7 @@ public sealed class OnNewPetWebhookParameters
 }
 ```
 
-### Result Class
+### 📤 Result Class
 
 Factory methods are generated from your `responses` definitions:
 
@@ -177,7 +177,7 @@ public sealed class OnNewPetWebhookResult : IResult
 }
 ```
 
-### Endpoint Registration
+### 🔗 Endpoint Registration
 
 All webhooks are registered under a route group (default: `/webhooks`):
 
@@ -233,7 +233,7 @@ public static class WebhookEndpointExtensions
 > The standard verbs keep their dedicated `MapPost` / `MapGet` / … as shown above. See
 > [[Working with OpenAPI]] → *HTTP QUERY and Custom Verbs*.
 
-## Implementing Handlers
+## 🛠️ Implementing Handlers
 
 Create your handler implementation in the Domain project:
 
@@ -279,7 +279,7 @@ public sealed class OnNewPetWebhookHandler : IOnNewPetWebhookHandler
 }
 ```
 
-## Wiring Up in Program.cs
+## 🔌 Wiring Up in Program.cs
 
 ```csharp
 var builder = WebApplication.CreateBuilder(args);
@@ -299,9 +299,9 @@ app.MapEndpoints();
 app.Run();
 ```
 
-## Configuration
+## 🔧 Configuration
 
-### Marker File Options
+### 📌 Marker File Options
 
 In your `.atc-rest-api-server` marker file:
 
@@ -317,7 +317,7 @@ In your `.atc-rest-api-server` marker file:
 | `generateWebhooks` | `boolean` | `true` | Enable/disable webhook generation |
 | `webhookBasePath` | `string` | `"/webhooks"` | Route prefix for webhook endpoints |
 
-### Naming Convention
+### 🏷️ Naming Convention
 
 | YAML | Interface | Parameters | Result | Route |
 |------|-----------|------------|--------|-------|
@@ -327,7 +327,7 @@ In your `.atc-rest-api-server` marker file:
 
 The `operationId` overrides the default naming. If you specify `operationId: handleNewPet`, the handler becomes `IHandleNewPetWebhookHandler`.
 
-### Namespace Structure
+### 🗂️ Namespace Structure
 
 ```
 {ProjectName}.Generated.Webhooks.Handlers/     — Handler interfaces
@@ -337,7 +337,7 @@ The `operationId` overrides the default naming. If you specify `operationId: han
 {ProjectName}.Generated.DependencyInjection/    — DI registration
 ```
 
-## Response Status Codes
+## 🚦 Response Status Codes
 
 The result class factory methods are generated from your `responses` definition:
 
@@ -362,7 +362,7 @@ Webhook factories are acknowledgements without a body. With the generated host w
 `UseStatusCodePages()`, on by default since 3.0), their error statuses still reach the sender as an RFC 9457
 ProblemDetails - see [[Working with Error Responses]].
 
-## Webhooks Without a Payload
+## 📭 Webhooks Without a Payload
 
 For event-only webhooks (no request body), the handler interface omits the parameters class:
 
@@ -385,7 +385,7 @@ public interface IOnSystemHeartbeatWebhookHandler
 }
 ```
 
-## Next Steps
+## ➡️ Next Steps
 
 - [[Working with Security]] — Protect webhook endpoints with authentication
 - [[Working with Validations]] — Add FluentValidation to webhook parameters
