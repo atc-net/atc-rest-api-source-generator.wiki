@@ -113,6 +113,25 @@ var created = inner is INestedHttpResult wrapper ? wrapper.Result : inner;
 created.Should().BeOfType<Created<Thing>>();
 ```
 
+**One helper for every operation.** Every generated `{Operation}Result` (and webhook result) is an
+`INestedHttpResult` itself, whose `Result` is what it writes - so a test helper shared by all handler tests takes an
+`IResult` and unwraps any level, without reflection over a private field (as 2.x helpers did with `innerResult`):
+
+```csharp
+public static IResult Unwrap(this IResult result)
+    => result is INestedHttpResult nested ? nested.Result.Unwrap() : result;
+
+public static T ValueOf<T>(this IResult result, int statusCode)
+{
+    var inner = result.Unwrap();
+    ((IStatusCodeHttpResult)inner).StatusCode.Should().Be(statusCode);
+    return ((IValueHttpResult)inner).Value.Should().BeAssignableTo<T>().Subject;
+}
+
+// A 400: the validation problem, whichever factory made it
+var problem = result.ValueOf<ValidationProblemDetails>(StatusCodes.Status400BadRequest);
+```
+
 Additive changes, source compatible:
 
 - `TooManyRequests(int? retryAfterSeconds = null, string? message = null)` now sets `Retry-After`.
@@ -256,6 +275,57 @@ the pair for both, so the host wiring does not depend on a second package: witho
 `AddApiHandlersFromDomain()` + `MapEndpoints()`, switch to `Add{Project}Api()` + `Map{Project}Api()` - the table in
 [[Working with Error Responses]] lists what `MapEndpoints()` alone leaves out (ProblemDetails, the enum converter,
 the output cache, authentication before a user-partitioned rate limiter, the XML problem writer).
+
+**A host that orders its own pipeline.** `Map{Project}Api()` adds its middleware where it is called. A host that
+already has the error handler outermost, status code pages, authentication and authorization in an order of its own
+turns off what it has and calls `Map{Project}Api()` after its authorization:
+
+```csharp
+app.UseGlobalErrorHandler();   // the host's own, outermost
+app.UseStatusCodePages();
+// ... HSTS, HTTPS, CORS
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapMyApi(options =>
+{
+    options.UseGlobalErrorHandler = false;
+    options.UseStatusCodePages = false;
+    options.UseAuthentication = false;
+    options.UseAuthorization = false;
+});
+```
+
+Or keep `MapEndpoints()` and take only `Add{Project}Api()` for the services - then the table in
+[[Working with Error Responses]] lists what the host wires itself.
+
+**Security declared with Atc's extensions alone counts.** A specification without `components.securitySchemes` whose
+access is `x-authorize-roles` / `x-authentication-required: true` got protected endpoints, but early v3 builds wired
+the host as if it had no security: `Map{Project}Api()` added no `UseAuthentication()` / `UseAuthorization()`, and put a
+rate limiter that partitions by user (`x-ratelimit-partition: user`) before authentication - where it reads no user and
+falls back to the IP address. Now any operation that requires a caller counts: the middleware is added (authentication
+before a user-partitioned limiter), and `ApiMiddlewareOptions.UseAuthentication` / `UseAuthorization` default to `true`.
+The host registers its authentication scheme (`AddAuthentication().AddJwtBearer(...)`, Microsoft.Identity.Web, ...)
+as before.
+
+**`{Project}` is the API's name.** The methods are named after the namespace's last segment that names the API: a
+trailing `Contracts`, `Api` or `Server` is skipped, and a trailing "Api" is taken off the name. Set the server
+marker's `apiName` to choose it.
+
+| Namespace | v2 / early v3 | v3 |
+|---|---|---|
+| `Contoso.IoT.Nexus.Api.Contracts` | `AddContractsApi()` / `MapContractsApi()` | `AddNexusApi()` / `MapNexusApi()` |
+| `Company.Product.Api` | `AddApi()` / `MapApi()` | `AddProductApi()` / `MapProductApi()` |
+| `Showcase` | `AddShowcaseApi()` | unchanged |
+| any, with `"apiName": "Fleet"` | - | `AddFleetApi()` / `MapFleetApi()` |
+
+The same name is used for `Use{Project}Api()`, `Add{Project}ApiVersioning()`, `Map{Project}Webhooks()` and
+`Add{Project}OpenIdConnectAuthentication()`. *Action:* rename the calls the compiler reports, or set `apiName` to the
+old name.
+
+**`Add{Project}Handlers()` is gone** (and `Add{Project}WebhookHandlers()`). Both were public and registered nothing -
+their bodies were commented-out hints. The handlers are registered by the domain project
+(`AddApiHandlersFromDomain()`); remove a call to either.
 
 **Output caching is wired too** when the specification has `x-cache-type: output`. In v2 the policies were generated
 and attached to the endpoints, but nothing cached until the host called `AddApiOutputCaching()` and
@@ -614,7 +684,7 @@ is on [[Working with Extensible Enums]].
 | `ApiError.message` = a short (≤ 200 characters) `text/plain` body or JSON string → ProblemDetails `detail` → `title` → `message` → status text → `HTTP {status}` (v2: `title` first, and any string body - a proxy's HTML page landed in toasts); the full body stays in `error.body`, and `errorMessage()` takes the content type as an optional fourth argument | error toasts show the server's message instead of "Not Found" or a page |
 | `ApiError<TBody>` with `body`, `type`, `title`, `detail`, `instance`; `ValidationError` passes the body on | additive; the extra constructor argument is optional |
 | **A schema named like the client's own exports or a platform global is `{Name}Model`.** `ApiError`, `ApiResult`, `ValidationError`, `ApiClient`, `RequestOptions`, ... collided with the client's own types in `index.ts` (TS2308); `Response`, `Request`, `Headers`, `Error`, `Blob`, `File`, `FormData`, `URL`, `Promise`, `Date`, `Map`, `Record`, `Omit`, ... (the globals and utility types the generated code names - a schema named `Event` is fine) shadowed the global in every file that imported the model (the hooks could not read `response.status`). Such a schema is `ResponseModel`, `ErrorModel`, ... in the TypeScript client (and `ErrorModel2` when `ErrorModel` is a schema too); the wire is unchanged | code that names such a type renames it; the C# generators keep the schema's name |
-| **An optional model property is `?: T \| null`.** A .NET server writes `null` for a property without a value (System.Text.Json's default), so `note?: string` was a type the wire did not keep: `note` was `null` at run time while the type promised `string \| undefined`. The models say so now, the Zod schemas agree (`.nullish()`), and a pagination base's `results` is `T[] \| null` when it is optional. A form part keeps `?: T` - it is left out, never sent as null | code that narrows on `!== undefined` also handles `null` (`!= null` does both) |
+| **An optional model property is `?: T \| null`.** A .NET server writes `null` for a property without a value (System.Text.Json's default), so `note?: string` was a type the wire did not keep: `note` was `null` at run time while the type promised `string \| undefined`. The models say so now, the Zod schemas agree (`.nullish()`), and a pagination base's `results` is `T[] \| null` when it is optional. A form part keeps `?: T` - it is left out, never sent as null. A host that omits nulls (`JsonIgnoreCondition.WhenWritingNull`, the default of `Atc.Serialization.JsonSerializerOptionsFactory`) never sends one, but the client's type is the same for every server: a server's options can change without the client knowing | code that narrows on `!== undefined` also handles `null` (`!= null` does both). Where a value is passed on to a helper typed `T \| undefined`, widen the helper's parameter to `T \| null \| undefined` once, instead of coercing at every call site |
 | **The hooks guard every path parameter, by presence, under the caller's `enabled`.** A query hook ran as soon as its first path parameter was truthy: `useProject(org, project)` with `project` still undefined requested `/orgs/o/projects/undefined`, an id of `0` disabled the query, and a caller's `enabled` replaced the guard instead of narrowing it. The guard is now `org != null && project != null && (options?.enabled ?? true)` (React Query) and a `null` key under the same condition (SWR) | nothing, unless code relied on `enabled: true` to force a request with a missing parameter |
 | **A mutation hook's `mutateAsync` resolves after the invalidated queries refetched** (`onSuccess` awaits `invalidateQueries` and the caller's `onSuccess`); v2 resolved before the refetch, so a redirect after `await mutateAsync()` showed the stale list | nothing |
 | **An infinite query stops on a repeated continuation token** (`getNextPageParam` compares the next token with the one the page was fetched with) instead of paging forever against a server that echoes its token | nothing |
@@ -738,6 +808,7 @@ file, and an XML body of a component model is a model. The full picture is on [[
 | New client setting `extensibleEnums` (default `true`) - see [Extensible enums](#-extensible-enums-c-and-typescript-clients) | `false` keeps C# enums |
 | New setting `readEnumMemberNames` (server and client markers, default `false`): a string enum is also read by its C# member name, for a rollout next to v2 peers - see [the enum break](#behavior-changes-you-cannot-see-at-compile-time) | nothing - opt-in |
 | New setting `overlays` in every marker: OpenAPI Overlay files applied to the specification before it is validated and generated - see [Working with Overlays](Working-with-Overlays) | nothing - opt-in |
+| New server setting `apiName`: the name in `Add{Project}Api()` / `Map{Project}Api()` - see [`{Project}` is the API's name](#host-wiring-new-on-by-default) | optional: set it to keep a v2 name |
 
 ---
 
@@ -815,6 +886,10 @@ What the package changes for errors it produces itself (the validation filter an
 | An object's `IValidatableObject.Validate` and type-level attributes when a member (or a nested object's member) failed | both reported | skipped: only the member errors (as .NET's `Validator` and `Microsoft.Extensions.Validation` do); `Validate` is also skipped when a type-level attribute failed |
 | A body nested deeper than the validation limit (default 32 levels, `ValidationFilterOptions.MaxValidationDepth`) | not validated, the request passed (200) | 400 with `errors[""]`: "The request body is nested too deeply to validate (more than 32 levels)." |
 | MiniValidation | a transitive dependency | gone: the package validates DataAnnotations itself. Code that used `MiniValidator` through it references MiniValidation directly; `[SkipRecursion]` is still honoured |
+| `ValidationFilterOptions.SkipFirstLevelOnValidationKeys = true` | `Request.Ids` → `Ids` | **does nothing** under the default `KeyStyle = WireNames`, which never has the first level (`ids`); it only applies to `KeyStyle = MemberPath`. Nothing says so at build or run time - remove the option, or set `MemberPath` too to keep the v2 keys (below) |
+
+A handler that builds its own `ValidationProblemDetails` (`Errors = { [nameof(request.Ids)] = ... }`) now disagrees
+with the filter's keys (`ids`): key it by the wire name, as the client sent it.
 
 ### Restoring v2 behavior where you need it
 
@@ -853,7 +928,9 @@ Better than restoring: throw a domain exception mapped with `MapException`, or r
 ## ✅ Checklist
 
 1. Update `Atc.Rest.Api.SourceGenerator` to 3.x and, where the server references it, `Atc.Rest.MinimalApi` to 3.x with it, and `Atc.Rest.Client` (for
-   EndpointPerOperation clients and the TypedClient's Result style) to 2.6.0.
+   EndpointPerOperation clients and the TypedClient's Result style) to 2.6.0. Atc.Rest.MinimalApi 3.0.0 depends on
+   `Scalar.AspNetCore` 2.17.10 or later: a host that references an older Scalar itself fails restore with `NU1605`
+   (package downgrade) until it raises its own reference.
 2. Build. Fix the [source breaks](#source-breaks) the compiler reports (typically `NotFound("…")` where the spec
    declares a model).
 3. Fix the reads of optional properties the compiler reports - they are nullable now

@@ -271,6 +271,12 @@ admin.MapGet("/", GetAdminSettings)
     .RequireAuthorization(policy => policy.RequireRole("admin"));
 ```
 
+**🧩 Host wiring without a security scheme:** a specification that declares its access with these extensions alone
+(no `components.securitySchemes`) is a secured API to the host wiring too: `Map{Project}Api()` adds
+`UseAuthentication()` and `UseAuthorization()` - before a rate limiter that partitions by user - and the host registers
+its authentication scheme itself (`AddAuthentication().AddJwtBearer(...)`, Microsoft.Identity.Web). A host that adds
+the two itself turns them off: `app.MapMyApi(o => { o.UseAuthentication = false; o.UseAuthorization = false; })`.
+
 **🪪 Roles from a JWT:** a role check asks `User.IsInRole`, which reads the identity's role claim type. Identity providers put roles in a `roles` claim. `AddJwtBearer` renames it to the role claim type only while `MapInboundClaims` is on (the default). If you turn it off, tell the handler where the roles are, or every role check answers 403:
 
 ```csharp

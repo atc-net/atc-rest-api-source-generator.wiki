@@ -152,11 +152,32 @@ the exception; `options.UseExceptionHandler = false` turns it off). Everything e
 | the generated enum converter, first in the HTTP JSON options | an enum converter the host registers decides how the specification's enums are written |
 | `AllowOutOfOrderMetadataProperties` | a polymorphic body is read only when its discriminator is the first property |
 | the output cache policies and middleware (`x-cache-type: output`) | the policies are attached, nothing is cached |
-| authentication before a rate limiter that partitions by user | every caller is one partition |
+| authentication and authorization - for a security scheme, and for access declared with `x-authorize-roles` / `x-authentication-required` alone - before a rate limiter that partitions by user | every caller is one partition |
 | the `application/problem+xml` writer (a specification with XML bodies) | problems are JSON only |
 
 So a host that called `AddApiHandlersFromDomain()` + `MapEndpoints()` in 2.x should call `Add{Project}Api()` and
 `Map{Project}Api()` instead of adding these one by one.
+
+`{Project}` is the API's name: the namespace's last segment that names it - a trailing `Contracts`, `Api` or `Server`
+is skipped, so `Contoso.IoT.Nexus.Api.Contracts` gives `AddNexusApi()` / `MapNexusApi()` - or the server marker's
+`apiName` (see [[Marker Files]]).
+
+**`Map{Project}Api()` adds its middleware where it is called.** A host that orders its own pipeline (its own error
+handler outermost, then status code pages, CORS, authentication, authorization) turns off what it already has and calls
+`Map{Project}Api()` after its authorization: every middleware has a switch - `UseGlobalErrorHandler` (with
+Atc.Rest.MinimalApi) or `UseExceptionHandler` (without), `UseStatusCodePages`, `UseRateLimiter`, `UseAuthentication`,
+`UseAuthorization`, `UseOutputCache`:
+
+```csharp
+app.MapMyApi(options =>
+{
+    options.UseGlobalErrorHandler = false;
+    options.UseStatusCodePages = false;
+});
+```
+
+Or the host keeps `MapEndpoints()` and calls `Add{Project}Api()` for the services only; the table above is then what it
+wires itself.
 
 > ⚠️ A host that still calls `app.MapEndpoints()` alone gets none of the above. The least it has to add itself:
 >
