@@ -307,6 +307,19 @@ else if (result.Problem is { } problem)
 }
 ```
 
+Every operation's result interface extends the generated `IEndpointResult` (in `{Project}.Generated`), which has
+`Problem` and `ValidationProblem` - so one helper serves every operation:
+
+```csharp
+public static string Reason(IEndpointResult result, HttpStatusCode status)
+    => result.ValidationProblem is { Errors.Count: > 0 } validation
+        ? string.Join(Environment.NewLine, validation.Errors.SelectMany(e => e.Value))
+        : result.Problem?.Detail ?? result.Problem?.Title ?? status.ToString();
+
+// From the base type too: every generated result class is one
+if (response is IEndpointResult result) { … }
+```
+
 The `ProblemDetails` and `ValidationProblemDetails` accessors never throw for an unexpected body: a plain-text or
 JSON-string body becomes the `Detail` (unquoted), an empty or whitespace-only body a ProblemDetails with just status
 and title.
