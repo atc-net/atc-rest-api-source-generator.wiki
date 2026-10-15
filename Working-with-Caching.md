@@ -341,6 +341,15 @@ paths:
           description: OK
 ```
 
+Every tag gets a constant beside the policies (in `{Project}.Generated.Caching`): `OutputCacheTags` for output
+caching, `CacheTags` for HybridCache - `products` is `OutputCacheTags.Products` / `CacheTags.Products`. Evict by the
+constant, so the tag is written once, in the specification:
+
+```csharp
+// Output caching: a handler or service that changes products
+await outputCacheStore.EvictByTagAsync(OutputCacheTags.Products, ct);
+```
+
 ### 🔧 Programmatic Invalidation (HybridCache)
 
 ```csharp
@@ -352,8 +361,8 @@ public class UpdateProductHandler : IUpdateProductHandler
     {
         await _repository.UpdateAsync(parameters.ProductId, parameters.Request, ct);
 
-        // 🗑️ Invalidate all cache entries with "products" tag
-        await _cache.RemoveByTagAsync("products", ct);
+        // 🗑️ Invalidate all cache entries with the "products" tag
+        await _cache.RemoveByTagAsync(CacheTags.Products, ct);
 
         return UpdateProductResult.Ok();
     }

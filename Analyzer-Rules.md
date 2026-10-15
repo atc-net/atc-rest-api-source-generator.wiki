@@ -146,7 +146,7 @@ Rules enforcing naming conventions in OpenAPI specifications.
 | ATC_API_NAM002 | ⚠️ Warning | Model name must use correct casing           | PascalCase                     |
 | ATC_API_NAM003 | ⚠️ Warning | Property name must use correct casing        | camelCase                      |
 | ATC_API_NAM004 | ⚠️ Warning | Parameter name must use correct casing       | camelCase (excludes headers)   |
-| ATC_API_NAM005 | ⚠️ Warning | Enum value must use correct casing           | PascalCase or UPPER_SNAKE_CASE |
+| ATC_API_NAM005 | ⚠️ Warning | Enum value must use correct casing           | PascalCase or UPPER_SNAKE_CASE, or one other casing (camelCase, snake_case, kebab-case) used throughout the document - the values are the wire's vocabulary, and v3 writes them as the specification has them |
 | ATC_API_NAM006 | ⚠️ Warning | Tag name must use correct casing             | kebab-case                     |
 
 > 💡 **NAM004 Note**: Header parameters (`in: header`) are excluded from this rule because HTTP headers traditionally use hyphenated names (e.g., `X-Request-Id`, `x-continuation`).
@@ -616,30 +616,70 @@ The document is not valid 3.0, and what a reader makes of the array is its own b
 
 ## 🔇 Suppressing Rules
 
-Rules can be suppressed using standard .NET analyzer suppression techniques:
+A rule about the specification is reported in the specification file. From the narrowest to the widest, it is switched
+off or given another severity:
 
-### 💻 In Source Code
+| Where | Reaches | Example |
+|-------|---------|---------|
+| `x-atc-suppress` in the specification | one operation, one path item (its operations), one component schema, or the whole document | `captureSnapshot` is a GET on purpose |
+| `.editorconfig` section that matches the specification file | the rules about that file, with any severity | Strict's naming rules as suggestions |
+| `suppressRules` in the marker file | the rules about this project's specification | a rule the team does not follow |
+| `<NoWarn>` in the project file | every generator rule of the project, also those about the project (`GEN`, `DEP`) | a dependency hint |
 
-```csharp
-#pragma warning disable ATC_API_NAM001
-// Code that triggers the warning
-#pragma warning restore ATC_API_NAM001
+An **error** stands for code the generator cannot write, and none of these switches it off.
+
+### 📄 In the specification: `x-atc-suppress`
+
+A list of rule ids (or one id) on the operation, the path item, the component schema or the document:
+
+```yaml
+paths:
+  /things/{id}/snapshot:
+    get:
+      operationId: captureSnapshot   # a GET that also stores the picture - named for what it does
+      x-atc-suppress: [ATC_API_OPR003]
+components:
+  schemas:
+    LegacyMode:
+      type: string
+      x-atc-suppress: [ATC_API_NAM005]
+      enum: [fast_lane, slow_lane]
 ```
+
+On an operation it covers what the rules find at that operation (its operationId, parameters, tags and responses), on a
+path item that for each of its operations and the path itself, on a schema its name, properties and enum values. On the
+document it covers every place - like `suppressRules`, but written in the specification for every project that reads it.
 
 ### ⚙️ In .editorconfig
 
 ```ini
-[*.yaml]
-dotnet_diagnostic.ATC_API_NAM001.severity = none
+[*.{yaml,yml}]
+dotnet_diagnostic.ATC_API_NAM005.severity = none
+dotnet_diagnostic.ATC_API_SCH003.severity = suggestion
 ```
 
-### 📄 In Project File
+`none` and `silent` switch the rule off; `suggestion`, `warning` and `error` set its severity; `default` keeps it. The
+compiler applies `.editorconfig` to C# files only, so the generator reads the section that matches the specification
+file itself - a global config (`.globalconfig` with `is_global = true`) works the same way.
+
+### 📋 In the marker file
+
+```json
+{
+  "validateSpecificationStrategy": "Strict",
+  "suppressRules": ["ATC_API_NAM005", "ATC_API_SCH003"]
+}
+```
+
+### 🧱 In the project file
 
 ```xml
 <PropertyGroup>
   <NoWarn>$(NoWarn);ATC_API_NAM001</NoWarn>
 </PropertyGroup>
 ```
+
+`NoWarn` works for every generator rule, also those not about the specification, but only for the whole project.
 
 ---
 

@@ -48,6 +48,7 @@ Configuration for server-side code generation including models, parameters, resu
 |-----------------------------------------------|-----------|------------|--------------------------------------------------------------------------------------------------|
 | `generate`                                    | `boolean` | `true`     | Enable/disable code generation                                                                   |
 | `validateSpecificationStrategy`               | `enum`    | `"Strict"` | OpenAPI specification validation level (see [Validation Strategies](#-validation-strategies))    |
+| `suppressRules`                               | `string[]?` | `null`   | Rules about the specification this project switches off, e.g. `["ATC_API_NAM005"]` - an error is not switched off (see [Suppressing Rules](Analyzer-Rules#-suppressing-rules)) |
 | `includeDeprecated`                           | `boolean` | `false`    | Include deprecated operations and schemas in generated code; deprecated schemas and properties are `[Obsolete]` |
 | `namespace`                                   | `string?` | `null`     | Custom namespace prefix (`null` = auto-detect from project name)                                 |
 | `useServersBasePath`                          | `boolean` | `true`     | Extract base path from OpenAPI `servers[0].url` and prepend to routes (e.g., `/api/v1/accounts`) |
@@ -144,6 +145,7 @@ Configuration for server domain handler scaffold generation. Creates stub implem
 |---------------------------------|-----------|------------|-----------------------------------------------------------------------------------------------|
 | `generate`                      | `boolean` | `true`     | Enable/disable handler scaffold generation                                                    |
 | `validateSpecificationStrategy` | `enum`    | `"Strict"` | OpenAPI specification validation level (see [Validation Strategies](#-validation-strategies)) |
+| `suppressRules`                               | `string[]?` | `null`   | Rules about the specification this project switches off, e.g. `["ATC_API_NAM005"]` - an error is not switched off (see [Suppressing Rules](Analyzer-Rules#-suppressing-rules)) |
 | `includeDeprecated`             | `boolean` | `false`    | Include deprecated operations in generated handlers                                           |
 | `includePaths`                  | `string[]?` | `null`   | Glob patterns for paths to scaffold - give the handlers project the same filter as its server marker, so no scaffold implements a handler interface the server does not generate |
 | `excludePaths`                  | `string[]?` | `null`   | Glob patterns for paths to leave out; applied after `includePaths`                            |
@@ -205,6 +207,7 @@ Configuration for client-side code generation including HTTP client and models.
 |-----------------------------------------------|-----------|------------|-------------------------------------------------------------------------------------------------------------|
 | `generate`                                    | `boolean` | `true`     | Enable/disable code generation                                                                              |
 | `validateSpecificationStrategy`               | `enum`    | `"Strict"` | OpenAPI specification validation level (see [Validation Strategies](#-validation-strategies))               |
+| `suppressRules`                               | `string[]?` | `null`   | Rules about the specification this project switches off, e.g. `["ATC_API_NAM005"]` - an error is not switched off (see [Suppressing Rules](Analyzer-Rules#-suppressing-rules)) |
 | `includeDeprecated`                           | `boolean` | `false`    | Include deprecated operations and schemas in generated code; deprecated operations, parameters, schemas and properties are `[Obsolete]` |
 | `namespace`                                   | `string?` | `null`     | Custom namespace prefix (`null` = auto-detect from project name)                                            |
 | `useServersBasePath`                          | `boolean` | `true`     | Extract base path from OpenAPI `servers[0].url` and prepend to HTTP request URLs (e.g., `/api/v1/accounts`) |

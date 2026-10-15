@@ -23,6 +23,11 @@ The document extension `x-signalr-hubs` writes a hub down once, in the specifica
 The payloads are the specification's component schemas, so a hub's events carry the same models as its operations,
 generated once. A schema that only a hub uses is generated all the same (every generator emits every component schema).
 
+A hub's payload schemas, and every schema they reference, are in the shared `{Project}.Generated.Models` namespace -
+also when the operations of one area use them, so adding an operation never moves a hub's types to that area's
+namespace. A project that has types of the same names (its own `SwapDirection` enum) tells them apart with an alias:
+`using GeneratedModels = {Project}.Generated.Models;`.
+
 ## ✍️ Declaring a hub
 
 `x-signalr-hubs` is a document-level object: one entry per hub, its key names the hub.

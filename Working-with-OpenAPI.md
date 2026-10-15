@@ -449,6 +449,9 @@ public interface IListAccountsAsAsyncEnumerableHandler
 > 🫀 **A long-lived event stream** needs three things besides its items, and the Showcase's `listLivePriceEvents`
 > (`ListLivePriceEventsHandler`, `LivePriceFeed`) does all three:
 >
+> - **The headers go out at once.** The generated result sends the status and the headers (and a declared header such
+>   as `X-Events-Missed`) before the first item, in every stream format - a client waits for the headers, and its
+>   timeouts count until they come, so a quiet stream must not hold them back.
 > - **A heartbeat.** A proxy or load balancer closes a connection that is quiet for a while (often 60 seconds or less), so
 >   send something well within that - every 15 seconds is common. The event writer (`TypedResults.ServerSentEvents`,
 >   `SseFormatter`) writes items only and has no comment line (`: keep-alive`), so the heartbeat is a named event:
@@ -853,7 +856,7 @@ artifact that describes the operation.
 
 | Area | Behaviour today |
 |------|-----------------|
-| Output caching (`x-cache-*`) | ASP.NET Core's output-cache middleware stores `GET`/`HEAD` responses only, and keys entries on the URL — so it could not tell two `QUERY` requests apart by body even if the verb were opted in. `ATC_API_CACHE001` warns about this at build time under `Strict` validation. Use `x-cache-type: hybrid` and cache inside the handler, keying on the request body yourself. See [[Working with Caching]]. |
+| Output caching (`x-cache-*`) | ASP.NET Core's output-cache middleware stores `GET`/`HEAD` responses only, and keys entries on the URL — so it could not tell two `QUERY` requests apart by body even if the verb were opted in. `ATC_API_CACHE001` warns about this at build time under `Strict` validation. Use `x-cache-type: hybrid` and cache inside the handler, keying on the request body yourself. See [Working with Caching](Working-with-Caching). |
 | CORS | The generator emits no CORS configuration. `QUERY` is not a simple method, so browsers will send a preflight — your CORS policy must allow it (`Access-Control-Allow-Methods: QUERY`). |
 | Streaming over `QUERY` | An `x-return-async-enumerable` response on a `query:` operation is buffered rather than streamed. The result is correct, just not incremental. |
 
@@ -2013,17 +2016,18 @@ The generator supports custom `x-*` OpenAPI extensions for fine-grained control:
 | Extension | Level | Type | Description |
 |-----------|-------|------|-------------|
 | `x-pagination` | Schema | `boolean` | Explicitly marks a schema as pagination (`true`) or not (`false`). Overrides heuristic detection. Absent = heuristic fallback |
-| `x-operation-response-cardinality` | Operation | `single` \| `array` | Asserts response cardinality for [[ATC_API_OPR008 / OPR009\|Analyzer Rules]] on a `GET` or `QUERY`. Overrides the name-based heuristic when the operationId is ambiguous (e.g. `getTotalDownloads` — plural-looking but aggregate). Absent = heuristic fallback. Has no effect on write methods, which those rules no longer check |
+| `x-operation-response-cardinality` | Operation | `single` \| `array` | Asserts response cardinality for [ATC_API_OPR008 / OPR009](Analyzer-Rules) on a `GET` or `QUERY`. Overrides the name-based heuristic when the operationId is ambiguous (e.g. `getTotalDownloads` — plural-looking but aggregate). Absent = heuristic fallback. Has no effect on write methods, which those rules no longer check |
 | `x-implements` | Schema | `string` or `string[]` | Adds interface implementations to generated records (e.g., `x-implements: ISerializable`) |
 | `x-return-async-enumerable` | Operation | `boolean` | Streams the response's items as `IAsyncEnumerable<T>` (see [IAsyncEnumerable Streaming](#-return-200---iasyncenumerable-streaming)) |
 | `x-sse-item-events` | Operation | `string` or `string[]` | The names of the Server-Sent Events that carry an item of a streamed response, besides the unnamed event. Every other named event is read past (see [IAsyncEnumerable Streaming](#-return-200---iasyncenumerable-streaming)) |
-| `x-return-stream` | Operation | `boolean` | A file download that the EndpointPerOperation client returns as an open stream instead of bytes (see [[Working with Files]]) |
-| `x-retry-*` | Document, Path, Operation | various | Configures retry/resilience policies (see [[Working with Resilience]]) |
-| `x-ratelimit-*` | Document, Path, Operation | various | Configures rate limiting policies (see [[Working with Rate Limiting]]) |
-| `x-cache-*` | Path | various | Configures caching policies (see [[Working with Caching]]) |
-| `x-authentication-required`, `x-authentication-schemes`, `x-authorize-roles` | Document, Path, Operation | `boolean`, `string[]`, `string[]` | Authorization beside the standard `security` requirements (see [[Working with Security]]) |
-| `x-authentication-scheme` | securityScheme | `string` | The registered ASP.NET Core scheme name a securityScheme maps to (see [[Working with Security]]) |
-| `x-signalr-hubs` | Document | object | The SignalR hubs beside the HTTP operations: their path, events and methods with their payloads. The server gets the hub contract, the C# and TypeScript clients typed hub clients (see [[Working with SignalR Hubs]]) |
+| `x-return-stream` | Operation | `boolean` | A file download that the EndpointPerOperation client returns as an open stream instead of bytes (see [Working with Files](Working-with-Files)) |
+| `x-retry-*` | Document, Path, Operation | various | Configures retry/resilience policies (see [Working with Resilience](Working-with-Resilience)) |
+| `x-ratelimit-*` | Document, Path, Operation | various | Configures rate limiting policies (see [Working with Rate Limiting](Working-with-Rate-Limiting)) |
+| `x-cache-*` | Path | various | Configures caching policies (see [Working with Caching](Working-with-Caching)) |
+| `x-authentication-required`, `x-authentication-schemes`, `x-authorize-roles` | Document, Path, Operation | `boolean`, `string[]`, `string[]` | Authorization beside the standard `security` requirements (see [Working with Security](Working-with-Security)) |
+| `x-authentication-scheme` | securityScheme | `string` | The registered ASP.NET Core scheme name a securityScheme maps to (see [Working with Security](Working-with-Security)) |
+| `x-atc-suppress` | Document, Path, Operation, Schema | string[] | Rules about the specification switched off there, e.g. `[ATC_API_OPR003]` - an error is not (see [Suppressing Rules](Analyzer-Rules#-suppressing-rules)) |
+| `x-signalr-hubs` | Document | object | The SignalR hubs beside the HTTP operations: their path, events and methods with their payloads. The server gets the hub contract, the C# and TypeScript clients typed hub clients (see [Working with SignalR Hubs](Working-with-SignalR-Hubs)) |
 
 > ℹ️ **Every other `x-` extension is ignored**, without a diagnostic - the OpenAPI reader keeps it, the generator never reads it. That includes extensions other tools define, such as `x-enum-varnames`, `x-enum-descriptions`, `x-pattern-message` and `x-sunset`: a third-party specification that carries them generates the same code as one without them (enum member names come from the values, patterns are validated with the generic message, a sunset date is not surfaced).
 
