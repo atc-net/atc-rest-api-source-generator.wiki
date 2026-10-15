@@ -341,6 +341,12 @@ never cached. A host that still calls `UseOutputCache()` keeps working (the gene
 the two calls at your leisure. Webhook receivers stay a call of their own, `app.Map{Project}Webhooks()`: OpenAPI
 `webhooks` are requests the API sends, not part of the API it serves.
 
+**Output caching behind a sign-in.** Once it is wired, an output-cached `GET` on an operation that requires a caller
+still caches nothing: ASP.NET Core's default policy skips every request with an `Authorization` header or an
+authenticated user. `ATC_API_CACHE002` now says so at build time (a warning, so an error with `TreatWarningsAsErrors`).
+*Action:* add `x-cache-shared: true` where the answer is the same for every caller, or use `x-cache-type: hybrid` or
+remove the output cache where it is the caller's own - see [[Working with Caching]].
+
 ---
 
 ## 🧱 Validation messages name the value as it was sent
