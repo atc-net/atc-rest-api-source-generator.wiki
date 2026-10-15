@@ -940,9 +940,9 @@ Better than restoring: throw a domain exception mapped with `MapException`, or r
 ## ✅ Checklist
 
 1. Update `Atc.Rest.Api.SourceGenerator` to 3.x and, where the server references it, `Atc.Rest.MinimalApi` to 3.x with it, and `Atc.Rest.Client` (for
-   EndpointPerOperation clients and the TypedClient's Result style) to 2.6.0. Atc.Rest.MinimalApi 3.0.0 depends on
-   `Scalar.AspNetCore` 2.17.10 or later: a host that references an older Scalar itself fails restore with `NU1605`
-   (package downgrade) until it raises its own reference.
+   EndpointPerOperation clients and the TypedClient's Result style) to 2.6.0. Atc.Rest.MinimalApi depends on
+   `Scalar.AspNetCore` (3.0.0 on 2.17.10 or later, 3.0.1 on 2.18.0 or later): a host that references an older Scalar
+   itself fails restore with `NU1605` (package downgrade) until it raises its own reference.
 2. Build. Fix the [source breaks](#source-breaks) the compiler reports (typically `NotFound("…")` where the spec
    declares a model).
 3. Fix the reads of optional properties the compiler reports - they are nullable now
