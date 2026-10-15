@@ -462,6 +462,9 @@ To keep a property non-nullable, list it in `required` or give it a `default` - 
   events names them with `x-sse-item-events: [update]` on the operation. The TypedClient parses the events itself:
   `System.Net.ServerSentEvents` reports the event after a named event without data under that event's name.
 - **A streamed `ExecuteAsync` takes `StreamReadOptions`.** The EndpointPerOperation endpoint of a streamed operation has one more optional parameter, last: `streamReadOptions`. It carries a limit on one record for this call (`MaxRecordLength`), what is told per event of an event stream (`OnEvent`: the last event id, the event's name, the `retry:` time the server asks for - a back-off for a client that reconnects), and item event names of the caller's own in place of the specification's `x-sse-item-events`. A hand-written implementation of a streamed `I{Operation}Endpoint` needs the parameter.
+- **A hub's payload models are in `{Project}.Generated.Models`.** A schema a hub (`x-signalr-hubs`) carries, and what it
+  references, is shared - also when the operations of one area use it, so adding an operation never moves it. A v2-era
+  build that had it in that area's `{Project}.Generated.{Area}.Models` needs `using {Project}.Generated.Models;`.
 - **SignalR hubs are generated in C# too (new).** A specification that declares `x-signalr-hubs` gives the server the
   hub's contract (`I{Hub}HubClient` for a strongly typed hub, `I{Hub}Hub` for the hub class, `{Hub}HubContract` with
   the path and the names on the wire) and a client project that references `Microsoft.AspNetCore.SignalR.Client` a
