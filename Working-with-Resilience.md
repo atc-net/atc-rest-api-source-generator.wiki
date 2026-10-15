@@ -14,7 +14,7 @@ Resilience patterns help API clients handle transient failures gracefully. The C
 - 📈 Exponential backoff with jitter
 - ⚡ Circuit breaker for failing services
 - ⏱️ Configurable timeouts — also for operations that are not retried
-- 🔢 Retry-After header support (429 responses), with a cap
+- 🔢 Retry-After header support (429 and 503 responses), with a cap
 
 > **Since 3.0.** Earlier versions applied one policy to every request of the client and ignored the path- and
 > operation-level settings, including `x-retry-enabled: false`. See [[Upgrading to v3]].
@@ -37,7 +37,7 @@ Resilience patterns help API clients handle transient failures gracefully. The C
 | `x-retry-cb-sampling-duration-seconds` | number  | `30`          | CB sampling window                  |
 | `x-retry-cb-minimum-throughput`        | integer | `10`          | Min requests before CB evaluates    |
 | `x-retry-cb-break-duration-seconds`    | number  | `30`          | Duration CB stays open              |
-| `x-retry-handle-429`                   | boolean | `true`        | Respect Retry-After header          |
+| `x-retry-handle-429`                   | boolean | `true`        | Retry a 429 (Too Many Requests)     |
 
 ---
 
@@ -59,8 +59,10 @@ The same rules apply to the C# and the TypeScript clients:
    A path- or document-level policy does not count as opting in.
 4. **"No retry" keeps the rest of the policy** — its per-attempt timeout and circuit breaker still apply. An
    `x-retry-timeout-seconds` next to `x-retry-enabled: false` replaces the timeout for that operation.
-5. **Retry-After cap** — a 429 whose `Retry-After` is longer than the policy's per-attempt timeout (30 seconds when
-   the policy has none) is not retried; the caller gets the 429 right away.
+5. **Retry-After** — a 429 or 503 that says how long to wait (`Retry-After`, RFC 9110 section 10.2.3) is retried
+   after that wait instead of the back-off. A wait longer than the policy's per-attempt timeout (30 seconds when the
+   policy has none) is not retried; the caller gets the response right away. Another status's `Retry-After` is not
+   read - a 500 is retried on the back-off.
 
 | Operation (see the examples below) | Resolved |
 |---|---|

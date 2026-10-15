@@ -59,7 +59,7 @@ x-signalr-hubs:
 | `url` | hub | The path the server maps the hub at, from the server's root - not under the API's base path (`servers`). Default `/hubs/{key}` |
 | `events[].name` | event | The event's name on the wire |
 | `methods[].name` | method | The method's name on the wire |
-| `payload` | event, method | What the event carries, or the method's argument: the short form of **one** argument, named `payload` in the generated code. Leave it out for nothing |
+| `payload` | event, method | What the event carries, or the method's argument: the short form of **one** argument, named `payload` in the generated code. Leave it out for nothing. To give the one argument a name, use `arguments:` with one entry |
 | `arguments` | event, method | **Several** arguments, in their order on the wire, each `{ name, payload }` - what SignalR sends for `SwapCameras(Guid cameraId, SwapDirection direction)`. At most 8 (what SignalR's typed handlers take). Use `payload` or `arguments`, not both |
 | `returns` | method | What the method answers. Leave it out for nothing (`Task`, `Promise<void>`) |
 
@@ -73,6 +73,17 @@ A payload is written short or as a schema:
 | `number` | `{ type: number }` (`format: float`) | `double` (`float`) | `number` |
 | `boolean` | `{ type: boolean }` | `bool` | `boolean` |
 | `Notice[]`, `string[]` | `{ type: array, items: ... }` | `IReadOnlyList<Notice>` | `Notice[]` |
+
+**Name a single argument** when the hub class names it: `payload` gives the server interface `Task
+MuteDevice(Guid payload)`, and a hub that implements it as `MuteDevice(Guid deviceId)` gets CA1725 (the
+parameter names differ from the interface). A one-entry `arguments:` list names it everywhere:
+
+```yaml
+- name: MuteDevice
+  arguments:
+    - name: deviceId
+      payload: { type: string, format: uuid }
+```
 
 Each argument is a parameter under its own name on every side: `Task SwapCameras(Guid cameraId, SwapDirection
 direction)` on the hub's interface, `SwapCamerasAsync(cameraId, direction, cancellationToken)` and

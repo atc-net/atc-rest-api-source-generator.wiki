@@ -349,7 +349,8 @@ Everything that compares, assigns or passes a value keeps compiling. These patte
 | v2 (C# enum) | v3 (extensible enum) |
 |---|---|
 | `x == DeviceStatus.Online`, `Status = DeviceStatus.Online` | unchanged |
-| `x.ToString()`, `$"{x}"`, `x.ToWireValue()` | unchanged - the value on the wire |
+| `x.ToWireValue()` | unchanged - the value on the wire |
+| `x.ToString()`, `$"{x}"` | **changed, and nothing tells you**: a C# enum gave the member name (`TopLeft`), the extensible enum gives the value on the wire (`topLeft`). They agree only where the specification writes its values as the members are named. Review every place that uses it as a key, compares it or shows it - a drop-down selected by name, a text compared with another source, a label. Compare values instead (`x == Position.TopLeft`), and show a text of your own |
 | `case DeviceStatus.Online:` / `DeviceStatus.Online => …` | `switch (x.Value) { case DeviceStatus.Names.Online: … }` |
 | `x is DeviceStatus.Online` / `is DeviceStatus.A or DeviceStatus.B` | `x == DeviceStatus.Online` / `x.Value is DeviceStatus.Names.A or DeviceStatus.Names.B` |
 | `Enum.GetValues<DeviceStatus>()` / `Enum.GetNames<…>()` | `DeviceStatus.KnownValues` / `DeviceStatus.KnownValues.Select(v => v.Value)` |

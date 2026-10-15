@@ -386,8 +386,8 @@ public sealed partial class CreateUserRequestValidator : AbstractValidator<Creat
 {
   "generate": true,
   "validateSpecificationStrategy": "Standard",
-  "useMinimalApiPackage": "enabled",
-  "useValidationFilter": "enabled"
+  "useMinimalApiPackage": "Enabled",
+  "useValidationFilter": "Enabled"
 }
 ```
 
@@ -396,6 +396,9 @@ public sealed partial class CreateUserRequestValidator : AbstractValidator<Creat
 ```csharp
 var builder = WebApplication.CreateBuilder(args);
 
+// ✅ The API: JSON options, ProblemDetails, the policies (generated, named after the project)
+builder.Services.AddMyApi();
+
 // ✅ Register handlers (auto-generated extension)
 builder.Services.AddApiHandlersFromDomain();
 
@@ -403,9 +406,15 @@ builder.Services.AddApiHandlersFromDomain();
 builder.Services.AddApiValidatorsFromDomain();
 
 var app = builder.Build();
-app.MapEndpoints();
+
+// ✅ The endpoints, with the ValidationFilter, the error handler and the middleware they need
+app.MapMyApi();
 app.Run();
 ```
+
+`Add{Project}Api()` / `Map{Project}Api()` wire what validation answers rely on: the ProblemDetails a validation error
+is written as, the enum converter and the error handler. `MapEndpoints()` alone maps the endpoints without them - see
+[[Working with Error Responses]] for the full list.
 
 ---
 
