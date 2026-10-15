@@ -318,7 +318,7 @@ Both styles describe *responses*. When no response arrives, every generated C# c
 | No server listens on the port (connection refused) | `HttpRequestException` whose `HttpRequestError` is `ConnectionError` |
 | The host name does not resolve | `HttpRequestException` whose `HttpRequestError` is `NameResolutionError` |
 | `HttpClient.Timeout` elapsed (100 s by default) | `TaskCanceledException` whose `InnerException` is a `TimeoutException`; its `CancellationToken` is not yours |
-| The operation's `x-retry-timeout-seconds` / policy timeout elapsed (`AddApiResilience`) | Polly's `TimeoutRejectedException`, after the attempts the policy allows |
+| The operation's `x-retry-timeout-seconds` / policy timeout elapsed (`AddApiResilience`) | Polly's `TimeoutRejectedException`, after the attempts the policy allows - or at once when the policy's `x-retry-total-timeout-seconds` runs out |
 | You cancelled the `CancellationToken` you passed | `OperationCanceledException` (`TaskCanceledException`) with `ex.CancellationToken == yourToken`; the server sees the cancellation |
 
 ```csharp

@@ -32,6 +32,7 @@ Resilience patterns help API clients handle transient failures gracefully. The C
 | `x-retry-backoff`                      | string  | `exponential` | `constant`, `linear`, `exponential` |
 | `x-retry-use-jitter`                   | boolean | `true`        | Add randomness to delays            |
 | `x-retry-timeout-seconds`              | number  |               | Per-attempt timeout                 |
+| `x-retry-total-timeout-seconds`        | number  |               | Timeout over all attempts and waits |
 | `x-retry-circuit-breaker`              | boolean | `false`       | Enable circuit breaker              |
 | `x-retry-cb-failure-ratio`             | number  | `0.5`         | CB failure ratio threshold          |
 | `x-retry-cb-sampling-duration-seconds` | number  | `30`          | CB sampling window                  |
@@ -59,7 +60,13 @@ The same rules apply to the C# and the TypeScript clients:
    A path- or document-level policy does not count as opting in.
 4. **"No retry" keeps the rest of the policy** — its per-attempt timeout and circuit breaker still apply. An
    `x-retry-timeout-seconds` next to `x-retry-enabled: false` replaces the timeout for that operation.
-5. **Retry-After** — a 429 or 503 that says how long to wait (`Retry-After`, RFC 9110 section 10.2.3) is retried
+5. **Total timeout** — `x-retry-total-timeout-seconds` bounds a retried request as a whole: every attempt and
+   every wait between them. When it runs out the call fails (C#: Polly's `TimeoutRejectedException`; TypeScript: a
+   `DOMException` named `TimeoutError`), whatever attempt it is in. Use it beside a long per-attempt timeout:
+   `x-retry-timeout-seconds: 120` with three retries could otherwise take more than eight minutes; with
+   `x-retry-total-timeout-seconds: 300` it ends after five. A request that is not retried has one attempt, and only
+   its per-attempt timeout applies.
+6. **Retry-After** — a 429 or 503 that says how long to wait (`Retry-After`, RFC 9110 section 10.2.3) is retried
    after that wait instead of the back-off. A wait longer than the policy's per-attempt timeout (30 seconds when the
    policy has none) is not retried; the caller gets the response right away. Another status's `Retry-After` is not
    read - a 500 is retried on the back-off.
@@ -105,6 +112,7 @@ x-retry-delay-seconds: 1
 x-retry-backoff: exponential
 x-retry-use-jitter: true
 x-retry-timeout-seconds: 30
+x-retry-total-timeout-seconds: 120   # all attempts and the waits between them
 x-retry-handle-429: true
 
 paths:

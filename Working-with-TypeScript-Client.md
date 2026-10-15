@@ -264,7 +264,7 @@ The React Query hooks pass React Query's own signal, so you don't have to. If an
 | The connection breaks (reset, a body cut off) | `TypeError` (`cause.code`, e.g. `ECONNRESET`) | `AxiosError` (`isAxiosError`, `code`, e.g. `ECONNRESET`) |
 | No server listens on the port (connection refused) | `TypeError` whose `cause.code` is `ECONNREFUSED` | `AxiosError` whose `code` is `ECONNREFUSED` |
 | The host name does not resolve | `TypeError` whose `cause.code` is `ENOTFOUND` (`EAI_AGAIN` without a network) | `AxiosError` whose `code` is `ENOTFOUND` (`EAI_AGAIN` without a network) |
-| The operation's `x-retry-timeout-seconds` / policy `timeoutMs` elapsed, also while the body is read | `DOMException` named `TimeoutError` | `DOMException` named `TimeoutError` |
+| The operation's `x-retry-timeout-seconds` / policy `timeoutMs` elapsed, also while the body is read, or the policy's `x-retry-total-timeout-seconds` (`totalTimeoutMs`) | `DOMException` named `TimeoutError` | `DOMException` named `TimeoutError` |
 | You aborted the signal | `AbortError` (or the reason you aborted with, e.g. `AbortSignal.timeout`'s `TimeoutError`) | `CanceledError` |
 
 The codes are Node's; a browser's fetch rejects with a `TypeError` that names no cause. None of these is an `ApiError`, which stands for an error response. Without a retry policy the clients have no timeout of their own: pass `AbortSignal.timeout(ms)`, or declare `x-retry-timeout-seconds`. The React Query and SWR hooks surface the same errors in `error`. React Query cancels a query nobody observes any more; SWR gives its fetcher no signal.
