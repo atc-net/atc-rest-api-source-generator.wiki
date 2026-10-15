@@ -275,7 +275,22 @@ admin.MapGet("/", GetAdminSettings)
 (no `components.securitySchemes`) is a secured API to the host wiring too: `Map{Project}Api()` adds
 `UseAuthentication()` and `UseAuthorization()` - before a rate limiter that partitions by user - and the host registers
 its authentication scheme itself (`AddAuthentication().AddJwtBearer(...)`, Microsoft.Identity.Web). A host that adds
-the two itself turns them off: `app.MapMyApi(o => { o.UseAuthentication = false; o.UseAuthorization = false; })`.
+the two itself turns them off: `app.MapMyApi(o => { o.UseAuthentication = false; o.UseAuthorization = false; })`, or
+`o.HostOwnsPipeline = true` when it also has its own error handler and status code pages.
+
+**🔀 Roles with a standard requirement:** roles on an operation whose security is a standard `security` requirement
+are checked for a caller signed in by any of the requirement's schemes. With `security: [{bearer: []}, {apiKey: []}]`
+at the root and `x-authorize-roles: [operator]` on an operation, the policy names both schemes, so an operator's API key
+gets in as an operator's token does (and a viewer's key is a 403):
+
+```csharp
+.RequireAuthorization(policy => policy
+    .RequireRole("operator")
+    .AddAuthenticationSchemes("Bearer", "apiKey"))
+```
+
+`x-authentication-schemes` on the operation or path names other schemes instead. Early v3 builds named no scheme for
+such an operation, so only the host's default scheme authenticated the caller and an API key got a 401.
 
 **🪪 Roles from a JWT:** a role check asks `User.IsInRole`, which reads the identity's role claim type. Identity providers put roles in a `roles` claim. `AddJwtBearer` renames it to the role claim type only while `MapInboundClaims` is on (the default). If you turn it off, tell the handler where the roles are, or every role check answers 403:
 

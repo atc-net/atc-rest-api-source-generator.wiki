@@ -162,19 +162,21 @@ So a host that called `AddApiHandlersFromDomain()` + `MapEndpoints()` in 2.x sho
 is skipped, so `Contoso.IoT.Nexus.Api.Contracts` gives `AddNexusApi()` / `MapNexusApi()` - or the server marker's
 `apiName` (see [[Marker Files]]).
 
-**`Map{Project}Api()` adds its middleware where it is called.** A host that orders its own pipeline (its own error
-handler outermost, then status code pages, CORS, authentication, authorization) turns off what it already has and calls
-`Map{Project}Api()` after its authorization: every middleware has a switch - `UseGlobalErrorHandler` (with
-Atc.Rest.MinimalApi) or `UseExceptionHandler` (without), `UseStatusCodePages`, `UseRateLimiter`, `UseAuthentication`,
-`UseAuthorization`, `UseOutputCache`:
+**`Map{Project}Api()` adds its middleware where it is called**, the error handler first (so it also catches what
+authentication and the rate limiter throw), then status code pages, authentication and authorization, the rate
+limiter, the output cache and the endpoints. A host that orders its own pipeline (its own error handler outermost, then
+status code pages, CORS, authentication, authorization) calls `Map{Project}Api()` after its authorization with one
+switch:
 
 ```csharp
-app.MapMyApi(options =>
-{
-    options.UseGlobalErrorHandler = false;
-    options.UseStatusCodePages = false;
-});
+app.MapMyApi(options => options.HostOwnsPipeline = true);
 ```
+
+It leaves the error handler, status code pages, authentication and authorization to the host - also any middleware of
+that kind a later version adds - and keeps what only the specification knows: the rate limiter, the output cache and
+the endpoints. Every middleware also has a switch of its own - `UseGlobalErrorHandler` (with Atc.Rest.MinimalApi) or
+`UseExceptionHandler` (without), `UseStatusCodePages`, `UseRateLimiter`, `UseAuthentication`, `UseAuthorization`,
+`UseOutputCache` - for a host that wants only one of them off.
 
 Or the host keeps `MapEndpoints()` and calls `Add{Project}Api()` for the services only; the table above is then what it
 wires itself.

@@ -276,9 +276,15 @@ the pair for both, so the host wiring does not depend on a second package: witho
 [[Working with Error Responses]] lists what `MapEndpoints()` alone leaves out (ProblemDetails, the enum converter,
 the output cache, authentication before a user-partitioned rate limiter, the XML problem writer).
 
+**The middleware order.** `Map{Project}Api()` adds, in this order: the error handler (Atc.Rest.MinimalApi's
+`UseGlobalErrorHandler()`, or the framework's `UseExceptionHandler()` without the package), status code pages,
+authentication and authorization (the rate limiter before them, or after them when a policy partitions by user), the
+output cache, the endpoints. The error handler is first, so an exception from authentication (a token authority that
+cannot be reached) or from the rate limiter is a ProblemDetails too; early v3 builds added it last.
+
 **A host that orders its own pipeline.** `Map{Project}Api()` adds its middleware where it is called. A host that
 already has the error handler outermost, status code pages, authentication and authorization in an order of its own
-turns off what it has and calls `Map{Project}Api()` after its authorization:
+says so with one switch and calls `Map{Project}Api()` after its authorization:
 
 ```csharp
 app.UseGlobalErrorHandler();   // the host's own, outermost
@@ -287,14 +293,14 @@ app.UseStatusCodePages();
 app.UseAuthentication();
 app.UseAuthorization();
 
-app.MapMyApi(options =>
-{
-    options.UseGlobalErrorHandler = false;
-    options.UseStatusCodePages = false;
-    options.UseAuthentication = false;
-    options.UseAuthorization = false;
-});
+app.MapMyApi(options => options.HostOwnsPipeline = true);
 ```
+
+`HostOwnsPipeline` leaves every middleware the host has a counterpart of to the host - the error handler, status code
+pages, authentication and authorization, whatever their own switches say, and any middleware of that kind a later
+version adds. What only the specification knows stays: the rate limiter (`x-ratelimit-*`), the output cache (it stands
+aside when the host added `UseOutputCache()` itself) and the endpoints. Each middleware also keeps a switch of its own
+(`UseGlobalErrorHandler`, `UseStatusCodePages`, `UseAuthentication`, ...) for a host that wants only one of them off.
 
 Or keep `MapEndpoints()` and take only `Add{Project}Api()` for the services - then the table in
 [[Working with Error Responses]] lists what the host wires itself.
