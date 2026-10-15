@@ -144,7 +144,7 @@ Each key is the name the client sent, so a client maps an error straight back to
 | A body property | its JSON name: `name`, `age` (the host's naming policy, or `[JsonPropertyName]`) |
 | A nested object / a collection row | the path: `address.city`, `tags[1].label` |
 | A query, route or header parameter | the parameter's `name` from the specification: `limit`, `page-size` |
-| An XML request body | the XML names (`[XmlElement]` / `[XmlAttribute]`), see [[Working with XML]] |
+| An XML request body | the XML names (`[XmlElement]` / `[XmlAttribute]`), see [Working with XML](Working-with-XML) |
 | A missing body | the empty key `""`: `"A non-empty request body is required."` |
 | A `ValidationException` the handler throws | its failures, keyed through the JSON naming policy; no member name → `""` |
 

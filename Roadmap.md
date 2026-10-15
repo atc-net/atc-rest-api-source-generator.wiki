@@ -282,7 +282,7 @@ OpenAPI 3.1 `webhooks:` root element and operation-level `callbacks:` are suppor
 
 | Feature                                   | Status     | Notes                                                                        |
 |-------------------------------------------|------------|------------------------------------------------------------------------------|
-| `query:` path-item operation (HTTP QUERY) | ✅ Supported | Server, both C# clients and both TypeScript clients — see [[Working with OpenAPI]] |
+| `query:` path-item operation (HTTP QUERY) | ✅ Supported | Server, both C# clients and both TypeScript clients — see [Working with OpenAPI](Working-with-OpenAPI) |
 | `additionalOperations:` custom verbs      | ✅ Supported | e.g. `LINK` / `UNLINK`; registered via `MapMethods`                          |
 | `in: querystring` parameters              | ✅ Supported | Raw query string appended verbatim                                            |
 | Optional `discriminator.propertyName`     | ✅ Supported | The 3.0/3.1 "must be required" rule is suppressed for 3.2 documents           |

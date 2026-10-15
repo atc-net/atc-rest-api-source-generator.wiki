@@ -199,7 +199,7 @@ always wins over the file.
 | `useMinimalApiPackage` | enum | `Auto` | – | `Auto`, `Enabled` or `Disabled`: use `Atc.Rest.MinimalApi` (`Auto` detects the package reference) |
 | `useValidationFilter` | enum | `Auto` | – | `Auto`, `Enabled` or `Disabled`: the validation filter on endpoints with parameters |
 | `useGlobalErrorHandler` | enum | `Auto` | – | `Auto`, `Enabled` or `Disabled`: the `GlobalErrorHandlingMiddleware` setup |
-| `versioningStrategy` | enum | `None` | `--versioning-strategy` | `None`, `QueryString`, `UrlSegment` or `Header` (see [[Working with Versioning]]) |
+| `versioningStrategy` | enum | `None` | `--versioning-strategy` | `None`, `QueryString`, `UrlSegment` or `Header` (see [Working with Versioning](Working-with-Versioning)) |
 | `defaultApiVersion` | string | `"1.0"` | `--default-api-version` | Default API version (`major.minor`) |
 | `versionQueryParameterName` | string | `"api-version"` | – | Query parameter for `QueryString` versioning |
 | `versionHeaderName` | string | `"X-Api-Version"` | – | Header for `Header` versioning |
@@ -221,12 +221,12 @@ always wins over the file.
 | Setting | Type | Default | CLI flag | Description |
 |---------|------|---------|----------|-------------|
 | `namespace` | string | derived from `--name` | `--namespace` | Namespace written to the client marker, see [Namespaces](#-namespaces) |
-| `generationMode` | enum | `TypedClient` | `--generation-mode` | `TypedClient` or `EndpointPerOperation` (see [[Working with CSharp Client]]) |
+| `generationMode` | enum | `TypedClient` | `--generation-mode` | `TypedClient` or `EndpointPerOperation` (see [Working with CSharp Client](Working-with-CSharp-Client)) |
 | `clientSuffix` | string | `"Client"` | `--client-suffix` | Suffix of the client class names |
 | `clientGranularity` | enum | `PerArea` | `--client-granularity` | `PerArea` (one client per area) or `Single` (one client for the whole spec); any other value is an error |
 | `clientName` | string | derived | `--client-name` | Client type name, used as-is (with `Single`) |
 | `generateOAuthTokenManagement` | bool | `true` | `--no-oauth` (sets `false`) | Generate the OAuth2 token provider, handler and DI extensions |
-| `extensibleEnums` | bool | `true` | `--no-extensible-enums` (sets `false`) | String enums as extensible enums: a value the specification does not list is kept instead of failing the response; `false` gives C# enums (see [[Working with Extensible Enums]]) |
+| `extensibleEnums` | bool | `true` | `--no-extensible-enums` (sets `false`) | String enums as extensible enums: a value the specification does not list is kept instead of failing the response; `false` gives C# enums (see [Working with Extensible Enums](Working-with-Extensible-Enums)) |
 
 ### 🏷️ Namespaces
 
@@ -248,7 +248,7 @@ The namespace written to each marker is the first one that is set:
 |---|---|---|
 | **Read by** | The source generator, on every build | The CLI, when it creates or updates projects |
 | **Scope** | One project each | Every project the CLI command creates |
-| **Settings** | All generator settings ([[Marker Files]]) | The subset above, plus the scaffolding choices |
+| **Settings** | All generator settings ([Marker Files](Marker-Files)) | The subset above, plus the scaffolding choices |
 | **To change a generated project** | Edit the marker file and build | Has no effect until the CLI runs again |
 
 ---

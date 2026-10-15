@@ -20,8 +20,8 @@ atc-rest-api-gen generate client-typescript -s api.yaml -o ./src/api
 | `-o`, `--output`        | Output directory for generated TypeScript files                  | Required    |
 | `--enum-style`           | Enum generation style: `Union` or `Enum`                         | `Union`     |
 | `--enum-runtime-values`  | For Union enums, also emit a runtime `{EnumName}Values` const array (`as const`) | |
-| `--no-extensible-enums`  | Close the Union enums and Zod enum schemas to the listed values (by default they also accept a value the server adds later - see [[Working with Extensible Enums]]) | |
-| `--overlay`            | An OpenAPI Overlay applied to the specification first; repeat for several (see [[Working with Overlays]]) | |
+| `--no-extensible-enums`  | Close the Union enums and Zod enum schemas to the listed values (by default they also accept a value the server adds later - see [Working with Extensible Enums](Working-with-Extensible-Enums)) | |
+| `--overlay`            | An OpenAPI Overlay applied to the specification first; repeat for several (see [Working with Overlays](Working-with-Overlays)) | |
 | `--client-type`          | HTTP client library: `Fetch` or `Axios`                          | `Fetch`     |
 | `--hooks`                | Hook generation: `None`, `ReactQuery`, or `Swr`                  | `None`      |
 | `--hooks-mode`           | React Query variant: `Standard`, `Suspense`, or `Both` (only with `--hooks ReactQuery`; an error otherwise) | `Standard`  |
@@ -1013,7 +1013,7 @@ The client's `responseType` union is `'json' | 'blob' | 'text'`. Every generated
 | `application/json` (default)            | `'json'`                 | the model          |
 | `application/octet-stream`, `application/pdf`, `image/*`, … | `'blob'` | `Blob`             |
 | `text/plain`, `text/csv`, `application/xml` (+ `type: string`) | `'text'` | `string`           |
-| `application/xml` (+ a component model)  | `'json'` with the `xml` option | the model, read by `helpers/xml.ts` - see [[Working with XML]] |
+| `application/xml` (+ a component model)  | `'json'` with the `xml` option | the model, read by `helpers/xml.ts` - see [Working with XML](Working-with-XML) |
 
 > 💡 **Tip**: A text operation skips the JSON code path, so content types like `text/csv` round-trip without being mangled by a JSON parser.
 

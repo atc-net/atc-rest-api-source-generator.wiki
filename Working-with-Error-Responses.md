@@ -20,7 +20,7 @@ declares for it:
 | `type: string` under a JSON media type | `NotFound(string? message = null)` | a JSON string (`"…"`) |
 | `type: string` under `text/*` | `NotFound(string? message = null)` | raw text, with the declared media type |
 | a `$ref` to a primitive alias (`ErrorMessage: { type: string }`, `ErrorCode: { type: integer }`) | as the primitive: `NotFound(string? message = null)`, `Conflict(int? error = null)` | a JSON string / number |
-| a component model under an XML media type only (`application/xml`, `text/xml`, `+xml`) | `NotFound(T error)` (optional as for JSON when `T` can hold a ProblemDetails) | the model's XML (generated mapping), with the declared media type - see [[Working with XML]] |
+| a component model under an XML media type only (`application/xml`, `text/xml`, `+xml`) | `NotFound(T error)` (optional as for JSON when `T` can hold a ProblemDetails) | the model's XML (generated mapping), with the declared media type - see [Working with XML](Working-with-XML) |
 
 > 💡 A ProblemDetails is `application/problem+json`. When the specification has XML bodies, the server also answers
 > `application/problem+xml` (RFC 9457 Appendix B) - but only to a request whose `Accept` rates it above every JSON
