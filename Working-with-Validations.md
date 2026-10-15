@@ -289,6 +289,23 @@ users.MapPost("/", CreateUser)
     .WithName("CreateUser");
 ```
 
+**📎 A form endpoint** (`multipart/form-data`, `application/x-www-form-urlencoded`) binds its fields one by one, so
+there is no `[AsParameters]` record the filter could validate. The endpoint builds the parameters itself and validates
+them with Atc.Rest.MinimalApi's `RequestValidation` (3.1 or later) before the handler runs:
+
+```csharp
+var request = new FileAsFormDataRequest(ItemName: itemName ?? string.Empty, File: file, Items: items ?? new List<string>());
+var parameters = new UploadFormDataFileParameters(request);
+if (await RequestValidation.ValidateAsync(parameters, httpContext) is { } invalid)
+{
+    return invalid;
+}
+```
+
+A form is validated as a JSON body of the same model: the same 400, the same keys (`itemName`, not `request.itemName`),
+and a registered `IValidator<FileAsFormDataRequest>` runs. The record's path, query and header members keep their
+names. With `useValidationFilter` off, a form endpoint validates nothing, as a JSON endpoint does not.
+
 ---
 
 ## 3️⃣ Option 3: Combined DataAnnotations + FluentValidation (Recommended) ⭐

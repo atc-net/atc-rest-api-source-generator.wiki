@@ -886,7 +886,7 @@ What the package changes for errors it produces itself (the validation filter an
 | Change | v2 | v3 |
 |---|---|---|
 | Validation `errors` keys | `Request.Reason`, `PageSize` | the names the client sent: `reason`, `page-size`, `lines[2].sku`; an XML request body by its XML names; a missing body under `""` |
-| A `ValidationException` thrown by a handler | 400 `title` "Bad Request", the messages in `detail` | 400 validation problem: the failures in `errors` (keyed through the JSON naming policy), no `detail`; a DataAnnotations exception without a member name under `""` |
+| A `ValidationException` thrown by a handler | 400 `title` "Bad Request", the messages in `detail` | 400 validation problem: the failures in `errors` (keyed through the JSON naming policy); a DataAnnotations exception without a member name under `""`, and when every error is such an object-level one its messages are the `detail` too (3.1) |
 | `InvalidOperationException` | 409 | **500** |
 | `UnauthorizedAccessException` | 401 | **500** |
 | `ArgumentNullException`, `ArgumentOutOfRangeException` | 400 | **500** |
@@ -897,8 +897,9 @@ What the package changes for errors it produces itself (the validation filter an
 | Equal invalid records in one request (e.g. two rows `{"sku": null}`) | only the first reported (`lines[0].sku`) | every one: `lines[0].sku`, `lines[2].sku`, … |
 | An object's `IValidatableObject.Validate` and type-level attributes when a member (or a nested object's member) failed | both reported | skipped: only the member errors (as .NET's `Validator` and `Microsoft.Extensions.Validation` do); `Validate` is also skipped when a type-level attribute failed |
 | A body nested deeper than the validation limit (default 32 levels, `ValidationFilterOptions.MaxValidationDepth`) | not validated, the request passed (200) | 400 with `errors[""]`: "The request body is nested too deeply to validate (more than 32 levels)." |
+| A form endpoint (`multipart/form-data`, URL-encoded) | not validated: the ValidationFilter needs an `[AsParameters]` record, which a form endpoint does not bind | validated as a JSON body of the same model - the same keys, a registered `IValidator<TModel>` runs (`RequestValidation`, 3.1) |
 | MiniValidation | a transitive dependency | gone: the package validates DataAnnotations itself. Code that used `MiniValidator` through it references MiniValidation directly; `[SkipRecursion]` is still honoured |
-| `ValidationFilterOptions.SkipFirstLevelOnValidationKeys = true` | `Request.Ids` → `Ids` | **does nothing** under the default `KeyStyle = WireNames`, which never has the first level (`ids`); it only applies to `KeyStyle = MemberPath`. Nothing says so at build or run time - remove the option, or set `MemberPath` too to keep the v2 keys (below) |
+| `ValidationFilterOptions.SkipFirstLevelOnValidationKeys = true` | `Request.Ids` → `Ids` | **does nothing** under the default `KeyStyle = WireNames`, which never has the first level (`ids`); it only applies to `KeyStyle = MemberPath`. Since 3.1 the package logs one warning (event 10101) at start-up when it is set without `MemberPath` - remove the option, or set `MemberPath` too to keep the v2 keys (below) |
 
 A handler that builds its own `ValidationProblemDetails` (`Errors = { [nameof(request.Ids)] = ... }`) now disagrees
 with the filter's keys (`ids`): key it by the wire name, as the client sent it.
@@ -939,10 +940,11 @@ Better than restoring: throw a domain exception mapped with `MapException`, or r
 
 ## ✅ Checklist
 
-1. Update `Atc.Rest.Api.SourceGenerator` to 3.x and, where the server references it, `Atc.Rest.MinimalApi` to 3.x with it, and `Atc.Rest.Client` (for
-   EndpointPerOperation clients and the TypedClient's Result style) to 2.6.0. Atc.Rest.MinimalApi depends on
-   `Scalar.AspNetCore` (3.0.0 on 2.17.10 or later, 3.0.1 on 2.18.0 or later): a host that references an older Scalar
-   itself fails restore with `NU1605` (package downgrade) until it raises its own reference.
+1. Update `Atc.Rest.Api.SourceGenerator` to 3.x and, where the server references it, `Atc.Rest.MinimalApi` to 3.1.0 or
+   later with it (`ATC_API_DEP013`: a form endpoint validates its request with the package's `RequestValidation`), and
+   `Atc.Rest.Client` (for EndpointPerOperation clients and the TypedClient's Result style) to 2.6.0. Atc.Rest.MinimalApi
+   3.1 no longer depends on `Scalar.AspNetCore`: a host that maps a Scalar page references it itself (3.0.x brought it
+   along, and a host on an older Scalar failed restore with `NU1605`).
 2. Build. Fix the [source breaks](#source-breaks) the compiler reports (typically `NotFound("…")` where the spec
    declares a model).
 3. Fix the reads of optional properties the compiler reports - they are nullable now
