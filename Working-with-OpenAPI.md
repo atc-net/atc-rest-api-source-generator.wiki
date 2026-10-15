@@ -956,7 +956,17 @@ return GetSummaryResult.NotModified(eTag: etag);
 - **Not a parameter:** `Content-Type` and `Content-Length` (the body's own), and a header the factory already writes from a parameter it has (`Location` of a 201, 202 or redirect; `Retry-After` of a 429).
 - **A HEAD** has only its headers to answer with: `ProbeThingResult.Ok(eTag: etag)`.
 
-**Reading them in a client.** The EndpointPerOperation client's result has a typed property per header the operation's responses declare, named after the header with `Header` appended:
+**Reading them in a client.** The EndpointPerOperation client's result has a typed property per header the operation's responses declare.
+
+> 💡 **The property is the header's name in Pascal case with `Header` appended** - always, so it never meets the result's own members (`Content`, `StatusCode`, `Headers`, `Problem`):
+>
+> | Declared header | Server factory parameter | Client result property |
+> |-----------------|--------------------------|------------------------|
+> | `ETag` | `eTag` | `ETagHeader` |
+> | `X-Rate-Limit` | `xRateLimit` | `XRateLimitHeader` |
+> | `X-Events-Missed` | `xEventsMissed` | `XEventsMissedHeader` |
+>
+> A name that would start with a digit gets `Response` in front, and two headers whose names come out the same are numbered (`XRateLimitHeader2`).
 
 ```csharp
 var result = await getSummary.ExecuteAsync(new GetSummaryParameters(id, IfNoneMatch: etag));
