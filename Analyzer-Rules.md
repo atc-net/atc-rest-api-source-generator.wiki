@@ -439,12 +439,15 @@ Diagnostics for `x-cache-*` configuration that parses successfully but does not 
 | Rule ID          | Severity   | Description                                                                                      |
 |------------------|------------|--------------------------------------------------------------------------------------------------|
 | ATC_API_CACHE001 | ⚠️ Warning | Output caching configured on an operation whose HTTP method the output-cache middleware never caches |
+| ATC_API_CACHE002 | ⚠️ Warning | Output caching configured on an operation that requires a signed-in caller, without `x-cache-shared` |
 
 > ⚠️ **CACHE001 Note**: the ASP.NET Core output-cache middleware [stores only `GET` and `HEAD` responses](https://learn.microsoft.com/aspnet/core/performance/caching/output#work-with-the-default-output-caching-policy) under its default policy, so a `.CacheOutput(...)` call on a `POST`, `PUT`, `PATCH`, `DELETE` or an OpenAPI 3.2 `QUERY` endpoint compiles, runs, and caches nothing — an endpoint that looks configured but is not.
 >
 > The generator still emits the call, because you *can* opt a verb in by overriding the output-cache base policy. For `QUERY` that is rarely enough on its own: the middleware keys entries on the URL only — scheme, host, port, path and query string — so two `QUERY` requests carrying different criteria in their bodies would collide on a single cache entry. Prefer `x-cache-type: hybrid` and cache inside the handler, deriving the key from the body yourself.
 >
 > The rule accounts for inheritance, so it fires on the effective configuration: path- or document-level `x-cache-*` reaches every operation beneath it, including the non-cacheable ones. Opt an operation out with `x-cache-enabled: false`. It does **not** fire for `x-cache-type: hybrid`, which runs inside the handler and is unaffected by the middleware's verb restriction.
+
+> ⚠️ **CACHE002 Note**: the output-cache middleware's default policy, which a named policy starts from, [never caches a request with an `Authorization` header or an authenticated user](https://learn.microsoft.com/aspnet/core/performance/caching/output#work-with-the-default-output-caching-policy) - the answer may be the caller's own. A `GET` or `HEAD` with `x-cache-type: output` whose effective security requires a caller (a `security` requirement - the document's included - or `x-authentication-required` / `x-authorize-roles`) therefore caches nothing. If the answer is the same for every caller, say so with **`x-cache-shared: true`** (see [[Working with Caching]]); if it is the caller's own, use `x-cache-type: hybrid` and key the cache yourself, or remove the output cache. An anonymous operation (`security: []`) is not reported.
 >
 > See [[Working with Caching]] and [[Working with OpenAPI]] → *HTTP QUERY and Custom Verbs*.
 

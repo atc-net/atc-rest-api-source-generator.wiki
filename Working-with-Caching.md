@@ -116,6 +116,7 @@ paths:
 | Extension               | Type  | Default | Description               |
 |-------------------------|-------|---------|---------------------------|
 | `x-cache-vary-by-route` | array | `[]`    | Route values in cache key |
+| `x-cache-shared`        | boolean | `false` | The answer is the same for every caller: cache it also for a signed-in caller (below) |
 
 > ⚠️ **Output caching only applies to `GET` and `HEAD`.** ASP.NET Core's output-cache middleware
 > [stores those verbs only](https://learn.microsoft.com/aspnet/core/performance/caching/output#work-with-the-default-output-caching-policy),
@@ -133,6 +134,58 @@ paths:
 >
 > This applies to inherited configuration too: path-level `x-cache-*` reaches every operation under
 > that path, including the `POST`. Opt those out with `x-cache-enabled: false`.
+
+### 🔐 Output caching for a signed-in caller (`x-cache-shared`)
+
+ASP.NET Core's output-cache default policy, which every named policy starts from, **never caches a request that
+carries an `Authorization` header or has an authenticated user**: the answer may be the caller's own. On an API where
+every operation needs a sign-in (a root `security` requirement), `x-cache-type: output` therefore caches nothing -
+**`ATC_API_CACHE002` warns about this at build time**.
+
+When the answer is the same for every caller - a catalog, a list of device types, settings every signed-in user
+reads - say so:
+
+```yaml
+/devices/types:
+  get:
+    operationId: listDeviceTypes
+    x-cache-policy: device-types
+    x-cache-expiration-seconds: 60
+    x-cache-shared: true
+```
+
+The generated policy is then built without the default policy and with a generated `SharedOutputCachePolicy`:
+
+```csharp
+options.AddPolicy(
+    OutputCachePolicies.DeviceTypes,
+    policy =>
+    {
+        policy.AddPolicy<SharedOutputCachePolicy>();
+        policy.Expire(TimeSpan.FromSeconds(60));
+    },
+    excludeDefaultPolicy: true);
+```
+
+| `SharedOutputCachePolicy` | |
+|---|---|
+| Caches | `GET` and `HEAD` only, for every caller, signed in or not |
+| Stores | a `200` without a `Set-Cookie` header only - an error (`404`, `500`, a problem) is never served from the cache |
+| Key | the URL and every query value, as the default policy; `x-cache-vary-by-*` narrows or extends it |
+| Authorization | still applies: `Map{Project}Api()` adds the output cache after authentication and authorization, so a caller who may not read the answer gets a 401 / 403, never the cached answer |
+
+> ⚠️ **Only for an answer that does not depend on who asks.** A shared cache hands the first caller's answer to the
+> next: an operation whose answer is the caller's own (their profile, their devices) must not set `x-cache-shared` -
+> use `x-cache-type: hybrid` and put the user in the key inside the handler. There is deliberately no per-user output
+> cache: keyed on the wrong claim it would mix users, and a token's header changes with every refresh.
+
+Evict a shared answer when the data changes, by its tag (`x-cache-tags`), from the handler that changes it:
+
+```csharp
+await outputCacheStore.EvictByTagAsync(OutputCacheTags.Accounts, cancellationToken);
+```
+
+The Showcase sample does this for its account list.
 
 ### 🔀 HybridCache Extensions
 

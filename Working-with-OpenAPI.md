@@ -2033,7 +2033,7 @@ The generator supports custom `x-*` OpenAPI extensions for fine-grained control:
 | `x-return-stream` | Operation | `boolean` | A file download that the EndpointPerOperation client returns as an open stream instead of bytes (see [Working with Files](Working-with-Files)) |
 | `x-retry-*` | Document, Path, Operation | various | Configures retry/resilience policies (see [Working with Resilience](Working-with-Resilience)) |
 | `x-ratelimit-*` | Document, Path, Operation | various | Configures rate limiting policies (see [Working with Rate Limiting](Working-with-Rate-Limiting)) |
-| `x-cache-*` | Path | various | Configures caching policies (see [Working with Caching](Working-with-Caching)) |
+| `x-cache-*` | Path | various | Configures caching policies (see [Working with Caching](Working-with-Caching)); `x-cache-shared: true` caches an answer that is the same for every caller also for a signed-in caller |
 | `x-authentication-required`, `x-authentication-schemes`, `x-authorize-roles` | Document, Path, Operation | `boolean`, `string[]`, `string[]` | Authorization beside the standard `security` requirements (see [Working with Security](Working-with-Security)) |
 | `x-authentication-scheme` | securityScheme | `string` | The registered ASP.NET Core scheme name a securityScheme maps to (see [Working with Security](Working-with-Security)) |
 | `x-atc-suppress` | Document, Path, Operation, Schema | string[] | Rules about the specification switched off there, e.g. `[ATC_API_OPR003]` - an error is not (see [Suppressing Rules](Analyzer-Rules#-suppressing-rules)) |
