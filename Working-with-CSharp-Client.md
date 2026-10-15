@@ -201,7 +201,7 @@ By default (`clientGranularity: "PerArea"`) one client is generated per top-leve
 
 Under `PerArea`, a model's namespace follows its uses: one used by a single area is in that area's `Models`, one used by
 several areas or a SignalR hub in `{root}.Generated.Models` - so adding or removing a use can move it (see
-[Marker Files](Marker-Files#namespace-layout)).
+[Marker Files](Marker-Files)).
 
 So a consumer of a `Single` client needs just two usings:
 
