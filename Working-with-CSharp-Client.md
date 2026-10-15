@@ -199,6 +199,10 @@ By default (`clientGranularity: "PerArea"`) one client is generated per top-leve
 | Parameter records | `{root}.Generated.{Area}.Client` | `{root}.Generated`        |
 | Models            | `{root}.Generated.{Area}.Models` | `{root}.Generated.Models` |
 
+Under `PerArea`, a model's namespace follows its uses: one used by a single area is in that area's `Models`, one used by
+several areas or a SignalR hub in `{root}.Generated.Models` - so adding or removing a use can move it (see
+[Marker Files](Marker-Files#namespace-layout)).
+
 So a consumer of a `Single` client needs just two usings:
 
 ```csharp
