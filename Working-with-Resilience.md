@@ -227,7 +227,7 @@ paths:
 >         client.BaseAddress = new Uri("https://api.example.com");
 >         client.Timeout = TimeSpan.FromMinutes(11); // above the longest per-operation timeout
 >     })
->     .AddApiResilience(ResiliencePolicies.Standard);
+>     .AddApiResilience();
 > ```
 >
 > The TypeScript clients have no such outer limit: `timeoutMs` is the whole budget.
@@ -269,11 +269,18 @@ public static class ResiliencePolicies
 own policy, else `policyName` (the default); POST and PATCH without their own setting get the default policy
 without retry. Each pipeline is built from its policy, with or without the retry strategy.
 
+`policyName` defaults to the document-level policy (`x-retry-policy` at the root), so `.AddApiResilience()` is
+enough. A specification whose policies are all declared on paths or operations has no client default, and the
+caller names one. The extension is in `{Project}.Generated.Resilience.ApiResilienceHttpClientBuilderExtensions` -
+a name of its own, so calling it by class name works next to `Microsoft.Extensions.DependencyInjection`.
+
 ```csharp
-// ResilienceServiceCollectionExtensions.g.cs (abridged)
+// {Project}.Generated.Resilience (abridged)
+public static class ApiResilienceHttpClientBuilderExtensions
+{
 public static IHttpClientBuilder AddApiResilience(
     this IHttpClientBuilder builder,
-    string policyName)
+    string policyName = ResiliencePolicies.Standard)   // the document-level policy
 {
     builder
         .AddResilienceHandler("ApiResilience", static (pipeline, context) => ConfigurePipeline(pipeline, context.InstanceName))
@@ -341,13 +348,13 @@ Hand-written requests through the same client can use `ApiResilienceRequest.UseP
 ```csharp
 var builder = WebApplication.CreateBuilder(args);
 
-// ✅ Register the HTTP client with resilience; Standard is the default policy
+// ✅ Register the HTTP client with resilience; the document's policy (Standard) is the default
 builder.Services
     .AddHttpClient<IMyApiClient, MyApiClient>(client =>
     {
         client.BaseAddress = new Uri("https://api.example.com");
     })
-    .AddApiResilience(ResiliencePolicies.Standard);
+    .AddApiResilience();
 
 var app = builder.Build();
 app.Run();
