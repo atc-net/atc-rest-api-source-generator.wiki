@@ -354,7 +354,7 @@ Everything that compares, assigns or passes a value keeps compiling. These patte
 | `case DeviceStatus.Online:` / `DeviceStatus.Online => …` | `switch (x.Value) { case DeviceStatus.Names.Online: … }` |
 | `x is DeviceStatus.Online` / `is DeviceStatus.A or DeviceStatus.B` | `x == DeviceStatus.Online` / `x.Value is DeviceStatus.Names.A or DeviceStatus.Names.B` |
 | `Enum.GetValues<DeviceStatus>()` / `Enum.GetNames<…>()` | `DeviceStatus.KnownValues` / `DeviceStatus.KnownValues.Select(v => v.Value)` |
-| `Enum.TryParse<DeviceStatus>(s, out var v)` - **compiles, throws at run time** | `DeviceStatus.TryParse(s, null, out var v)` or `var v = (DeviceStatus)s;`, then check `v.IsKnown` |
+| `Enum.TryParse<DeviceStatus>(s, out var v)` - **compiles, throws at run time**; the build reports it, [ATC_API_CLT003](Analyzer-Rules#atc_api_clt003) | `DeviceStatus.TryParse(s, null, out var v)` or `var v = (DeviceStatus)s;`, then check `v.IsKnown` |
 | `switch (x.Status)` on an optional (nullable) property | `switch (x.Status?.Value)` - `.Value` alone is the `Nullable<T>` value |
 | `cond ? null : DeviceStatus.Online` | unchanged, and now a `DeviceStatus?` |
 | a helper constrained `where T : struct, Enum` | relax it to `where T : struct` when it only uses `ToString()` |

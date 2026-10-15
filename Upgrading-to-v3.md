@@ -395,6 +395,7 @@ public sealed record Pet(
 | reads an optional property as non-null (`user.IsActive ? … : …`, `pet.Tag.Length`, `pet.Owner.Name`, `foreach (var t in pet.Toys)`) - the compiler reports CS0266 / CS8602 / CS8604 | handle `null`: `user.IsActive == true`, `pet.Tag?.Length`, `pet.Owner?.Name`, `pet.Toys ?? []` |
 | passes it on to a non-nullable parameter (`isActive: request.IsActive`) | decide what a missing value means - often "leave unchanged" on an update: `request.IsActive ?? existing.IsActive` |
 | creates a model positionally (`new Pet("x", "Rex", …)`) where the spec lists an optional property before a required one - the parameter order changed | named arguments: `new Pet(Tag: "x", Name: "Rex")` |
+| creates an operation's parameters record (`{Operation}Parameters`, client and server) positionally - an optional parameter is now `= null` and comes after the required ones, as an optional model property does | name the optional parameters you send: `new ListEventsParameters(feedId, LastEventId: id)` |
 | implements an interface with it (`long Id` for an optional `id`) | an explicit implementation, or make the property required in the spec |
 | a property the API always sends, now with `?` noise everywhere | list it in the schema's `required` - that is what the specification should say (for a schema that is **only a response**; see below) |
 

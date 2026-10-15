@@ -482,6 +482,7 @@ Diagnostics for the client generation options in the `.atc-rest-api-client` mark
 |------------------|------------|-----------------------------------------------------------------------------|
 | ATC_API_CLT001   | ❌ Error   | Type name is generated from multiple schemas under `clientGranularity: Single` |
 | ATC_API_CLT002   | ⚠️ Warning | `clientName` is ignored because `clientGranularity` is `PerArea`             |
+| ATC_API_CLT003   | ⚠️ Warning | A `System.Enum` method on a generated extensible enum (`Enum.TryParse<T>`, `Enum.Parse<T>`, `Enum.GetValues(typeof(T))`, `Enum.IsDefined(typeof(T), …)`, …) - it compiles and throws at run time |
 
 ### ATC_API_CLT001
 
@@ -494,6 +495,18 @@ Diagnostics for the client generation options in the `.atc-rest-api-client` mark
 `clientName` names the single client produced by `Single` mode. Under `PerArea` each area names its own client, so the value cannot be applied.
 
 **Fix:** set `"clientGranularity": "Single"` to use the name, or remove `clientName`.
+
+### ATC_API_CLT003
+
+A client's string enums are extensible enums: structs that keep a value the specification does not list. `System.Enum`'s
+methods take a C# enum; on the struct, `Enum.TryParse<DeviceStatus>` and `Enum.Parse<DeviceStatus>` compile (their
+constraint is only `struct`), and so do the overloads that take a `typeof` - and every one throws an
+`ArgumentException` at run time. The package's analyzer reports each call in your code, so the build finds them as the
+compiler finds a `case`.
+
+**Fix:** use the struct's own members - `DeviceStatus.TryParse(s, null, out var status)` or `new DeviceStatus(s)` (check
+`IsKnown`), `DeviceStatus.KnownValues` for the listed values, `DeviceStatus.Names` for their names (see
+[[Working with Extensible Enums]]).
 
 ---
 

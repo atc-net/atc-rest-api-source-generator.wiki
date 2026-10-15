@@ -291,6 +291,22 @@ if (result.IsUnprocessableEntity)
 }
 ```
 
+**Any refusal, whatever its status.** Code that shows why a request was refused does not need to know which statuses
+the operation declares: `result.Problem` is the `ProblemDetails` of every status that is not a success - read from the
+body, or made from a text body or the status alone - and `result.ValidationProblem` is the same problem when it carries
+field errors. Both are null for a success, and for an error answered with a declared model of another kind.
+
+```csharp
+if (result.ValidationProblem is { Errors.Count: > 0 } validation)
+{
+    ShowFieldErrors(validation.Errors);
+}
+else if (result.Problem is { } problem)
+{
+    ShowMessage(problem.Detail ?? problem.Title ?? result.StatusCode.ToString());
+}
+```
+
 The `ProblemDetails` and `ValidationProblemDetails` accessors never throw for an unexpected body: a plain-text or
 JSON-string body becomes the `Detail` (unquoted), an empty or whitespace-only body a ProblemDetails with just status
 and title.
