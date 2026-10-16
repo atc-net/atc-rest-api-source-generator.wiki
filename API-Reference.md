@@ -16,7 +16,7 @@ These extension methods are generated on `IServiceCollection` for dependency inj
 > | `MyCompany.Product.Api`      | *(empty)*   | `MapApi()` (not `MapApiApi()`) |
 > | `MyCompany.Product.WebApi`   | `Web`       | `MapWebApi()` (not `MapWebApiApi()`) |
 >
-> The same rule applies to `Add{Project}Api()`, `Use{Project}Api()`, and `Add{Project}ApiVersioning()`.
+> The same rule applies to `Add{Project}Api()` and `Add{Project}ApiVersioning()`.
 
 ### Core Registration
 

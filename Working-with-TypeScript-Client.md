@@ -178,6 +178,25 @@ src/api/
 
 Clients are organized by the **first path segment** of each endpoint — the same grouping used for C# server code.
 
+### Why the runtime is generated, not a package
+
+`client/ApiClient.ts` (the request pipeline, the error decoding, the stream readers) and `helpers/wireNames.ts` (the
+conversion between the wire and the models) are a runtime of several hundred lines, written into every client the
+tool generates rather than shipped as an npm package. That is deliberate:
+
+- **No dependency of its own.** The generated client needs only what it is built on (`axios` when you chose it,
+  `@tanstack/react-query` or `swr` for the hooks). An app can commit the output and build without access to a
+  package feed, and nothing in it goes stale on its own.
+- **One version to reason about.** A package would add a second version axis - the tool that wrote the client and
+  the runtime it runs on - and a runtime API that has to stay stable across both. With the runtime inside the output,
+  the client is exactly what one tool version produces, and `tsc` checks all of it together.
+- **A fix is one regeneration.** Bumping `atc-rest-api-gen` and running `generate client-typescript` again is the
+  same workflow the C# side has (a NuGet bump and a rebuild). Every generated file names the tool version on its
+  second line (`// atc-rest-api-gen 3.0.0`), so a bug report or a diff says which runtime an app has.
+
+If the runtime stops changing between releases, extracting it into a package is a change the output can take later;
+the generated files would then import what they now contain.
+
 ## 🔌 Using the Client
 
 ### ApiService — Root Orchestrator
@@ -407,6 +426,15 @@ const api = new ApiService('https://localhost:7100/api/v1', {
 ```
 
 > 💡 For the Axios variant, the credentials are set on the request before your request interceptors run, so they see `Authorization` and can change it.
+
+> ℹ️ **What an Axios response interceptor sees.** The Axios client asks for every body as bytes
+> (`responseType: 'arraybuffer'`) and decodes the text itself by the charset the `Content-Type` names, because the
+> adapters do not (Node's http adapter and the fetch adapter read every text as UTF-8). Axios runs `transformResponse`
+> before the response interceptors, so your interceptor still gets the parsed `data` - a JSON body as an object, a
+> text body as a string; `response.config.responseType` reads `'arraybuffer'`, and what the operation asked for is
+> `response.config.bodyType`. The cost of the bytes path is the decode: on an 8.9 MB JSON list of 40,000 items under
+> Node 24, `JSON.parse` of the text takes 23 ms and decoding the bytes first adds 3 ms (15 %); on a typical page of a
+> few hundred KB it is well under a millisecond.
 
 Streamed operations go through the same interceptors. The Fetch client runs the `responseInterceptors` on a stream's response, so a 401 handler that refreshes the token and repeats the request works for streams too. The Axios client sends a stream through its axios instance (`adapter: 'fetch'`, `responseType: 'stream'`, axios 1.7 or later).
 

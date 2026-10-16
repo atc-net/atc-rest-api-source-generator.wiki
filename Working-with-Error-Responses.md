@@ -131,6 +131,12 @@ and `Map{Project}Api()` calls `app.UseStatusCodePages()` first in the pipeline. 
 response that has **no body** a ProblemDetails - framework 400/404/405, an empty `NotFound()`, a 401 from the
 authentication handler.
 
+> ℹ️ The generated code reads and writes JSON through the host's `JsonSerializerOptions` (the enum wire converter,
+> the results' bodies, form fields declared as JSON). Those options become **read-only at the first generated
+> (de)serialization**, as `System.Text.Json` makes any options it has used, and a change after that throws
+> `InvalidOperationException`. Configure them at startup - `ConfigureHttpJsonOptions(...)`,
+> `Add{Project}Api(json => ...)` - before the first request.
+
 Both are on by default and can be turned off:
 
 ```csharp
@@ -176,7 +182,10 @@ It leaves the error handler, status code pages, authentication and authorization
 that kind a later version adds - and keeps what only the specification knows: the rate limiter, the output cache and
 the endpoints. Every middleware also has a switch of its own - `UseGlobalErrorHandler` (with Atc.Rest.MinimalApi) or
 `UseExceptionHandler` (without), `UseStatusCodePages`, `UseRateLimiter`, `UseAuthentication`, `UseAuthorization`,
-`UseOutputCache` - for a host that wants only one of them off.
+`UseOutputCache` - for a host that wants only one of them off. A switch exists only when the specification declares
+the feature (`UseRateLimiter` with `x-ratelimit-*`, `UseAuthentication` / `UseAuthorization` when an operation
+requires a caller, `UseOutputCache` with `x-cache-type: output`); its doc comment says why it was generated. The same
+goes for `ApiServiceOptions` (`UseRateLimiting`, `UseSecurity`, `UseVersioning`, `UseOutputCaching`).
 
 Or the host keeps `MapEndpoints()` and calls `Add{Project}Api()` for the services only; the table above is then what it
 wires itself.

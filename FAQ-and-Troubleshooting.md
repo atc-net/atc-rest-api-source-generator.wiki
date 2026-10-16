@@ -216,6 +216,27 @@ private async Task OnFilesSelected(IReadOnlyList<IBrowserFile> files)
 
 > ⚠️ **Memory Warning:** This approach loads entire files into memory. For large files, consider uploading immediately or using streaming approaches.
 
+#### 🧹 A generated file in `obj/` is stamped with an older generator version
+
+**Symptoms:**
+- With `EmitCompilerGeneratedFiles` on, `obj/.../generated/Atc.Rest.Api.SourceGenerator/` holds a file whose
+  `[GeneratedCode(..., "x.y.z")]` names an older version than its neighbours, or a file the current version no
+  longer generates (a method that is only commented-out hints, a `WebApplicationExtensions.g.cs`)
+
+**Root Cause:**
+
+The SDK writes the generated files into `obj/` for inspection but never deletes the ones a previous build wrote. After
+a package update the files the new version does not emit stay behind. They are not compiled - the compiler uses the
+sources the generator hands it, not the copies on disk - so the build is right; only the folder is stale.
+
+**Solution:**
+
+```bash
+dotnet clean
+```
+
+or delete `obj/`. A file that is still there after a clean build is one the current version generates.
+
 ---
 
 ### 🧩 Client Enums (v3)

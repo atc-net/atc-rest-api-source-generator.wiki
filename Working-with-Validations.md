@@ -166,6 +166,23 @@ JSON name.
 An object's own checks (`IValidatableObject.Validate`, class-level attributes) run only when its members passed, and a
 body nested deeper than 32 levels (`ValidationFilterOptions.MaxValidationDepth`) is a `400` with the `""` key.
 
+**Pin the keys with a host test.** A UI maps `errors` back to its fields by these keys, so a test over the real
+pipeline (`WebApplicationFactory`, `Microsoft.AspNetCore.Mvc.Testing`) should assert them - a change of
+`ValidationFilterOptions`, of the host's naming policy or of a model's `[JsonPropertyName]` then cannot move them
+unnoticed. A handler that builds its own `ValidationProblemDetails` keys it by the wire name too (`"lines"`, not
+`nameof(request.Lines)`):
+
+```csharp
+using var client = factory.CreateClient();
+
+// A body that fails one rule: lines is required and must not be empty
+var response = await client.PostAsJsonAsync("/api/v1/orders", new { customerId = "c-1", lines = Array.Empty<object>() });
+
+response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>();
+problem!.Errors.Keys.Should().BeEquivalentTo("lines");
+```
+
 **v2 keys.** v2 used the C# member path (`Request.Name`). A host that needs it back registers:
 
 ```csharp

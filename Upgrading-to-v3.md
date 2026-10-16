@@ -132,6 +132,11 @@ public static T ValueOf<T>(this IResult result, int statusCode)
 var problem = result.ValueOf<ValidationProblemDetails>(StatusCodes.Status400BadRequest);
 ```
 
+**A host test for the validation keys.** The keys of a validation 400 are the wire names now (`lines`, not
+`Request.Lines` or `Lines`, see [Atc.Rest.MinimalApi 3.0](#-atcrestminimalapi-30)); they are what a UI maps errors
+back to its fields by, and nothing but a test over the real pipeline pins them. [Working with Validations](Working-with-Validations#-error-keys)
+has the `WebApplicationFactory` snippet to copy: POST an invalid body, assert the status and the `errors` keys.
+
 Additive changes, source compatible:
 
 - `TooManyRequests(int? retryAfterSeconds = null, string? message = null)` now sets `Retry-After`.
@@ -241,8 +246,16 @@ Additive changes, source compatible:
   (a declared error model, a JSON string, a body under another JSON media type) and the NDJSON, JSON Text Sequence
   and multipart/mixed streams no longer use the reflection-based serializer overloads, so they are trim- and Native
   AOT-safe: with reflection-based serialization off, the metadata comes from the `JsonSerializerContext` added with
-  `ConfigureHttpJsonOptions`. The wire is the same, and ASP.NET Core's JSON result still writes the body. *Action:*
-  nothing.
+  `ConfigureHttpJsonOptions`. The wire is the same, and ASP.NET Core's JSON result still writes the body. The host's
+  `JsonSerializerOptions` become read-only at the first generated (de)serialization, as `System.Text.Json` makes any
+  options it has used; a change after that throws `InvalidOperationException`. Configure them at startup
+  (`ConfigureHttpJsonOptions`, `Add{Project}Api(json => …)`), before the first request. *Action:* nothing, unless the
+  host changed its JSON options after startup.
+- **A 400 declared as a string is a warning, `ATC_API_SRV002`,** on an operation that takes input while the
+  ValidationFilter is on: an invalid request is answered with a `ValidationProblemDetails` (`application/problem+json`),
+  which the declared string cannot carry, so a client reads only the title. Early v3 builds reported it as Info, which
+  a build does not show. *Action:* declare the 400 as `ValidationProblemDetails` (the generated result's `BadRequest`
+  then takes it), or `NoWarn` the rule where the string is what a handler answers.
 - **A parameters record builds with the Request Delegate Generator.** ASP.NET Core's RDG (what a Native AOT build
   binds the endpoints with) could not build a record with an optional string or list parameter (CS8639) - one step
   towards a Native AOT server, which is not supported yet. Such a
@@ -276,6 +289,12 @@ the pair for both, so the host wiring does not depend on a second package: witho
 [[Working with Error Responses]] lists what `MapEndpoints()` alone leaves out (ProblemDetails, the enum converter,
 the output cache, authentication before a user-partitioned rate limiter, the XML problem writer).
 
+**`Use{Project}Api()` is gone.** v2 generated it (with Atc.Rest.MinimalApi) to add the global error handler and nothing
+else. `Map{Project}Api()` adds that handler itself, first, with the `UseGlobalErrorHandler` switch and
+`ConfigureErrorHandling` for its options; a host that keeps `MapEndpoints()` calls `app.UseGlobalErrorHandler()`
+directly, as before. *Action:* replace `app.UseMyApi(configure)` with `app.MapMyApi(o => o.ConfigureErrorHandling = configure)`,
+or with `app.UseGlobalErrorHandler(configure)` next to `MapEndpoints()`.
+
 **The middleware order.** `Map{Project}Api()` adds, in this order: the error handler (Atc.Rest.MinimalApi's
 `UseGlobalErrorHandler()`, or the framework's `UseExceptionHandler()` without the package), status code pages,
 authentication and authorization (the rate limiter before them, or after them when a policy partitions by user), the
@@ -301,6 +320,11 @@ pages, authentication and authorization, whatever their own switches say, and an
 version adds. What only the specification knows stays: the rate limiter (`x-ratelimit-*`), the output cache (it stands
 aside when the host added `UseOutputCache()` itself) and the endpoints. Each middleware also keeps a switch of its own
 (`UseGlobalErrorHandler`, `UseStatusCodePages`, `UseAuthentication`, ...) for a host that wants only one of them off.
+A feature switch exists only when the specification declares the feature: `UseRateLimiter` / `UseRateLimiting` with
+`x-ratelimit-*`, `UseAuthentication` / `UseAuthorization` / `UseSecurity` when the specification secures an operation,
+`UseVersioning` with a `versioningStrategy`, `UseOutputCache` / `UseOutputCaching` with `x-cache-type: output`. Early
+v3 builds generated them all, defaulting to `false` and read by nothing; a line that set one of those no longer
+compiles, and was a no-op.
 
 Or keep `MapEndpoints()` and take only `Add{Project}Api()` for the services - then the table in
 [[Working with Error Responses]] lists what the host wires itself.
@@ -325,7 +349,7 @@ marker's `apiName` to choose it.
 | `Showcase` | `AddShowcaseApi()` | unchanged |
 | any, with `"apiName": "Fleet"` | - | `AddFleetApi()` / `MapFleetApi()` |
 
-The same name is used for `Use{Project}Api()`, `Add{Project}ApiVersioning()`, `Map{Project}Webhooks()` and
+The same name is used for `Add{Project}ApiVersioning()`, `Map{Project}Webhooks()` and
 `Add{Project}OpenIdConnectAuthentication()`. *Action:* rename the calls the compiler reports, or set `apiName` to the
 old name.
 
