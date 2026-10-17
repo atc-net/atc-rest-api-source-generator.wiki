@@ -255,7 +255,9 @@ Additive changes, source compatible:
   ValidationFilter is on: an invalid request is answered with a `ValidationProblemDetails` (`application/problem+json`),
   which the declared string cannot carry, so a client reads only the title. Early v3 builds reported it as Info, which
   a build does not show. *Action:* declare the 400 as `ValidationProblemDetails` (the generated result's `BadRequest`
-  then takes it), or `NoWarn` the rule where the string is what a handler answers.
+  then takes it), or `NoWarn` the rule where the string is what a handler answers. Under `TreatWarningsAsErrors`
+  (the ATC coding rules turn it on for Release) the warning fails the build, so do one of the two before the bump
+  is complete.
 - **A parameters record builds with the Request Delegate Generator.** ASP.NET Core's RDG (what a Native AOT build
   binds the endpoints with) could not build a record with an optional string or list parameter (CS8639) - one step
   towards a Native AOT server, which is not supported yet. Such a
@@ -687,7 +689,12 @@ is on [[Working with Extensible Enums]].
   namespace. `DeviceStatus.Online`, `==`, assignment, `ToString()` and `ToWireValue()` work as before; a `switch`
   goes over `status.Value` with the constants in `DeviceStatus.Names`, `Enum.GetValues<DeviceStatus>()` becomes
   `DeviceStatus.KnownValues`, and `[InlineData(DeviceStatus.Online)]` becomes `MemberData`. The compiler reports
-  each place (CS9135, CS0315, CS0030). In v2 a value the client did not know made `System.Text.Json` throw, and the
+  each place (CS9135, CS0315, CS0030). A helper constrained to `Enum` (such as Atc's `ToEnumOrDefault`) no longer
+  takes the client's type (CS0315): convert from an enum of your own with `new DeviceStatus(mine.ToString())` when
+  its member names are the wire values, and back with
+  `status.Value.ToEnumOrDefault(Mine.Unknown)` (Atc's string overload, case-insensitive) or
+  `Enum.TryParse<Mine>(status.Value, out var mine)`. In v2 a
+  value the client did not know made `System.Text.Json` throw, and the
   caller lost the whole response.
 - **A string becomes the enum only when written out:** `(DeviceStatus)"online"` or `new DeviceStatus("online")`
   (`DeviceStatus s = "online";` does not compile, CS0266), so `cond ? null : DeviceStatus.Online` is a

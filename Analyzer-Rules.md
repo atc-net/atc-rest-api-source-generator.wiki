@@ -181,7 +181,7 @@ Rules validating server configuration in OpenAPI specifications.
 | Rule ID        | Severity   | Description               |
 |----------------|------------|---------------------------|
 | ATC_API_SRV001 | ❌ Error   | Invalid server URL format |
-| ATC_API_SRV002 | ⚠️ Warning | An operation takes input and declares its 400 as a string (JSON or text) while the ValidationFilter is on: an invalid request is answered with a ValidationProblemDetails, so the client reads its title as the string and the field errors are only in the response content. Declare the 400 as `ValidationProblemDetails` to keep them typed |
+| ATC_API_SRV002 | ⚠️ Warning | An operation takes input and declares its 400 as a string (JSON or text) while the ValidationFilter is on: an invalid request is answered with a ValidationProblemDetails, so the client reads its title as the string and the field errors are only in the response content. Declare the 400 as `ValidationProblemDetails` to keep them typed. Under `TreatWarningsAsErrors` it fails the build: declare the 400 or `NoWarn` the id |
 
 ---
 
