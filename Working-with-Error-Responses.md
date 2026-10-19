@@ -219,8 +219,10 @@ wires itself.
 >     `[JsonRequired]`, so the framework's JSON reader refuses it - a 400 ProblemDetails from the host wiring, which
 >     names no property (with the ValidationFilter it is a `ValidationProblemDetails` naming it).
 >
->   On .NET 10, `builder.Services.AddValidation()` validates the generated
->   models' DataAnnotations on this host too.
+>   .NET 10's `builder.Services.AddValidation()` does not change that: the framework's validation takes its
+>   metadata from its own source generator, which does not see the models and the `Map*` calls this generator
+>   writes, so a body that breaks a constraint still reaches the handler (a package test pins it). To have the
+>   constraints checked, reference Atc.Rest.MinimalApi - the generated endpoints then carry its ValidationFilter.
 > - **No exception → status mapping.** With `UseExceptionHandler` every unhandled exception is a 500 ProblemDetails
 >   with no `detail` outside Development - an `ArgumentException` is not a 400 here, a `TimeoutException` not a 504;
 >   in Development the developer exception page names the exception. Without `UseExceptionHandler` it is a 500 with
