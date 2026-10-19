@@ -528,7 +528,7 @@ gives it (`{Schema}{Property}`, here `SettingsTheme`), and no C# name changes.
 value, now overwrites what is stored (a password field left `""` clears the password). Send `null` - leave it out -
 for every property the client does not edit.
 
-To keep a property non-nullable, list it in `required` or give it a `default` - in Strict mode ATC_API_SCH022 (Info) lists the object schemas without a `required` list. New, opt-in: `"strictRequiredProperties": true` in the client marker makes a response that leaves out a required property fail with a `JsonException` instead of a `null` inside a non-nullable property.
+To keep a property non-nullable, list it in `required` or give it a `default` - in Strict mode ATC_API_SCH022 (Info) lists the object schemas without a `required` list. `dotnet build` does not print an Info diagnostic (the IDE's error list shows it); to see every such schema in the build output while you migrate, raise it in `.editorconfig`: `[*.{yaml,yml}]` `dotnet_diagnostic.ATC_API_SCH022.severity = warning` (see [Analyzer Rules](Analyzer-Rules)). New, opt-in: `"strictRequiredProperties": true` in the client marker makes a response that leaves out a required property fail with a `JsonException` instead of a `null` inside a non-nullable property.
 
 ---
 
