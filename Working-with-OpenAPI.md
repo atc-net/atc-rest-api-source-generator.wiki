@@ -951,6 +951,7 @@ return GetSummaryResult.NotModified(eTag: etag);
 | `string`, `uuid` | `Guid?` | the usual 36 characters |
 | `$ref` to a string enum | the enum (`Mode?`) | its value as the specification writes it (`slow-and-steady`, not the member name) |
 | `$ref` to an integer enum | the enum (`Priority?`) | its number |
+| an inline `enum` | an enum generated for the header, `{Operation}{Header}Header` (`GetStatusXLevelHeader?`) - next to the results on the server, next to the endpoint interfaces in the EndpointPerOperation client | as an enum above |
 | `array` of the above | `IEnumerable<T>?` | the values joined by commas |
 
 - **Every header parameter is optional, also for a header the specification marks `required`.** A header that is not given is not written - a middleware may write it (a rate limiter, API versioning) - and the factory then returns the result it always did. A call that compiled before still compiles and means the same.
