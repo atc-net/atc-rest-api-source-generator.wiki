@@ -944,11 +944,13 @@ return GetSummaryResult.NotModified(eTag: etag);
 |---------------|-----------|------------|
 | `string` (and anything not listed here) | `string?` | the text |
 | `integer` / `int64` | `int?` / `long?` | invariant digits |
-| `number` | `double?` | invariant, round-trip |
+| `number` / `float` | `double?` / `float?` | invariant, round-trip |
 | `boolean` | `bool?` | `true` / `false` |
 | `string`, `date-time` | `DateTimeOffset?` | RFC 3339 - or the HTTP date (`Tue, 13 Oct 2026 06:30:00 GMT`) for `Date`, `Expires`, `Last-Modified`, `Retry-After` and `Sunset` |
 | `string`, `date` | `DateOnly?` | `yyyy-MM-dd` |
 | `string`, `uuid` | `Guid?` | the usual 36 characters |
+| `$ref` to a string enum | the enum (`Mode?`) | its value as the specification writes it (`slow-and-steady`, not the member name) |
+| `$ref` to an integer enum | the enum (`Priority?`) | its number |
 | `array` of the above | `IEnumerable<T>?` | the values joined by commas |
 
 - **Every header parameter is optional, also for a header the specification marks `required`.** A header that is not given is not written - a middleware may write it (a rate limiter, API versioning) - and the factory then returns the result it always did. A call that compiled before still compiles and means the same.
@@ -975,7 +977,7 @@ var left = result.XRateLimitHeader;         // int?
 var changed = result.LastModifiedHeader;    // DateTimeOffset?
 ```
 
-A header that is absent, or is not what the specification says (`X-Rate-Limit: soon`), is `null` - reading a header never throws - and the name is matched whatever its casing. The same header declared with different types on two responses is a `string?`. The typed client (`EndpointResponse<T>`) and the TypeScript clients (`result.response.headers`) give the headers as the response has them.
+A header that is absent, or is not what the specification says (`X-Rate-Limit: soon`), is `null` - reading a header never throws - and the name is matched whatever its casing. An enum header is read from its wire value: an extensible enum (the default) keeps a value the specification does not list, as it does in a body; with `"extensibleEnums": false` such a value is `null`, as is an integer enum's number that is not listed. The same header declared with different types on two responses is a `string?`. The typed client (`EndpointResponse<T>`) and the TypeScript clients (`result.response.headers`) give the headers as the response has them.
 
 ## 📁 File Operations
 
