@@ -953,6 +953,9 @@ return GetSummaryResult.NotModified(eTag: etag);
 | `$ref` to an integer enum | the enum (`Priority?`) | its number |
 | an inline `enum` | an enum generated for the header, `{Operation}{Header}Header` (`GetStatusXLevelHeader?`) - next to the results on the server, next to the endpoint interfaces in the EndpointPerOperation client | as an enum above |
 | `array` of the above | `IEnumerable<T>?` | the values joined by commas |
+| `$ref` to an object whose properties are values of the above | the model (`Window?`) | OpenAPI's `simple` style: `start,1,end,5`, or with `explode: true` on the header `start=1,end=5`; a property without a value is left out |
+
+An object header stays a `string?` - the text as sent - where the `simple` style cannot carry it or the model cannot be built from it: a property that is a list, another model or an inline enum, a property with a `default`, a composed object (`allOf` / `oneOf`), and an array of objects. The client reads an object header as `null` when a required property is missing or a property is not a value of its type.
 
 - **Every header parameter is optional, also for a header the specification marks `required`.** A header that is not given is not written - a middleware may write it (a rate limiter, API versioning) - and the factory then returns the result it always did. A call that compiled before still compiles and means the same.
 - **The name** is the header's in camel case (`X-Rate-Limit` is `xRateLimit`, `ETag` is `eTag`); one that is taken by another parameter of the factory gets `Header` appended (`messageHeader`).
@@ -978,7 +981,24 @@ var left = result.XRateLimitHeader;         // int?
 var changed = result.LastModifiedHeader;    // DateTimeOffset?
 ```
 
-A header that is absent, or is not what the specification says (`X-Rate-Limit: soon`), is `null` - reading a header never throws - and the name is matched whatever its casing. An enum header is read from its wire value: an extensible enum (the default) keeps a value the specification does not list, as it does in a body; with `"extensibleEnums": false` such a value is `null`, as is an integer enum's number that is not listed. The same header declared with different types on two responses is a `string?`. The typed client (`EndpointResponse<T>`) and the TypeScript clients (`result.response.headers`) give the headers as the response has them.
+A header that is absent, or is not what the specification says (`X-Rate-Limit: soon`), is `null` - reading a header never throws - and the name is matched whatever its casing. An enum header is read from its wire value: an extensible enum (the default) keeps a value the specification does not list, as it does in a body; with `"extensibleEnums": false` such a value is `null`, as is an integer enum's number that is not listed. The same header declared with different types on two responses is a `string?`.
+
+**The typed client** has a `{Operation}ResponseHeaders` class per operation whose responses declare headers, with the same properties, built from any headers - whatever the casing of their names:
+
+```csharp
+// Result style: the response's headers
+var response = await client.GetSummaryAsync(new GetSummaryParameters(id));
+var headers = new GetSummaryResponseHeaders(response.Headers);
+var left = headers.XRateLimitHeader;        // int?
+
+// Throw style: an error response's headers are on the exception
+catch (ApiException exception)
+{
+    var retryHeaders = new GetSummaryResponseHeaders(exception.Headers);
+}
+```
+
+A Throw-style call that succeeds returns the body only, so its headers are not there to read; use the Result style for them. The TypeScript clients give the headers as the response has them (`result.response.headers`).
 
 ## 📁 File Operations
 

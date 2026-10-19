@@ -293,7 +293,7 @@ if (response.StatusCode == HttpStatusCode.NotFound)
 var device = response.SuccessContent;
 ```
 
-The envelope also exposes `Content` (the raw body, populated for error responses too) and `Headers`, so a failing call can be inspected without any exception plumbing. A header the operation's responses declare is a typed property of the EndpointPerOperation result as well - `result.ETagHeader`, `result.XRateLimitHeader` (an `int?`) - `null` when the header is absent or is not a value of its type; see [Response headers](Working-with-OpenAPI#-response-headers).
+The envelope also exposes `Content` (the raw body, populated for error responses too) and `Headers`, so a failing call can be inspected without any exception plumbing. A header the operation's responses declare is a typed property of the EndpointPerOperation result as well - `result.ETagHeader`, `result.XRateLimitHeader` (an `int?`) - `null` when the header is absent or is not a value of its type. The typed client reads the same properties through `new {Operation}ResponseHeaders(response.Headers)` (or `exception.Headers` in the Throw style); see [Response headers](Working-with-OpenAPI#-response-headers).
 
 Response shapes map as follows:
 
