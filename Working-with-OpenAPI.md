@@ -998,7 +998,7 @@ catch (ApiException exception)
 }
 ```
 
-A Throw-style call that succeeds returns the body only, so its headers are not there to read; use the Result style for them. The TypeScript clients give the headers as the response has them (`result.response.headers`).
+A Throw-style call that succeeds returns the body only, so its headers are not there to read; use the Result style for them. The TypeScript clients type them on the result's arms (`result.headers['X-Rate-Limit']`) - see [[Typed response headers|Working-with-TypeScript-Client#typed-response-headers]].
 
 ## 📁 File Operations
 

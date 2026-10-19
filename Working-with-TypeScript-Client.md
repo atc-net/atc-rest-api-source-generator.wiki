@@ -363,6 +363,37 @@ if (isBadRequest(result)) {
 }
 ```
 
+### Typed Response Headers
+
+An arm whose responses declare headers has them typed in `headers`, keyed by the header's name as the specification writes it (the raw ones stay on `response`):
+
+```typescript
+const result = await api.things.getStatus(id);
+if (result.status === 'ok') {
+  const mode = result.headers['X-Mode'];          // Mode | undefined
+  const left = result.headers['X-Rate-Limit'];    // number | undefined
+  const window = result.headers['X-Window'];      // Window | undefined
+} else if (result.status === 'serverError') {
+  const retryAfter = result.headers['Retry-After']; // number | undefined - the 503's own headers, and default's
+}
+```
+
+| Header schema | Type |
+|---------------|------|
+| `string`, `uuid` (and anything not listed here) | `string` |
+| `integer`, `number` | `number` |
+| `boolean` | `boolean` (`true` / `false`, whatever the casing) |
+| `date-time`, `date` | `Date` with `--convert-dates` (ISO 8601 or an HTTP date), otherwise `string` |
+| `$ref` to an enum, an inline `enum` | the enum |
+| `array` of the above | `T[]` - its items separated by commas, or sent as several header lines |
+| `$ref` to an object whose properties are values | the model, from OpenAPI's `simple` style (`start,1,end,5`, or `start=1,end=5` with `explode: true`) |
+
+- **Every header is optional.** One that is absent, or is not a value of its type (`X-Rate-Limit: soon`), is `undefined` - reading never throws. An open enum (extensible enums, the default, with `--enum-style Union`) keeps a value the specification does not list; a closed one - `--no-extensible-enums`, or `--enum-style Enum` for a `$ref` enum - reads it as `undefined`. An object is `undefined` when a required property is missing.
+- **An arm's headers** are those of the statuses it stands for: a declared status, `default` for an arm the specification does not declare (`default`'s headers are not the validation `400`'s), and the redirect's (`Location`) for `redirection`. The same header declared with different types is a `string`. Which headers are typed, and as what, is the same as in the C# clients - see [[Response headers|Working-with-OpenAPI#-response-headers]].
+- **Each arm has its own interface** - `{Operation}{Arm}Headers` (`GetStatusOkHeaders`) - exported next to the result type.
+- **Hooks return the data**, so the headers are on the client method's result only; streaming methods yield items and have none.
+- **In a browser**, a cross-origin response shows only the headers the server exposes: list the declared ones in `Access-Control-Expose-Headers` (ASP.NET Core: `policy.WithExposedHeaders("ETag", "Retry-After")`), or they read as `undefined`.
+
 ## 🔀 HTTP Client Libraries
 
 ### Fetch (default)
