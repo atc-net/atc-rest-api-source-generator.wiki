@@ -3,7 +3,7 @@
 From **v3**, the generated **clients** treat string enums as *extensible*: a value the specification does not list
 is kept, not rejected. In C# a string enum is a small `readonly record struct` over the value on the wire instead
 of a C# `enum`; in TypeScript a union keeps its literals but also accepts any string. **Servers keep strict C#
-enums.**
+enums** - unless their marker sets `"extensibleEnums": true` (see [below](#️-servers-keep-strict-enums)).
 
 The short version:
 
@@ -301,6 +301,42 @@ number there unless a value needed `[EnumMember]`); a converter the host registe
 knows every value - and a value it does not know in a request is an error the client should hear about (a 400 with
 a validation message), not something to store. The asymmetry is deliberate: **be strict in what you accept from
 callers, tolerant in what you read from a server you do not control.**
+
+### Opting a server in
+
+Some servers do not own the list: a gateway that passes a device's status on, or an API whose values come from a
+catalogue that grows faster than the specification is shipped. Their server marker can make the string enums
+extensible too:
+
+```json
+{
+  "extensibleEnums": true
+}
+```
+
+The server's string enums are then the same `readonly record struct` the clients have, everywhere a value is read or
+written:
+
+- **A request** with a value the specification does not list reaches the handler with `IsKnown` false instead of a
+  `400` - in the path, the query (alone, as a list, in a `deepObject`), a header, a cookie, a JSON or XML body and a
+  form field (URL-encoded or multipart). A value whose wire form is no C# name (`dark-blue`) arrives as it was sent.
+- **A response** can carry any value - in its body and in a typed response header - written as it is.
+- A required value that is missing is still a `400`; an integer enum stays a C# enum.
+
+Handler code that switches over the enum uses its constants, as a client does - a `case Status.Active:` on the
+member does not compile (it is no constant), and `Enum.*` calls on it throw (`ATC_API_CLT003` says so):
+
+```csharp
+switch (parameters.Status.Value)
+{
+    case DeviceStatus.Names.Online:
+        ...
+        break;
+    default:
+        // A value the specification does not list (yet): parameters.Status.IsKnown is false
+        break;
+}
+```
 
 ---
 
