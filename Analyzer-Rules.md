@@ -63,6 +63,7 @@ Rules related to code generation errors and warnings.
 | ATC_API_GEN017 | ⚠️ Warning | An overlay action changes nothing - its `target` selects nothing. Usually the specification changed (a renamed path or schema) and the fix no longer applies |
 | ATC_API_GEN018 | ℹ️ Info | A file among the AdditionalFiles is an overlay, but the marker file does not list it, so it is not applied |
 | ATC_API_GEN019 | ⚠️ Warning | A handler scaffold cannot be written to disk (the output folder is a file, the path is too long, no access): it is still part of the build, but no file is created - check `generateHandlersOutput` and the folder |
+| ATC_API_GEN024 | ⚠️ Warning | An operation has no handler, and its scaffold is not written because `AtcRestApiScaffoldHandlers` is `false` - a CI build, by default: the scaffold that answers 501 is part of the build. Build where the scaffolds are written and commit the handler (see [When the Scaffolds Are Written](Marker-Files#-when-the-scaffolds-are-written)) |
 
 > 💡 **GEN001 / GEN003 / GEN005 / GEN008 Note**: a failure inside the generator is a bug in the generator, not in the specification. The message says what was thrown and where - `NullReferenceException: Object reference not set to an instance of an object (at Atc.Rest.Api.Generator.Extractors.SchemaExtractor.Extract <- … <- …) -> FormatException: …` - so the report to the repository can quote it. The path named is the specification's; when the failure comes before the specification is identified, the marker file's.
 

@@ -196,6 +196,29 @@ Configuration for server domain handler scaffold generation. Creates stub implem
 
 > 🧪 **Tip**: Set `excludeFromCodeCoverage: true` to keep the generated DI registration out of your coverage reports. Handler scaffolds are never attributed either way — they're your code to test. See [[Working with Code Coverage]].
 
+### 💾 When the Scaffolds Are Written
+
+The scaffolds are written by the source generator itself, so they arrive whenever the generator runs - on a build, and in the IDE when you save the specification (Visual Studio and Rider run source generators on a save): add an operation, save, and its `{Operation}Handler.cs` is there, without a build. The generator writes three kinds of file into the project:
+
+- **A handler scaffold** for an operation without a handler - only when the file is not there. A file is never overwritten, and one you delete comes back the next time the generator runs for a changed specification (or on a rebuild).
+- **The `ExecuteAsync` signature** of a handler you have written, when the operation's parameters or results change - the body and everything else stay as they are.
+- **`GlobalUsings.cs`**, with the namespaces the handlers need - your own usings stay.
+
+How it stays safe:
+
+- **Nothing is written for a specification with errors** - a half-typed operation does not leave a stray `GetPeHandler.cs` behind.
+- **One file, one writer.** The IDE, a build and a build per target framework run the generator at the same time: a file is written next to its place and moved in, so no host reads half a file, and the scaffold written first stays. A file that already has the content is not written again.
+- **A CI build writes nothing into the working copy.** The package sets `AtcRestApiScaffoldHandlers` to `false` when `ContinuousIntegrationBuild`, `CI`, `TF_BUILD` or `GITHUB_ACTIONS` is `true`: the scaffold of a handler that is missing is still part of the build (it answers 501), and [`ATC_API_GEN024`](Analyzer-Rules#-generation-rules-gen) says which handler was never committed - an error where warnings are errors. Set the property yourself to decide either way:
+
+  ```xml
+  <PropertyGroup>
+    <!-- never write the scaffolds, also locally -->
+    <AtcRestApiScaffoldHandlers>false</AtcRestApiScaffoldHandlers>
+  </PropertyGroup>
+  ```
+
+- **The contracts namespace is a declared input.** The package adds the `.atc-rest-api-server` marker of the sibling projects to the domain project's AdditionalFiles (tagged, so the server is not generated there too): a change to it regenerates the domain project. A project that references the generator as a project, not as a package, imports `build/Atc.Rest.Api.SourceGenerator.props` and `.targets` itself, as the samples do - without them the sibling marker is read from disk.
+
 ---
 
 ## 📱 Client Contracts (`.atc-rest-api-client`)
