@@ -1147,17 +1147,44 @@ internal static async Task<IResult> Login(
   `FormData` sends for a `Blob`). A part that is no such value, a `null` for a required field and a missing required
   field are a `400` naming the field. A field-by-field form is not checked against the model's DataAnnotations, so a
   rule inside the object (a required property, a `maxLength`) is not checked either.
+- The form's **`encoding`** can name another media type for such a field, and the part is then that media type on every
+  side - JSON first when it names several, then XML, then URL-encoded:
+
+  | `encoding.<field>.contentType` | The part | For |
+  |--------------------------------|----------|-----|
+  | none, or a JSON one | `application/json`: the value as a JSON body of it | any object, map or composition |
+  | `application/xml`, `text/xml`, `*+xml` | the model as an XML body of it is written and read (its element names, attributes and namespaces) | a model (not a map, not a composition) |
+  | `application/x-www-form-urlencoded` | the model's fields by the API's property names, `start=1&express=true` - each property one value, as an object in the query | a model whose properties are each one value (a string, a number, a boolean, an enum, a date) |
+
+  ```yaml
+  requestBody:
+    content:
+      multipart/form-data:
+        schema:
+          $ref: '#/components/schemas/ShipmentForm'
+        encoding:
+          address:
+            contentType: application/xml
+          window:
+            contentType: application/x-www-form-urlencoded
+  ```
+
+  The server reads a URL-encoded part's fields by their kind and answers a number or a boolean that is none, or a
+  missing required field, with a `400` naming the form's field, as it does a malformed XML part.
 - In an `application/x-www-form-urlencoded` body such a field has no encoding, nor has it in a multipart body whose
-  `encoding` gives it a media type other than JSON: `ATC_API_OPR037` - the clients leave the field out with a warning,
-  a server generator reports an error. Declare it as a scalar, a list of scalars or a file, declare the body as
-  `multipart/form-data`, or declare it as `application/json`.
+  `encoding` names only media types that do not carry it (`text/plain`, `application/octet-stream`, XML for a map or a
+  composition, URL-encoded for a model with a nested object or a list): `ATC_API_OPR037` - the clients leave the field
+  out with a warning, a server generator reports an error. Declare it as a scalar, a list of scalars or a file, declare
+  the body as `multipart/form-data`, or declare it as `application/json`.
 
 **📤 Generated clients** send the form as declared - the C# clients a `MultipartFormDataContent` /
 `FormUrlEncodedContent` with every field as its wire text (a number and a date in the invariant culture, an enum
 by its wire value, a boolean lowercase), the TypeScript clients a `FormData` / `URLSearchParams`. An object field of
 a multipart form is an `application/json` part written as a JSON body is: the typed client through its serializer
 options, the EndpointPerOperation client with Atc.Rest.Client's `WithFormJsonField`, the TypeScript clients
-as a `Blob` with the API's property names:
+as a `Blob` with the API's property names. An XML or a URL-encoded part (as the `encoding` names) is its text with its
+media type: `{Model}Xml.ToXml` and the fields by their wire names in C# (`WithFormField(name, text, mediaType)` in the
+EndpointPerOperation client), `helpers/xml.ts`'s writer and a `URLSearchParams` in TypeScript:
 
 ```csharp
 await client.LoginAsync(new LoginParameters(new Credentials("anna", "s3cret", Remember: true)));
