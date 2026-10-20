@@ -378,8 +378,21 @@ else
 }
 ```
 
-The server side is unchanged: return the file with the `Stream` factory. The extension only affects the
-EndpointPerOperation client; it is unrelated to `x-return-async-enumerable`, which streams *items* (see
+The **TypedClient** returns a generated `StreamedFile` instead of a `DownloadedFile` (`Task<StreamedFile>` in the
+`Throw` style, `EndpointResponse<StreamedFile>` in the `Result` style). It has the open `Content` stream, `ContentType`,
+`FileName` and `ContentLength` (when the server sent one), and owns the response - dispose it:
+
+```csharp
+await using var export = await client.GetExportAsync(parameters);
+await using var file = File.Create(export.FileName ?? "export.zip");
+await export.Content.CopyToAsync(file);
+```
+
+A failed download is read and disposed by the client (thrown in the `Throw` style, `ErrorContent` in the `Result`
+style). A `200` that is a model **or** a file stays buffered.
+
+The server side is unchanged: return the file with the `Stream` factory. The extension only affects the C# clients;
+it is unrelated to `x-return-async-enumerable`, which streams *items* (see
 [[IAsyncEnumerable Streaming|Working-with-OpenAPI#-return-200---iasyncenumerable-streaming]]).
 
 ---
@@ -400,6 +413,5 @@ See [[Working with Error Responses]].
 ## ⚠️ Limits
 
 - A model **or** a file is generated for a `200` only (other statuses: [[ATC_API_OPR031|Analyzer-Rules]]).
-- `x-return-stream` applies to the EndpointPerOperation client; the TypedClient and TypeScript clients read the file
-  into memory.
+- `x-return-stream` applies to the C# clients; the TypeScript client reads the file into memory (a `Blob`).
 - A browser only shows the file name to scripts when the API exposes `Content-Disposition` (CORS).

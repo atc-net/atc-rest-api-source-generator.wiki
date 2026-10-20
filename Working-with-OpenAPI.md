@@ -2080,7 +2080,7 @@ The generator supports custom `x-*` OpenAPI extensions for fine-grained control:
 | `x-implements` | Schema | `string` or `string[]` | Adds interface implementations to generated records (e.g., `x-implements: ISerializable`) |
 | `x-return-async-enumerable` | Operation | `boolean` | Streams the response's items as `IAsyncEnumerable<T>` (see [IAsyncEnumerable Streaming](#-return-200---iasyncenumerable-streaming)) |
 | `x-sse-item-events` | Operation | `string` or `string[]` | The names of the Server-Sent Events that carry an item of a streamed response, besides the unnamed event. Every other named event is read past (see [IAsyncEnumerable Streaming](#-return-200---iasyncenumerable-streaming)) |
-| `x-return-stream` | Operation | `boolean` | A file download that the EndpointPerOperation client returns as an open stream instead of bytes (see [Working with Files](Working-with-Files)) |
+| `x-return-stream` | Operation | `boolean` | A file download that the C# clients return as an open stream instead of bytes (see [Working with Files](Working-with-Files)) |
 | `x-retry-*` | Document, Path, Operation | various | Configures retry/resilience policies (see [Working with Resilience](Working-with-Resilience)) |
 | `x-ratelimit-*` | Document, Path, Operation | various | Configures rate limiting policies (see [Working with Rate Limiting](Working-with-Rate-Limiting)) |
 | `x-cache-*` | Path | various | Configures caching policies (see [Working with Caching](Working-with-Caching)); `x-cache-shared: true` caches an answer that is the same for every caller also for a signed-in caller |
