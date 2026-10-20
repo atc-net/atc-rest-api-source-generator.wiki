@@ -160,8 +160,9 @@ For `{"name":"Rex","address":{"city":"Copenhagen"},"tags":[{"label":"ok"},{"labe
 The message names the value the same way: a body property by its JSON name, a parameter by its name in the
 specification (`The X-Tenant field is required.`, not the C# member `Tenant`). The generated server models and
 parameter records carry `[Display(Name = "...")]` for that wherever the two names differ. A message names the
-property itself, the key its whole path. For an XML request the key is the XML name while the message still uses the
-JSON name.
+property itself, the key its whole path. A model that only XML requests carry is named by its XML names in the
+messages too (`The field surname must be ...`). A model that JSON requests carry as well keeps the JSON name in its
+messages - a message is fixed when the server is built - while the key of an XML request is the XML name.
 
 An object's own checks (`IValidatableObject.Validate`, class-level attributes) run only when its members passed, and a
 body nested deeper than 32 levels (`ValidationFilterOptions.MaxValidationDepth`) is a `400` with the `""` key.

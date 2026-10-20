@@ -150,7 +150,8 @@ An XML-only response is always XML, with the declared media type and `; charset=
 A model offered as XML gets a generated `BindAsync` (the record becomes `sealed partial`): XML is read by the mapping,
 JSON by the host's JSON options. The validation filter runs as for JSON; malformed XML, or XML with a DTD, is a `400`.
 A validation error is keyed by the names the client sent: an XML request by the XML names (`surname` for a property
-written `<surname>`), a JSON request by the JSON names; a missing body is the `""` key.
+written `<surname>`), a JSON request by the JSON names; a missing body is the `""` key. The message names the XML name
+as well when only XML requests carry the model; one that JSON requests carry too keeps the JSON name in the message.
 
 ```csharp
 public partial record Pet

@@ -381,7 +381,9 @@ remove the output cache where it is the caller's own - see [[Working with Cachin
 A validation message used to name the C# member while its key named the wire name: `"X-Tenant": ["The Tenant field is
 required."]`, `"name": ["The field Name must be ..."]`. The generated server models and parameter records now carry
 `[Display(Name = "...")]` with the JSON name, or the parameter's name in the specification, wherever it differs from
-the member name, so the message says `The X-Tenant field is required.` and `The field name must be ...`.
+the member name, so the message says `The X-Tenant field is required.` and `The field name must be ...` - also for
+a property whose only rule is a length, a range or a pattern. A model only XML requests carry is named by its XML
+names.
 
 | Change | Impact |
 |---|---|
@@ -596,8 +598,8 @@ To keep a property non-nullable, list it in `required` or give it a `default` - 
 - **The C# clients dispose the responses they read.** The `TypedClient` methods that buffer an answer left the
   `HttpResponseMessage` undisposed (also when the error was thrown), and a streaming method whose body could not be
   opened leaked it; both clients now dispose every response the caller does not own. A `TypedClient` for a
-  specification with an `x-return-stream` download (which the typed client reads into memory) did not compile in v2:
-  its `DownloadedFile` was left out.
+  specification with an `x-return-stream` download did not compile in v2: its file type was left out. It now returns
+  a `StreamedFile` with the response stream open.
 - **C# resilience: the policy timeout covers the response body.** With `AddApiResilience`, a body that stalls after
   the headers now ends in `TimeoutRejectedException` after the operation's `x-retry-timeout-seconds`. v2 ended it in a
   `TaskCanceledException` when `HttpClient.Timeout` elapsed (100 s by default). A body the connection breaks off
@@ -822,7 +824,7 @@ file, and an XML body of a component model is a model. The full picture is on [[
 | The `Accept` header lists every declared media type of a model-or-file response; a JSON-and-XML operation sends `Accept: application/json, application/problem+json` (`"preferXml": true`: XML first) and reads the answer by its `Content-Type` | nothing |
 | An XML-only response of a component model is read into the model with the generated `{Model}Xml` | code that parsed the XML text itself can use the model |
 | Raw uploads of any file media type send the stream with the file's content type, else the declared one | nothing |
-| `x-return-stream: true` on a download makes the EPO client return `StreamBinaryEndpointResponse` with the response stream open | opt-in |
+| `x-return-stream: true` on a download makes the EPO client return `StreamBinaryEndpointResponse` and the TypedClient a `StreamedFile`, with the response stream open | opt-in |
 
 ### TypeScript client
 
