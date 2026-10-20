@@ -391,10 +391,10 @@ public interface IGeneratorPlugin
 | 🖥️ Server features     | 60/60       | 100%       |
 | 📱 Client features     | 27/27       | 100%       |
 | 🟦 TypeScript client (core + variants + hooks + DX) | 60/60 | 100%       |
-| ✅ Validation rules    | 157/157     | 100%       |
+| ✅ Validation rules    | 163/163     | 100%       |
 | 🗄️ Caching features    | 20/20       | 100%       |
-| 📜 OpenAPI 3.0 support | ~95%        | ~95%       |
-| 📜 OpenAPI 3.1 support | ~80%        | ~80%       |
+| 📜 OpenAPI 3.0 support | ✅          | every runtime matrix runs on 3.0 |
+| 📜 OpenAPI 3.1 support | ✅          | every runtime matrix has a 3.1 twin; gaps: `$dynamicRef`, `unevaluatedProperties`, `$ref` siblings other than `description` / `deprecated` / `default` (see [OpenAPI Version Support](#-openapi-version-support)) |
 
 ---
 
