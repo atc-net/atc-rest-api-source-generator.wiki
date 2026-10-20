@@ -362,7 +362,7 @@ The repository's `test/Scenarios/Overlays` scenario uses all of these at once.
 | `atc-rest-api-gen generate client -s api.yaml -o ./MyClient -n MyClient --overlay a.yaml` | Copies the overlay into the project, lists it in the marker and in the AdditionalFiles |
 | `atc-rest-api-gen generate server -s api.yaml -o . -n MyApi --overlay a.yaml` | Places the overlay next to the specification and lists it in the contracts and domain markers |
 
-`--overlay` can be repeated; the overlays are applied in the order given. `generate server` and `generate client` also take the overlays of `ApiGeneratorOptions.json` - `"general": { "overlays": [ "vendor.overlay.yaml" ] }`, paths relative to that file - and apply them before the `--overlay` ones, so the fixes are written down once instead of on every command line.
+`--overlay` can be repeated; the overlays are applied in the order given. `generate server`, `generate client` and `generate client-typescript` also take the overlays of `ApiGeneratorOptions.json` - `"general": { "overlays": [ "vendor.overlay.yaml" ] }`, paths relative to that file - and apply them before the `--overlay` ones, so the fixes are written down once instead of on every command line.
 
 ---
 

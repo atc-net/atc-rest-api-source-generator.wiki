@@ -17,7 +17,8 @@ ApiGeneratorOptions.json ──► atc-rest-api-gen generate server/client ─�
 
 > 💡 To change a project that is already set up, edit its marker file. See [[Marker Files]] for every marker setting,
 > including the ones the options file does not have (health checks, `includePaths`, `strictRequiredProperties`,
-> `preferXml`, ...). `generate client-typescript` does not read the options file.
+> `preferXml`, ...). `generate client-typescript` reads the `general` settings of the options file - the validation
+> strategy, `includeDeprecated` and `overlays` - and writes no marker.
 
 ### 🔍 Where the CLI looks for it
 

@@ -390,6 +390,7 @@ atc-rest-api-gen generate client-typescript -s <PATH> -o <PATH> [options]
 | `--package-version`    | Override package version                                                | `0.1.0`     |
 | `--no-strict`          | Only the OpenAPI parser's errors and structural checks, not the ATC rules|             |
 | `--overlay <PATH>`     | An OpenAPI Overlay applied to the specification first; repeat for several (see [Working with Overlays](Working-with-Overlays)) |             |
+| `--options <PATH>`     | Path to `ApiGeneratorOptions.json` (auto-discovered when not given); its `general` settings apply - `validateSpecificationStrategy`, `includeDeprecated`, `overlays` (before the `--overlay` ones) - and a flag wins over the file |             |
 | `--include-deprecated` | Include deprecated operations and schemas in generated code             |             |
 | `--dry-run`            | Preview what would be generated without writing any files               |             |
 | `--watch`              | Watch the spec file for changes and re-generate automatically           |             |
@@ -598,7 +599,7 @@ atc-rest-api-gen migrate execute -s ./my-project/api.yaml --force
 
 ## 📋 ApiGeneratorOptions.json Configuration
 
-`generate server` and `generate client` take their defaults from an optional `ApiGeneratorOptions.json` (looked up via `--options`, then next to the specification, the current directory and the tool's folder; a CLI flag wins over the file). `options create` writes one with every default and `options validate` checks it. The file, every setting, its CLI flag and the namespace rules are described in [[Working with Configuration]].
+`generate server` and `generate client` take their defaults from an optional `ApiGeneratorOptions.json` (`generate client-typescript` its `general` settings) (looked up via `--options`, then next to the specification, the current directory and the tool's folder; a CLI flag wins over the file). `options create` writes one with every default and `options validate` checks it. The file, every setting, its CLI flag and the namespace rules are described in [[Working with Configuration]].
 
 ---
 
