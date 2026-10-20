@@ -10,6 +10,8 @@ All rule IDs follow the pattern: `ATC_API_[CAT][NNN]`
 - **[CAT]** - 3-letter category code
 - **[NNN]** - 3-digit rule number
 
+A rule about the specification is reported **where it applies**: a rule about an operation on the operation's method key (`get:`), one about a path item on the path (`/pets/{id}:`), one about a component schema on its name - in YAML and JSON, and in the part file of a multi-part specification that declares it - so the IDE's error list takes you there. A rule about the document as a whole stays on its first line.
+
 ## 📑 Categories
 
 | Category        | Code   | Description                                  |
