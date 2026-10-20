@@ -852,6 +852,10 @@ API asks where the endpoint went.
 **Publish the source `.yaml` as your contract** for any API that uses `QUERY`. It is the only
 artifact that describes the operation.
 
+> ☁️ **Importing into Azure API Management?** APIM does not list OpenAPI 3.2 (nor 3.1.1) - it imports 3.0.x up to
+> 3.0.3 and, import only, 3.1.0. What that means for `QUERY`, custom verbs and the other 3.2 constructs is on
+> [FAQ and Troubleshooting](FAQ-and-Troubleshooting#-azure-api-management-the-import-fails-after-the-specification-moved-to-openapi-32).
+
 ### ⚠️ Other current limitations
 
 | Area | Behaviour today |

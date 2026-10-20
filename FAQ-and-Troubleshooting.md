@@ -381,7 +381,73 @@ Pin `Microsoft.OpenApi` to the latest **2.x** release explicitly in the affected
 
 ### 🔄 Runtime & Integration
 
-*No issues documented yet. Have one to add? [Open an issue](https://github.com/atc-net/atc-rest-api-source-generator/issues)!*
+#### 🚨 Azure API Management: the import fails after the specification moved to OpenAPI 3.2
+
+**Symptom:** the deployment pipeline imports the OpenAPI YAML into Azure API Management (APIM) - `az apim api import`,
+Bicep, ARM or Terraform - and starts failing after the document was changed to `openapi: 3.2.0`.
+
+**Root Cause:** APIM does not list OpenAPI 3.2. As of October 2026, Microsoft's
+[API import restrictions and known issues](https://learn.microsoft.com/en-us/azure/api-management/api-management-api-import-restrictions)
+page lists these versions:
+
+| OpenAPI version | APIM support (October 2026) |
+|-----------------|-----------------------------|
+| 2.0 (Swagger)   | ✅ Import and export - **JSON only** |
+| 3.0.x           | ✅ Import and export - **up to 3.0.3**. The safest choice |
+| 3.1.0           | ⚠️ **Import only.** Microsoft: *"API Management does not fully support OpenAPI 3.1"* - most 3.1-specific constructs are ignored, downgraded to 3.0 behavior or removed |
+| 3.2             | 🚫 Not listed |
+
+Export is OpenAPI 3.0 (YAML or JSON) or Swagger 2.0 - see
+[`az apim api export`](https://learn.microsoft.com/en-us/cli/azure/apim/api?view=azure-cli-latest#az-apim-api-export).
+
+Even a 3.0.3 document is not imported with full fidelity. The same page lists what APIM ignores or rejects, among them:
+
+- `components` `parameters`, `responses`, `requestBodies`, `headers`, `examples`, `securitySchemes`, `links` and
+  `callbacks`; operation `security`, `callbacks` and `deprecated`; parameter `style`, `explode` and `allowReserved`
+- `$ref` to an external file - the import is one document
+- recursive schemas (a schema that refers to itself)
+- cookie parameters, and query arrays in anything but the default `style: form` + `explode: true`
+- custom `x-` extensions (ignored on import, not exported)
+- an inline import larger than **4 MB** (an import from a URL is limited by the Azure Resource Manager request size instead)
+
+> ⚠️ **A re-import deletes the APIM operations it does not find.** APIM matches operations by `operationId`, and every
+> existing operation without a match is deleted - with its policies. An operation the import cannot read is not
+> skipped; it disappears. Give every operation an `operationId` and keep it stable.
+
+**Solution:** choose one of two.
+
+**1. Write the specification as OpenAPI 3.0.3** (or 3.1.0, accepting APIM's import-only support). The generator
+supports 3.0, 3.1 and 3.2 alike. Changing the `openapi:` line alone is only enough when the document uses nothing
+newer than that version:
+
+- **From 3.1 to 3.0:** a type array or `type: 'null'` becomes `nullable: true`, and 3.1-only JSON Schema
+  (`prefixItems`, `const`, `examples` arrays, `webhooks:` at the root) has no 3.0 form.
+- **From 3.2 to 3.0 or 3.1:** the 3.2-only constructs below have to go or be rewritten. Left in a 3.0 document they
+  are invalid - or, in APIM, silently not imported.
+
+| OpenAPI 3.2 construct | The generator reads it | Spelling in 3.0 / 3.1 |
+|-----------------------|------------------------|-----------------------|
+| `query:` path-item operation (HTTP `QUERY`) | ✅ Server, C# and TypeScript clients | A `POST` with the criteria in the body (for example `POST /resources/search`) |
+| `additionalOperations:` (custom verbs such as `LINK`) | ✅ | A `POST` on a sub-resource, or another design |
+| `in: querystring` parameter (the whole query string) | ✅ | Individual `in: query` parameters |
+| `itemSchema` on a streaming media type | ✅ | `schema` + `x-return-async-enumerable` (see [streaming](Working-with-OpenAPI#-return-200---iasyncenumerable-streaming)) |
+| `discriminator.defaultMapping` | ✅ An unknown value is the default variant | None - an unknown discriminator value is a 400 |
+| Optional `discriminator.propertyName` | ✅ | Make the discriminator property `required` |
+| `$self`, tag `parent` / `kind`, OAuth `deviceAuthorization` flow | ➖ Not read | Remove them - no generated code changes (APIM ignores security schemes anyway) |
+
+**2. Keep 3.2 as the source of truth** - the generator builds from it - and give the pipeline a separate 3.0.3
+document for APIM: produced by a conversion step before the import, or maintained next to the 3.2 one. A 3.2-only
+operation (`QUERY`, a custom verb) needs a 3.0 equivalent in that document, or APIM will not route it.
+
+> 💡 **What `atc-rest-api-gen` can and cannot do here.** There is no downgrade command: `spec merge` and
+> `spec overlay apply` write the document in its own version. They still help the pipeline:
+> `spec merge` turns a [[multi-part specification|Working-with-Multi-Part-Specs]] into the single document APIM
+> needs (APIM cannot follow a `$ref` to another file), and `spec validate -s api.yaml` checks the document the
+> pipeline imports. See [[Working with CLI]].
+
+> ⚠️ **Import the source YAML, not the app's `/openapi/v1.json`.** `Microsoft.AspNetCore.OpenApi` writes that document
+> as OpenAPI 3.1.1 - not a version APIM lists - and it already lacks every `QUERY` and custom-verb operation. See
+> [Working with OpenAPI](Working-with-OpenAPI#️-publish-your-source-yaml-not-the-runtime-openapi-document).
 
 ---
 
