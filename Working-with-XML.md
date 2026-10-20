@@ -148,7 +148,10 @@ An XML-only response is always XML, with the declared media type and `; charset=
 ### Request bodies: by `Content-Type`
 
 A model offered as XML gets a generated `BindAsync` (the record becomes `sealed partial`): XML is read by the mapping,
-JSON by the host's JSON options. The validation filter runs as for JSON; malformed XML, or XML with a DTD, is a `400`.
+JSON by the host's JSON options. The validation filter runs as for JSON; malformed XML, XML with a DTD, or a value
+the specification does not list is a `400` problem - also on a hand-wired `MapEndpoints()` host, whose
+`UseExceptionHandler()` would otherwise answer the reader's exception with a 500 (the endpoint's
+`WithRequestBodyProblems()` answers it first).
 A validation error is keyed by the names the client sent: an XML request by the XML names (`surname` for a property
 written `<surname>`), a JSON request by the JSON names; a missing body is the `""` key. The message names the XML name
 as well when only XML requests carry the model; one that JSON requests carry too keeps the JSON name in the message.
