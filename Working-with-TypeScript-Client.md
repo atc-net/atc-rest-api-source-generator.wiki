@@ -414,7 +414,28 @@ atc-rest-api-gen generate client-typescript -s api.yaml -o ./src/api --client-ty
 
 Only 4 infrastructure files differ between modes (`ApiClient.ts`, `ApiError.ts`, `ValidationError.ts`, `ApiResult.ts`). Segment clients, hooks, models, enums, and `ApiService` are identical across both variants.
 
-> 💡 Streaming endpoints (`requestStream`) always use native `fetch` in the Axios variant, since Axios lacks `ReadableStream` iteration support.
+### Your own transport
+
+Both clients can send with what the app already has. The **Fetch** client takes a `fetch` - an SSR framework's
+(Nuxt's `useRequestFetch()`, SvelteKit's `load` `fetch`), one with your agent or tracing, or a test double. It is
+called as a plain function, so `window.fetch` works as it is. Without it, the global `fetch` sends.
+
+```typescript
+const api = new ApiService(baseUrl, { fetch: event.fetch });
+```
+
+The **Axios** client takes an `axiosInstance` - one with your interceptors, adapter, agent or defaults. Your
+instance's interceptors and defaults apply; the client's own settings (base URL, status handling, body parsing, query
+format) go with each request, so a 404 is still a result arm, not a throw. `defaultHeaders` go with each request, and
+the client's `requestInterceptors` / `responseInterceptors` are added to the instance.
+
+```typescript
+const http = axios.create({ httpsAgent: agent });
+http.interceptors.request.use(addTracing);
+const api = new ApiService(baseUrl, { axiosInstance: http });
+```
+
+Streams go through the same transport.
 
 ## 🔒 Interceptors
 
