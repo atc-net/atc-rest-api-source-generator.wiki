@@ -3,6 +3,7 @@
 ## 💼 Why This Tool?
 
 - 💼 [[FAQ Business Value|FAQ-Business-Value]]
+- 🤖 [[Spec-Driven Development with AI Agents]]
 
 ## 📖 Getting Started
 

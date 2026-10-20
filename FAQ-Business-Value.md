@@ -11,7 +11,7 @@ This FAQ addresses common questions about the value proposition of the Atc.Rest.
 | Role | Start Here | Key Sections |
 |------|------------|--------------|
 | 👔 **Project Owner / Manager** | Time & Cost Benefits | Maintenance, Enterprise Readiness |
-| 📊 **Scrum Master** | Time & Cost Benefits | Team Adoption |
+| 📊 **Scrum Master** | Time & Cost Benefits | Team Adoption, AI Agents |
 | 🏗️ **Architect** | Why Source Generation | Build & Deployment, Code Quality |
 | 👨‍💻 **Senior Developer** | Why Source Generation | Code Quality, Maintenance |
 | 👩‍💻 **Junior Developer** | Team Adoption | Code Quality |
@@ -81,7 +81,7 @@ This FAQ addresses common questions about the value proposition of the Atc.Rest.
 ### Q: Does it reduce bugs?
 
 - Type-safe results prevent invalid HTTP responses
-- 66 validation rules catch OpenAPI spec errors early
+- 163 build diagnostics (`ATC_API_*`) catch OpenAPI spec errors early - see [[Analyzer Rules]]
 - Validation attributes auto-generated (no manual `[Required]`, `[Range]`, etc.)
 
 ### Q: What does "contract-enforced results" mean?
@@ -89,6 +89,25 @@ This FAQ addresses common questions about the value proposition of the Atc.Rest.
 - Each handler returns a Result type with factory methods for each response
 - Example: `GetPetByIdResult.Ok(pet)` or `GetPetByIdResult.NotFound()`
 - Trying to return an undefined status code = compile error
+
+---
+
+## 🤖 AI Agents
+
+### Q: We let AI agents write code. Why do we still need a generator?
+
+- An agent makes the API's choices again on every run: routes, status codes, error bodies, validation, naming, the client. Two runs give two different endpoints
+- With the generator the agent edits the OpenAPI specification and the handler; the build writes the rest, the same way every time
+- A handler can only return the responses the specification declares, so a wrong status code does not compile - whoever wrote it
+- Review shrinks to the YAML diff and the handler diff
+
+### Q: What does it cost us?
+
+- The team designs the contract first and needs someone comfortable with OpenAPI
+- Business logic is still code; the generator only removes the plumbing
+- The generator is a dependency: read the upgrade notes when you update it
+
+See [[Spec-Driven Development with AI Agents]] for the whole case, with numbers from this repository and the instructions to give your agent.
 
 ---
 
@@ -187,5 +206,6 @@ This FAQ addresses common questions about the value proposition of the Atc.Rest.
 
 - [[FAQ and Troubleshooting]] - Technical issues and solutions
 - [[Migration Guide]] - Moving from the old generator
+- [[Spec-Driven Development with AI Agents]] - AI agents, the specification and deterministic output
 - [[Home]] - Full feature overview
 - [[Getting Started with Basic]] - Quick start tutorial
