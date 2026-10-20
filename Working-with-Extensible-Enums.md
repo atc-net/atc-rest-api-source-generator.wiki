@@ -140,7 +140,8 @@ public static class DeviceStatusExtensions
 
 On the wire it is the plain JSON string, also as a dictionary key (`Dictionary<DeviceStatus, int>` reads and writes
 `{"online": 3}`). Reading is case-insensitive for the listed values, as `JsonStringEnumConverter` was: `"ONLINE"` is
-read as `DeviceStatus.Online` and written back as `"online"`. An unknown value is kept exactly as it was sent and
+read as `DeviceStatus.Online` and written back as `"online"`. A casing two listed values share (`ACTIVE` when the
+specification lists `active` and `Active`) names neither and is kept as it was sent. An unknown value is kept exactly as it was sent and
 written back unchanged. A JSON **number** - what a C# server writes for an enum when its host registers no string
 converter - is read as the listed value at that position (`1` is `DeviceStatus.Offline`, as a C# enum read it), and
 any other number is kept as an unknown value (`"99"`). Path, query, header, cookie and form values, and XML, use the same value.
@@ -299,7 +300,9 @@ The server contracts keep C# `enum` types. From v3 a server's string enum also c
 written as its value (`"Running"`) even in a host that registers no `JsonStringEnumConverter` (v2 wrote the member's
 number there unless a value needed `[EnumMember]`); a converter the host registers still decides. A server is always built from the current specification, so it
 knows every value - and a value it does not know in a request is an error the client should hear about (a 400 with
-a validation message), not something to store. The asymmetry is deliberate: **be strict in what you accept from
+a validation message), not something to store. A listed value in another casing is not unknown: the server reads
+`OUTOFSTOCK` as `outOfStock` everywhere a value arrives (see
+[Any casing on the way in](Working-with-OpenAPI#-any-casing-on-the-way-in)). The asymmetry is deliberate: **be strict in what you accept from
 callers, tolerant in what you read from a server you do not control.**
 
 ### Opting a server in

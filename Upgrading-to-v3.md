@@ -224,16 +224,20 @@ Additive changes, source compatible:
 - **A string enum whose values are not its member names: v2 and v3 do not understand each other.** Most
   specifications write their values in lowercase or camelCase (`enum: [rtsp, http]`, `[topLeft, bottomRight]`,
   `[in-progress, done]`). v2 wrote such a value in a JSON body as the C# member name (`Rtsp`, `TopLeft`,
-  `InProgress`) - against the specification. v3 writes the value, and reads only the value:
-  - **a v2 client against a v3 server:** a body the v2 client sends with `"protocol": "Rtsp"` is a **400** ("Failed
-    to read parameter … from the request body as JSON"). It may still read what the server writes, but it cannot save;
-  - **a v3 client against a v2 server:** `"protocol": "Rtsp"` in a response **fails the whole response** with
+  `InProgress`) - against the specification. v3 writes the value, and reads the value in any casing only one listed
+  value has - so `Rtsp` and `TopLeft` are still read, as `rtsp` and `topLeft`. A member name that differs from the
+  value by more than casing (`InProgress` for `in-progress`) is not:
+  - **a v2 client against a v3 server:** a body the v2 client sends with `"jobState": "InProgress"` is a **400**
+    ("Failed to read parameter … from the request body as JSON"). It may still read what the server writes, but it
+    cannot save;
+  - **a v3 client against a v2 server:** `"jobState": "InProgress"` in a response **fails the whole response** with
     `"extensibleEnums": false` (`RestClientDeserializationException` in the EndpointPerOperation client, a
-    `JsonException` in the TypedClient). An extensible enum takes `Rtsp` as `rtsp` (it takes a listed value in any
-    casing), but `InProgress` as a value it does not know (`IsKnown` false).
+    `JsonException` in the TypedClient). An extensible enum takes `InProgress` as a value it does not know
+    (`IsKnown` false).
 
   Parameters in the path, the query string, a header or a cookie are not affected: the server binds the member name
-  there too. *Action:* update servers and clients together. Where that is not possible - a desktop client installed
+  there too. Neither is a request that only differs in casing (`OUTOFSTOCK` for `outOfStock`): every v3 server reads a
+  listed value in any casing (see [Any casing on the way in](Working-with-OpenAPI#-any-casing-on-the-way-in)). *Action:* update servers and clients together. Where that is not possible - a desktop client installed
   apart from its server - set `"readEnumMemberNames": true` in the server marker (and in the client's, for a server
   still on v2) for the rollout: a JSON body may then also carry the member name, in any casing when only one member
   has it, and the value is still what is written. Remove it once every peer is on v3 - each build says it is on
@@ -999,7 +1003,8 @@ Better than restoring: throw a domain exception mapped with `MapException`, or r
 11. Build the code that uses a generated client and fix the enum uses the compiler reports (`switch` over `.Value`
     with `Names`, `KnownValues`); then look for the places where a value the client does not know should be handled
     (`IsKnown`) - see [[Working with Extensible Enums]].
-12. A client or server that stays on v2 while its peer moves to v3: look for string enums whose values are not their
-    member names (`rtsp`, `topLeft`, `in-progress`). v2 wrote the member name in a JSON body, v3 reads only the
-    value - update both together, or set `"readEnumMemberNames": true` for the rollout
+12. A client or server that stays on v2 while its peer moves to v3: look for string enums whose values differ from
+    their member names by more than casing (`in-progress`, `user_created`). v2 wrote the member name in a JSON body,
+    v3 reads the value in any casing but not such a member name - update both together, or set
+    `"readEnumMemberNames": true` for the rollout
     ([the enum break](#behavior-changes-you-cannot-see-at-compile-time)).

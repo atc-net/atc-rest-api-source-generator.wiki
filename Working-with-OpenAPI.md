@@ -1319,6 +1319,33 @@ public enum Level
 }
 ```
 
+#### 🔠 Any casing on the way in
+
+A generated server reads a string enum value **in any casing**, wherever it arrives - the path, the query string
+(alone, as a list, in a `deepObject`), a header, a cookie, and a JSON, URL-encoded, multipart or XML body. So a
+request typed by hand in Postman or curl does not have to match the specification's casing:
+
+| The specification lists | The request sends | The handler gets |
+|---|---|---|
+| `outOfStock` (camelCase) | `outOfStock`, `OutOfStock`, `outofstock`, `OUTOFSTOCK` | `outOfStock` |
+| `OutOfStock` (PascalCase) | `OutOfStock`, `outOfStock`, `OUTOFSTOCK` | `OutOfStock` |
+| `out-of-stock` (kebab-case) | `out-of-stock`, `Out-of-stock`, `OUT-OF-STOCK` | `out-of-stock` |
+| `out_of_stock` / `OUT_OF_STOCK` | any casing of it | the listed value |
+| `active` **and** `Active` | `active` / `Active` | that one - an exact match always wins |
+| `active` **and** `Active` | `ACTIVE` | a **400**: the casing names both, so it names neither |
+
+- It is the default; there is nothing to switch on. What the server writes is always the value as the specification
+  writes it.
+- Only the casing is free, not the spelling: `outOfStock` for `out-of-stock` is no match (with
+  `"readEnumMemberNames": true` a JSON body may also carry the C# member name, `OutOfStock`).
+- A value that matches nothing is a 400 that names the parameter or property. With `"extensibleEnums": true` it
+  reaches the handler instead, kept as it was sent - `ACTIVE` too (see
+  [Working with Extensible Enums](Working-with-Extensible-Enums#️-servers-keep-strict-enums)).
+- It holds on every kind of host: `Add…Api()` with Atc.Rest.MinimalApi, a hand-wired `MapEndpoints()`, the Request
+  Delegate Generator (Native AOT), and a host that registers its own `JsonStringEnumConverter` - each enum names the
+  generated converter itself. The **Enum casing** tab of the [test-suite report](https://html-preview.github.io/?url=https://github.com/atc-net/atc-rest-api-source-generator/blob/main/docs/test-suite-report.html) runs every casing
+  in every place on each of them.
+
 > 🛡️ System.Text.Json takes a converter in the options before the one a type names, so a host-wide `JsonStringEnumConverter` would write `"Medium"`. The generated `EnumWireConverterFactory` - first in the server's JSON options (`Add…Api()`) and in both C# clients' serializer - makes every generated enum go as the specification writes it: an integer enum as its number, a string enum as its values, never read from a number (`{"state": 42}` is a 400). The clients write an integer enum in a path, a query string or a header as its number too.
 
 ### 🔢 Inline Enum Definitions

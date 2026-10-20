@@ -517,6 +517,14 @@ unknown number is read without an exception. See [Integer enums](Working-with-Ex
 
 ### 🖥️ Server Generation
 
+#### ❔ Do I have to match the casing of an enum value when I call the API from Postman or curl?
+
+No. A generated server reads a string enum value in any casing - in the path, the query string, a header, a cookie
+and every kind of body - and the handler gets the value as the specification writes it (`OUTOFSTOCK` and
+`OutOfStock` are both `outOfStock`). This is the default. The one exception: when the specification lists two values
+that differ only in casing (`active`, `Active`), the exact value is required, and `ACTIVE` is a 400. See
+[Any casing on the way in](Working-with-OpenAPI#-any-casing-on-the-way-in).
+
 #### ❔ How do I customize the generated namespace?
 
 Set the `namespace` property in your marker file:
