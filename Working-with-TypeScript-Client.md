@@ -1914,7 +1914,7 @@ await connection.start();
 
 > 💡 See the [[Showcase Demo]] React app for a complete SignalR integration example with connect/disconnect lifecycle management and topic-based subscriptions.
 >
-> ✨ **New:** if your spec declares the `x-signalr-hubs` vendor extension, the generator now emits typed `useNotificationsHub` / `useXxxHub` hooks automatically — see [SignalR Hub Hooks (`x-signalr-hubs`)](#-signalr-hub-hooks-x-signalr-hubs) above.
+> ✨ **New:** if your spec declares the `x-signalr-hubs` vendor extension, the generator now emits typed `useNotificationsHub` / `useXxxHub` hooks automatically — see [SignalR Hubs (`x-signalr-hubs`)](#-signalr-hubs-x-signalr-hubs) above.
 
 ## 🔄 npm Script for Re-generation
 

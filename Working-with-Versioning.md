@@ -12,7 +12,7 @@ API versioning allows you to evolve your API while maintaining backward compatib
 | 🛤️ **UrlSegment**  | URL path        | `GET /v1/pets`              |
 | 📨 **Header**      | HTTP header     | `X-Api-Version: 1.0`        |
 
-> 💡 **Tip**: For simpler URL-based versioning without ASP.NET Core API Versioning package, consider using the OpenAPI `servers` section with `useServersBasePath: true`. See [[Working with OpenAPI#servers-base-path]] for details.
+> 💡 **Tip**: For simpler URL-based versioning without ASP.NET Core API Versioning package, consider using the OpenAPI `servers` section with `useServersBasePath: true`. See [Servers Base Path](Working-with-OpenAPI#-servers-base-path) for details.
 
 ---
 

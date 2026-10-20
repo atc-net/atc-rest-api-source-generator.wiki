@@ -189,7 +189,7 @@ See [[Spec-Driven Development with AI Agents]] for the whole case, with numbers 
 
 ### Q: Does it support Native AOT?
 
-- **Clients: yes.** The typed client and the EndpointPerOperation client read and write JSON through the metadata of the app's `JsonSerializerContext`; with reflection-based serialization off, they need nothing else (see [Trimming and Native AOT](Working-with-CSharp-Client#-trimming-and-native-aot))
+- **Clients: yes.** The typed client and the EndpointPerOperation client read and write JSON through the metadata of the app's `JsonSerializerContext`; with reflection-based serialization off, they need nothing else (see [Trimming and Native AOT](Working-with-CSharp-Client#️-trimming-and-native-aot))
 - **Servers: in progress.** The generated server writes its JSON (results, error bodies, streams) through the `JsonTypeInfo` the app's JSON options resolve, but a Native AOT server build is not supported yet: ASP.NET Core's Request Delegate Generator does not see generated endpoints, and some binding and validation still use reflection
 - Code generation itself is compile-time (a Roslyn source generator), with no runtime reflection emit
 

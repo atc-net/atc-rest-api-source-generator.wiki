@@ -505,7 +505,7 @@ ASP.NET Core's rate limiter does **not** add a `Retry-After` header automaticall
 
 > **⚠️ `sliding` and `concurrency` cannot emit `Retry-After`.** This is a .NET runtime behavior, not a generator limitation — the `SlidingWindowRateLimiter` does not attach a value to its rejection lease. The lease's `MetadataNames` **still lists `"RETRY_AFTER"`**, so it looks available in a debugger — but `TryGetMetadata(MetadataName.RetryAfter, out _)` returns **`false`**, the generated handler's `if` is skipped, and the response is a `429` with **no `Retry-After` header** — silently, even though `x-ratelimit-emit-retry-after` defaults to `true`.
 >
-> **If clients rely on `Retry-After`, use `fixed` or `token-bucket`.** If you need sliding-window smoothing *and* a `Retry-After`, supply a fallback in a [`configure`](#-customizing-the-options-configure-callback) callback (e.g. use the window length when `TryGetMetadata` returns `false`) — but treat it as an approximation, since sliding window does not expose the true time-to-free.
+> **If clients rely on `Retry-After`, use `fixed` or `token-bucket`.** If you need sliding-window smoothing *and* a `Retry-After`, supply a fallback in a [`configure`](#️-customizing-the-options-configure-callback) callback (e.g. use the window length when `TryGetMetadata` returns `false`) — but treat it as an approximation, since sliding window does not expose the true time-to-free.
 >
 > You do not have to remember this per policy: the generator reports **`ATC_API_RL007`** (Info) for every policy whose algorithm cannot supply the value while `x-ratelimit-emit-retry-after` is enabled. It is evaluated against the same first-wins policy set that becomes the limiter registrations, so it always names the algorithm actually emitted.
 
@@ -581,7 +581,7 @@ builder.Services.AddApiRateLimiting(options =>
 | Allow occasional bursts       | `token-bucket`        | ✅ Yes               |
 | Long-running operations       | `concurrency`         | ❌ No (no time window) |
 
-> **💡 Retry-After vs. smoothing is a real trade-off.** `sliding` gives the smoothest distribution but cannot report `Retry-After` (the .NET limiter leaves the value `null`). If clients depend on `Retry-After`, prefer `fixed` or `token-bucket` — both report a window/period-length value (see [⏱️ Retry-After](#-retry-after)).
+> **💡 Retry-After vs. smoothing is a real trade-off.** `sliding` gives the smoothest distribution but cannot report `Retry-After` (the .NET limiter leaves the value `null`). If clients depend on `Retry-After`, prefer `fixed` or `token-bucket` — both report a window/period-length value (see [⏱️ Retry-After](#️-retry-after)).
 
 ### 📊 Hierarchical Inheritance
 

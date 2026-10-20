@@ -463,7 +463,7 @@ Switching the client to a `TypedClient` mode is the other option: that mode has 
 
 > ℹ️ This also removes an ambiguity that earlier versions could produce. With only one `ProblemDetails` in scope, call sites no longer need to fully qualify it.
 
-See [[Working with C# Client Testing]] for the full testing guidance.
+See [[Working with C# Client Testing|Working-with-CSharp-Client-Testing]] for the full testing guidance.
 
 ## 📚 See Also
 
@@ -471,4 +471,4 @@ See [[Working with C# Client Testing]] for the full testing guidance.
 - [[Getting Started with CLI]] - Using the CLI for project scaffolding
 - [[Marker Files]] - Configuration options for marker files
 - [[Working with CLI]] - Full CLI command reference
-- [[Working with C# Client Testing]] - Testing code that uses a generated client
+- [[Working with C# Client Testing|Working-with-CSharp-Client-Testing]] - Testing code that uses a generated client

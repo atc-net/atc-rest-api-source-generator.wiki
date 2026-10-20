@@ -6,8 +6,8 @@ This page provides a complete reference for all marker file configuration option
 
 | Marker File                                                                       | Purpose                                                            | Project     |
 |-----------------------------------------------------------------------------------|--------------------------------------------------------------------|-------------|
-| [`.atc-rest-api-server`](#-server-contracts-atc-rest-api-server)                  | Server code generation (models, endpoints, handler-interfaces, DI) | Contracts   |
-| [`.atc-rest-api-server-handlers`](#-server-handlers-atc-rest-api-server-handlers) | Handler implementation scaffolds                                   | Domain      |
+| [`.atc-rest-api-server`](#️-server-contracts-atc-rest-api-server)                  | Server code generation (models, endpoints, handler-interfaces, DI) | Contracts   |
+| [`.atc-rest-api-server-handlers`](#️-server-handlers-atc-rest-api-server-handlers) | Handler implementation scaffolds                                   | Domain      |
 | [`.atc-rest-api-client`](#-client-contracts-atc-rest-api-client)                  | HTTP client generation                                             | Client apps |
 
 ### 🧩 Editor support and checks
@@ -164,7 +164,7 @@ Configuration for server domain handler scaffold generation. Creates stub implem
 | `generateHandlersOutput` | `string` | `"ApiHandlers"`           | Output folder for generated handler files, relative to the marker file location                          |
 | `subFolderStrategy`      | `enum`   | `"None"`                  | Strategy for organizing handlers into sub-folders (see [Sub-Folder Strategies](#-sub-folder-strategies)) |
 | `handlerSuffix`          | `string` | `"Handler"`               | Suffix for handler class names (e.g., `ListPets` + `Handler` = `ListPetsHandler`)                        |
-| `stubImplementation`     | `enum`   | `"throw-not-implemented"` | Type of stub implementation to generate (see [Stub Implementation Types](#-stub-implementation-types))   |
+| `stubImplementation`     | `enum`   | `"throw-not-implemented"` | Type of stub implementation to generate (see [Stub Implementation Types](#️-stub-implementation-types))   |
 | `injectLogger`           | `bool`   | `false`                   | When `true`, generated handlers include an `ILogger<T>` constructor parameter and private readonly field |
 | `maxLineLength`          | `int`    | `80`                      | Max line length for formatting. Match `dotnet_diagnostic.ATC201.max_line_length` in `.editorconfig` |
 | `injectTracing`          | `bool`   | `false`                   | When `true`, handlers include `ActivitySource` for OpenTelemetry-compatible distributed tracing |
@@ -209,7 +209,7 @@ How it stays safe:
 
 - **Nothing is written for a specification with errors** - a half-typed operation does not leave a stray `GetPeHandler.cs` behind.
 - **One file, one writer.** The IDE, a build and a build per target framework run the generator at the same time: a file is written next to its place and moved in, so no host reads half a file, and the scaffold written first stays. A file that already has the content is not written again.
-- **A CI build writes nothing into the working copy.** The package sets `AtcRestApiScaffoldHandlers` to `false` when `ContinuousIntegrationBuild`, `CI`, `TF_BUILD` or `GITHUB_ACTIONS` is `true`: the scaffold of a handler that is missing is still part of the build (it answers 501), and [`ATC_API_GEN024`](Analyzer-Rules#-generation-rules-gen) says which handler was never committed - an error where warnings are errors. Set the property yourself to decide either way:
+- **A CI build writes nothing into the working copy.** The package sets `AtcRestApiScaffoldHandlers` to `false` when `ContinuousIntegrationBuild`, `CI`, `TF_BUILD` or `GITHUB_ACTIONS` is `true`: the scaffold of a handler that is missing is still part of the build (it answers 501), and [`ATC_API_GEN024`](Analyzer-Rules#️-generation-rules-gen) says which handler was never committed - an error where warnings are errors. Set the property yourself to decide either way:
 
   ```xml
   <PropertyGroup>
@@ -258,7 +258,7 @@ Configuration for client-side code generation including HTTP client and models.
 | `preferXml`                    | `boolean` | `false`            | For an operation that offers its body as JSON **and** XML: ask for XML first (`Accept: application/xml, application/problem+xml;q=0.9, application/problem+json;q=0.8`) and send such a request body as XML. Off: JSON first. Either way the response is read by its `Content-Type` (see [Working with XML](Working-with-XML)) |
 | `extensibleEnums`              | `boolean` | `true`             | Generate string enums as extensible enums: a `readonly record struct` over the wire value with the listed values as members (`DeviceStatus.Online`), `Names` constants for a `switch` and `KnownValues`. A value the specification does not list is kept with `IsKnown` false instead of failing the response. `false` gives C# enums (an unknown value throws a `JsonException`). Integer enums and servers always use C# enums (see [Working with Extensible Enums](Working-with-Extensible-Enums)) |
 | `readEnumMemberNames`          | `boolean` | `false`            | Read a string enum in a response by its C# member name too (`InProgress` for `in-progress`, in any casing when only one member has it); the value is still what is written. For a server still on 2.x, which wrote the member name. Every enum - extensible or not - already takes a listed value in any casing (`Rtsp` for `rtsp`); the key adds the member name |
-| `errorResponseFormat`          | `enum`    | `"ProblemDetails"` | Error body expected for error statuses the spec declares **no** body for (see [Error Response Formats](#-error-response-formats)). Only applies to `EndpointPerOperation` mode |
+| `errorResponseFormat`          | `enum`    | `"ProblemDetails"` | Error body expected for error statuses the spec declares **no** body for (see [Error Response Formats](#️-error-response-formats)). Only applies to `EndpointPerOperation` mode |
 | `customErrorResponseModel`     | `object?` | `null`             | Custom error response model definition. Required when `errorResponseFormat` is `"Custom"`                                                         |
 | `multiPartConfiguration`       | `object?` | `null`             | Configuration for multi-part OpenAPI specification support                                                                                        |
 
@@ -467,7 +467,7 @@ The root namespace for generated code resolves through a three-rule precedence c
 
 Rule 2 is deliberately strict: titles are used as-is, with no sanitising and no casing changes. A title such as `Eloverblik.Api.ThirdPartyApi` is used directly - so a file named `api-1.yaml` never gets to name anything - while `My API (v2)` falls through to the file name. API versioning comes solely from `info.version`, never from the file name.
 
-A marker `namespace` that is no C# namespace is written as one (`Contoso Api` is `ContosoApi`), and [`ATC_API_GEN022`](Analyzer-Rules#-generation-rules-gen) says which namespace the code is in.
+A marker `namespace` that is no C# namespace is written as one (`Contoso Api` is `ContosoApi`), and [`ATC_API_GEN022`](Analyzer-Rules#️-generation-rules-gen) says which namespace the code is in.
 
 > 💡 **Tip**: If `info.title` already matches the namespace you want, you can omit `namespace` from the marker file entirely and let rule 2 resolve it.
 

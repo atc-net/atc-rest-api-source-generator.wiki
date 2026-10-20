@@ -183,19 +183,19 @@ always wins over the file.
 | `contractsProjectName` | string | `{Name}.Api.Contracts` (`{Name}.Api` for one or two projects) | `--contracts-project` | Contracts project name |
 | `domainProjectName` | string | `{Name}.Domain` | `--domain-project` | Domain project name (`TwoProjects`, `ThreeProjects`) |
 | `hostNamespace` | string | the project name | `--host-namespace` | `RootNamespace` of the host project |
-| `contractsNamespace` | string | see [Namespaces](#-namespaces) | `--contracts-namespace` | Namespace written to the server marker |
-| `domainNamespace` | string | see [Namespaces](#-namespaces) | `--domain-namespace` | Namespace written to the handlers marker |
+| `contractsNamespace` | string | see [Namespaces](#️-namespaces) | `--contracts-namespace` | Namespace written to the server marker |
+| `domainNamespace` | string | see [Namespaces](#️-namespaces) | `--domain-namespace` | Namespace written to the handlers marker |
 | `hostUi` | enum | `Scalar` | `--host-ui` | `None`, `Swagger` or `Scalar` |
 | `hostUiMode` | enum | `DevelopmentOnly` | `--host-ui-mode` | `DevelopmentOnly` or `Always` |
 | `aspire` | bool | `false` | `--aspire` | Also create an Aspire AppHost project (`{Name}.Aspire`) |
 | `clientProjectName` | string | `--name` | `--client-project` | Project name used by `generate client` |
-| `clientNamespace` | string | see [Namespaces](#-namespaces) | `--client-namespace` | Namespace written to the client marker by `generate client` |
+| `clientNamespace` | string | see [Namespaces](#️-namespaces) | `--client-namespace` | Namespace written to the client marker by `generate client` |
 
 ### 🖥️ Server Section
 
 | Setting | Type | Default | CLI flag | Description |
 |---------|------|---------|----------|-------------|
-| `namespace` | string | derived from `--name` | `--namespace` | Namespace written to the server and handlers markers, see [Namespaces](#-namespaces) |
+| `namespace` | string | derived from `--name` | `--namespace` | Namespace written to the server and handlers markers, see [Namespaces](#️-namespaces) |
 | `subFolderStrategy` | enum | `FirstPathSegment` | `--sub-folder-strategy` | `None`, `FirstPathSegment` or `OpenApiTag` |
 | `useMinimalApiPackage` | enum | `Auto` | – | `Auto`, `Enabled` or `Disabled`: use `Atc.Rest.MinimalApi` (`Auto` detects the package reference) |
 | `useValidationFilter` | enum | `Auto` | – | `Auto`, `Enabled` or `Disabled`: the validation filter on endpoints with parameters |
@@ -221,7 +221,7 @@ always wins over the file.
 
 | Setting | Type | Default | CLI flag | Description |
 |---------|------|---------|----------|-------------|
-| `namespace` | string | derived from `--name` | `--namespace` | Namespace written to the client marker, see [Namespaces](#-namespaces) |
+| `namespace` | string | derived from `--name` | `--namespace` | Namespace written to the client marker, see [Namespaces](#️-namespaces) |
 | `generationMode` | enum | `TypedClient` | `--generation-mode` | `TypedClient` or `EndpointPerOperation` (see [Working with CSharp Client](Working-with-CSharp-Client)) |
 | `clientSuffix` | string | `"Client"` | `--client-suffix` | Suffix of the client class names |
 | `clientGranularity` | enum | `PerArea` | `--client-granularity` | `PerArea` (one client per area) or `Single` (one client for the whole spec); any other value is an error |

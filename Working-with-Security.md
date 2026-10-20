@@ -552,7 +552,7 @@ paths:
 
 The generator auto-adds 401 (Unauthorized) and 403 (Forbidden) responses to operations with security requirements. Like every other error, they are RFC 9457 `ProblemDetails` - see [[Working with Error Responses]] for the full contract.
 
-> 💡 **Configurable Format**: If you're building a client for an external API that returns plain text or a custom error format, configure `errorResponseFormat` in your `.atc-rest-api-client` marker file. Options: `"ProblemDetails"` (default), `"PlainText"`, `"PlainTextOnly"`, or `"Custom"`. It applies to error statuses the specification declares no body for. See [[Marker-Files#-error-response-formats]] for details.
+> 💡 **Configurable Format**: If you're building a client for an external API that returns plain text or a custom error format, configure `errorResponseFormat` in your `.atc-rest-api-client` marker file. Options: `"ProblemDetails"` (default), `"PlainText"`, `"PlainTextOnly"`, or `"Custom"`. It applies to error statuses the specification declares no body for. See [Error Response Formats](Marker-Files#️-error-response-formats) for details.
 
 ### Automatic Handling with Atc.Rest.MinimalApi
 

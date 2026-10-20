@@ -290,7 +290,7 @@ Rules validating operation definitions in OpenAPI specifications.
 
 > 💡 **OPR008 / OPR009 — subject-noun detection**: Inference looks at every PascalCase word after a query verb prefix (`get`, `list`, `find`, `search`, `fetch`, `retrieve`), so `getJobsForDevice`, `listPathsByRepositoryName`, and similar `<subject>By…`/`<subject>For…` shapes correctly read as plural via the subject noun. Collection-intent prefixes `list` / `search` / `find` always signal plural regardless of trailing qualifier, and wrapper responses (an object whose property is an array, e.g. `NugetSearchResult { data[] }`) don't trigger OPR009 because the top-level response is still an object.
 
-> 💡 **OPR008 / OPR009 — the read-side override**: A `GET` or `QUERY` can still be genuinely ambiguous. An aggregate like `getTotalDownloads` counts many downloads and returns one total, so the trailing word is plural while the response is a scalar summary. Add `x-operation-response-cardinality: single` or `array` on the operation to assert the intended cardinality and override the name-based heuristic. Now that the rules skip writes entirely, this is the annotation's only remaining job — it exists for reads, and a bulk action no longer needs it. See [x-operation-response-cardinality](Working-with-OpenAPI#x-operation-response-cardinality-example).
+> 💡 **OPR008 / OPR009 — the read-side override**: A `GET` or `QUERY` can still be genuinely ambiguous. An aggregate like `getTotalDownloads` counts many downloads and returns one total, so the trailing word is plural while the response is a scalar summary. Add `x-operation-response-cardinality: single` or `array` on the operation to assert the intended cardinality and override the name-based heuristic. Now that the rules skip writes entirely, this is the annotation's only remaining job — it exists for reads, and a bulk action no longer needs it. See [x-operation-response-cardinality](Working-with-OpenAPI#-x-operation-response-cardinality-example).
 
 > 💡 **OPR022 Note**: A `403` needs a security requirement, not a role. An operation that requires authentication — through its own `security:` or one inherited from the document — may return `403` for application-level reasons such as "not a known user" or "not your resource", so it is left alone even with no `x-authorize-roles`, policy or scope. The rule fires only for an anonymous operation: one with no security at all, or one that opts out with `security: []`. See [Returning 403 from an authenticated operation](Working-with-Security#-returning-403-from-an-authenticated-operation).
 
@@ -373,7 +373,7 @@ and returning one total, assert the intent and keep the name:
 
 The annotation overrides the name-based heuristic, but the response-shape cross-check still runs —
 an annotation that contradicts the actual response still surfaces a warning. See
-[x-operation-response-cardinality](Working-with-OpenAPI#x-operation-response-cardinality-example).
+[x-operation-response-cardinality](Working-with-OpenAPI#-x-operation-response-cardinality-example).
 
 ### ATC_API_OPR009
 

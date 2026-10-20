@@ -12,9 +12,9 @@ This guide shows how to write OpenAPI YAML specifications that work well with th
 - [Response Patterns](#-response-patterns)
 - [File Operations](#-file-operations)
 - [Advanced Types](#-advanced-types)
-- [Property Behaviors](#-property-behaviors)
+- [Property Behaviors](#️-property-behaviors)
 - [Type-Safe Result Pattern](#-type-safe-result-pattern)
-- [Standard vs Strict Mode](#-standard-vs-strict-mode)
+- [Standard vs Strict Mode](#️-standard-vs-strict-mode)
 - [Quick Reference](#-quick-reference)
 
 ---

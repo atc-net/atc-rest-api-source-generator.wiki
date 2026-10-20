@@ -72,7 +72,7 @@ if (result.IsUnauthorized)
 ```
 
 For an external API whose undeclared errors really are text, see `errorResponseFormat` in
-[[Marker-Files#-error-response-formats]]. The full error contract is on [[Working with Error Responses]].
+[Error Response Formats](Marker-Files#️-error-response-formats). The full error contract is on [[Working with Error Responses]].
 
 ---
 
