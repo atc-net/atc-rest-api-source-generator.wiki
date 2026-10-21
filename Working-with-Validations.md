@@ -104,8 +104,11 @@ Common form-field patterns (each is proven valid and invalid in every place a va
 | Version (major.minor.patch) | `^\d+\.\d+\.\d+$` | `3.0.0` | `v3.0.0`, `3.0` |
 | `key:value` | `^[^:]+:.+$` | `color:red` | `red`, `:red` |
 
-A pattern matches the whole value: `^` and `$` are implied, as `RegularExpression` matches. An email is
-`format: email`; a pattern next to it narrows it (`^.+@contoso\.com$`).
+A pattern matches the whole value, on the server (as `RegularExpression` matches) and in the TypeScript client's Zod
+schema (an unanchored pattern is written `/^(?:...)$/`). JSON Schema itself matches a pattern anywhere in the value, so
+a pattern without `^...$` is reported as `ATC_API_SCH028` (Info): anchor it to say so, or widen it (`.*...`) where a
+match inside the value is meant. An email is `format: email`; a pattern next to it narrows it
+(`^.+@contoso\.com$`).
 
 > DataAnnotations attributes with no OpenAPI keyword - `[Compare]`, `[Remote]`, `[ValidateNever]`, `[CreditCard]`,
 > `[Phone]` - are not generated: a phone number is a `pattern`, a cross-field rule a FluentValidation validator

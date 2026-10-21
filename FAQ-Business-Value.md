@@ -81,7 +81,7 @@ This FAQ addresses common questions about the value proposition of the Atc.Rest.
 ### Q: Does it reduce bugs?
 
 - Type-safe results prevent invalid HTTP responses
-- 163 build diagnostics (`ATC_API_*`) catch OpenAPI spec errors early - see [[Analyzer Rules]]
+- 164 build diagnostics (`ATC_API_*`) catch OpenAPI spec errors early - see [[Analyzer Rules]]
 - Validation attributes auto-generated (no manual `[Required]`, `[Range]`, etc.)
 
 ### Q: What does "contract-enforced results" mean?

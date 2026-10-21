@@ -137,11 +137,15 @@ public sealed class OnNewPetWebhookParameters
     /// <summary>
     /// The webhook payload.
     /// </summary>
-    [FromBody]
     [Required]
     public Pet Payload { get; init; } = default!;
 }
 ```
+
+The payload is read by the model's generated `BindAsync` (a JSON list by the generated `JsonRequestBodyList<T>`), so a
+JSON value that does not convert to its type is a 400 that names it (`"errors": { "birthDate": [...] }`), and where the
+operations are validated (`ValidationFilter`, Atc.Rest.MinimalApi) the payload is too: its constraints, keyed by their
+JSON names. A payload offered as XML is `[FromBody]`.
 
 ### 📤 Result Class
 
@@ -208,6 +212,9 @@ public static class WebhookEndpointExtensions
                 })
             .WithSummary("A new pet was added")
             .WithName("onNewPet")
+            .AddEndpointFilter<ValidationFilter<OnNewPetWebhookParameters>>()
+            .WithRequestBodyProblems()
+            .Accepts<Pet>("application/json")
             .Produces(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest);
 
