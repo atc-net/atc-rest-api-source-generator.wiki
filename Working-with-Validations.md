@@ -78,12 +78,12 @@ paths:
 [FromQuery(Name = "codes")]
 [ApiMaxLength(10)]
 [ApiItemsRegularExpression(@"^[A-Z]{2}\d{4}$")]
-public List<string>? Codes { get; init; } = Codes;
+public ParsableList<string>? Codes { get; init; } = Codes;
 
 [FromQuery(Name = "properties")]
 [ApiMaxLength(10)]
 [ApiItemsRegularExpression(@"^[^:]+:.+$")]
-public List<string>? Properties { get; init; } = Properties;
+public ParsableList<string>? Properties { get; init; } = Properties;
 ```
 
 `?properties=color:red&properties=size` is a 400 whose key is the array, and whose message names the item:

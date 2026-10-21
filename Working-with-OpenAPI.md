@@ -594,7 +594,9 @@ public partial record Pet
 ```
 
 The endpoint declares what it reads (`.Accepts<Pet>("application/json")`), so ASP.NET Core's OpenAPI document
-keeps the request body. A body that is no single model - a list, a polymorphic `oneOf`, a stream - is `[FromBody]`.
+keeps the request body. A body that is no single model - a list, a polymorphic `oneOf`, a stream - and a webhook
+payload are `[FromBody]`: a JSON value there that does not convert to its type is still the framework's 400 that
+names nothing.
 
 ---
 
