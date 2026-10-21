@@ -175,7 +175,8 @@ get:
 Besides Server-Sent Events the same declaration streams as JSON Lines (`application/jsonl`), JSON Text Sequence
 (`application/json-seq`), `multipart/mixed` or a streamed JSON array (`application/json`) - every generated client
 reads all five the same way. Those formats have no event ids, so they cannot resume; use them for one-off long
-results (an export, a large list) rather than live feeds.
+results (an export, a large list) rather than live feeds. JSON Lines and JSON Text Sequences also stream **request
+bodies** (an import of records the handler reads one at a time) - see [[Working with JSON Lines]].
 
 **✅ Pros**
 - Plain HTTP: the same endpoint, security, rate limiting and ProblemDetails errors as any other operation.

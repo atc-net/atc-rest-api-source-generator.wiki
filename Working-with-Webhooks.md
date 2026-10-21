@@ -145,7 +145,9 @@ public sealed class OnNewPetWebhookParameters
 The payload is read by the model's generated `BindAsync` (a JSON list by the generated `JsonRequestBodyList<T>`), so a
 JSON value that does not convert to its type is a 400 that names it (`"errors": { "birthDate": [...] }`), and where the
 operations are validated (`ValidationFilter`, Atc.Rest.MinimalApi) the payload is too: its constraints, keyed by their
-JSON names. A payload offered as XML is `[FromBody]`.
+JSON names. A payload offered as XML is `[FromBody]`. A payload sent as JSON Lines (`application/jsonl`, a `schema`
+or a 3.2 `itemSchema`) is a `StreamedRequestBody<T>` the handler reads record by record - see
+[[Working with JSON Lines]].
 
 ### 📤 Result Class
 

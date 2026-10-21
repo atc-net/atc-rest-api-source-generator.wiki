@@ -1105,7 +1105,7 @@ The Fetch client reads the empty body of a 204, 205 or 304 to its end, so the br
 
 ### Client method: `AsyncGenerator`
 
-Endpoints marked `x-return-async-enumerable: true` (or backed by `IAsyncEnumerable<T>` on the server) are generated as `AsyncGenerator` methods:
+Endpoints marked `x-return-async-enumerable: true`, or answering JSON Lines, a JSON Text Sequence or Server-Sent Events, are generated as `AsyncGenerator` methods. A request body in JSON Lines or a JSON Text Sequence is an `AsyncIterable<T> | Iterable<T>`, streamed or buffered by the `requestStreaming` option - see [[Working with JSON Lines]]:
 
 ```typescript
 // Stream items one-by-one as the server yields them

@@ -352,7 +352,7 @@ A handler that throws a `ValidationException` (FluentValidation or DataAnnotatio
 
 ### 🌊 Consuming Streaming Responses (`IAsyncEnumerable<T>`)
 
-An operation marked with `x-return-async-enumerable: true` (see [Working with OpenAPI](Working-with-OpenAPI#-return-200---iasyncenumerable-streaming)) generates a client method that returns `IAsyncEnumerable<T>` instead of `Task<T>`. Consume it with `await foreach` - items are yielded as they arrive on the wire instead of waiting for the full response body:
+An operation marked with `x-return-async-enumerable: true`, or answering JSON Lines, a JSON Text Sequence or Server-Sent Events (see [Working with OpenAPI](Working-with-OpenAPI#-return-200---iasyncenumerable-streaming)), generates a client method that returns `IAsyncEnumerable<T>` instead of `Task<T>` - on every verb. Consume it with `await foreach` - items are yielded as they arrive on the wire instead of waiting for the full response body:
 
 ```csharp
 await foreach (var account in client.ListAsyncEnumerableAccountsAsync(cancellationToken))

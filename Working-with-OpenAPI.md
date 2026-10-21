@@ -398,10 +398,10 @@ public interface IListAccountsAsAsyncEnumerableHandler
 }
 ```
 
-> 💡 **What the schema means on a streamed operation.** An array schema streams its items. Any other schema is the element itself: `x-return-async-enumerable` on a response that is an object (a page, say) streams a sequence of that object, on the server and in every client. Under a streaming media type (`text/event-stream`, `application/jsonl`, `application/json-seq`, `multipart/mixed`) the `schema` is that framing's element, so Server-Sent Events can be declared without OpenAPI 3.2's `itemSchema`:
+> 💡 **What the schema means on a streamed operation.** An array schema streams its items. Any other schema is the element itself: `x-return-async-enumerable` on a response that is an object (a page, say) streams a sequence of that object, on the server and in every client. Under a streaming media type (`text/event-stream`, `application/jsonl`, `application/json-seq`, `multipart/mixed`) the `schema` is that framing's element, so Server-Sent Events can be declared without OpenAPI 3.2's `itemSchema`. For Server-Sent Events, JSON Lines and JSON Text Sequences the media type alone declares the stream - `x-return-async-enumerable` is optional there (`multipart/mixed` and a JSON array still need it). A request body in JSON Lines or a JSON Text Sequence is streamed too - see [[Working with JSON Lines]]:
 >
 > ```yaml
-> x-return-async-enumerable: true
+> x-return-async-enumerable: true    # optional for text/event-stream
 > responses:
 >   '200':
 >     description: Events

@@ -31,6 +31,7 @@
 - 📎 [[Working with Files]]
 - 🧾 [[Working with XML]]
 - 📣 [[Working with Server Push]]
+- 📜 [[Working with JSON Lines]]
 - 🔔 [[Working with Webhooks]]
 - 📡 [[Working with SignalR Hubs]]
 - ☁️ [[Working with Aspire]]

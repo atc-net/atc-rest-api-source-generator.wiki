@@ -519,11 +519,45 @@ compiler finds a `case`.
 
 ## 📡 Streaming Rules (STREAM)
 
-Informational diagnostics emitted for streaming-specific OpenAPI features that are partially supported or silently ignored.
+Rules of streamed bodies - Server-Sent Events, JSON Lines, JSON Text Sequences, `multipart/mixed`. See
+[[Working with JSON Lines]] and [[Working with Server Push]].
 
 | Rule ID              | Severity | Description                                                                              |
 |----------------------|----------|------------------------------------------------------------------------------------------|
 | ATC_API_STREAM001    | ℹ️ Info  | Streaming media type declares `prefixEncoding` — not yet implemented, currently ignored  |
+| ATC_API_STREAM002    | ❌ Error | A request body declared only as `text/event-stream` or `multipart/mixed`. No generated client sends such a body and the server does not read it, so it would be dropped. Send a stream of records as JSON Lines (`application/jsonl`) or a JSON Text Sequence (`application/json-seq`) - the server reads it record by record and every client writes it. Not reported when another media type (JSON) is declared beside it: that one is sent. Operations and webhooks, every strategy |
+| ATC_API_STREAM003    | ❌ Error | A request body declared as JSON Lines (`application/jsonl`, `application/x-ndjson`, `application/x-jsonlines`) or a JSON Text Sequence without the schema of its records - no `schema` and no `itemSchema`. The records cannot be typed, so the body would be dropped. Declare a `schema` (one record, or an array of them) or an OpenAPI 3.2 `itemSchema`. Operations and webhooks, every strategy |
+
+### ATC_API_STREAM002
+
+```yaml
+# ❌ Nothing sends this body
+requestBody:
+  content:
+    text/event-stream:
+      schema: { $ref: '#/components/schemas/Reading' }
+
+# ✅ A stream of records, read by the server one at a time
+requestBody:
+  content:
+    application/jsonl:
+      schema: { $ref: '#/components/schemas/Reading' }
+```
+
+### ATC_API_STREAM003
+
+```yaml
+# ❌ The records have no schema
+requestBody:
+  content:
+    application/jsonl: {}
+
+# ✅ One record (an array schema means "its items")
+requestBody:
+  content:
+    application/jsonl:
+      schema: { $ref: '#/components/schemas/Reading' }
+```
 
 ---
 
