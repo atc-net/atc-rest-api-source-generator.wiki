@@ -113,10 +113,12 @@ paths:
 
 | Declared | What it means |
 |---|---|
-| `application/jsonl` and `application/json` (an array) on the same body | the server takes either and the handler sees the same stream; the clients send JSON Lines |
+| `application/jsonl` and `application/json` (an array of the record, or the record itself) on the same body | the server takes either and the handler sees the same stream - a JSON array streamed element by element, or one record; the clients send JSON Lines |
+| `application/jsonl` and a JSON body of **another** schema | not a stream: the JSON body is the body (as before), the JSON Lines alternative is not generated |
 | `required: false` | no body is no records (the server's stream is empty); the C# client takes `IAsyncEnumerable<T>?`, the TypeScript client `body?` |
 | `minItems` / `maxItems` on an array schema | counted by the server's reader: one record too many is a 400 naming it, too few a 400 at the end |
-| constraints on the record (`required`, `minLength`, `pattern`, ...) | validated for every record as it is read |
+| constraints on the record (`required`, `minLength`, `pattern`, ...) | validated for every record as it is read - a model by its validators, a string or number record by its own constraints (`maxLength`, `pattern`, `minimum`, ...) |
+| a nullable record schema (`type: [string, 'null']`) | a `null` line is a record (`null` in the stream); otherwise a `null` record is a 400 |
 
 ---
 
@@ -218,9 +220,11 @@ index, as for a JSON list body.
 | a record over 16 MB | **413** |
 | more than Kestrel's request size limit | **413** (Kestrel's own) |
 | a media type the operation does not declare (a JSON array for a JSON Lines body) | **415** |
-| no body and no Content-Type, body required | **400** |
+| no body and no Content-Type, body required | **400** (whether there is a body is the server's to say - HTTP/2 and HTTP/3 send no length) |
 
-Blank lines, `\r\n` line endings and a missing newline after the last record are read as JSON Lines readers do.
+Blank lines, `\r\n` line endings, a UTF-8 byte order mark before the first record and a missing newline after the last
+record are read as JSON Lines readers do. A body with the right media type and no records is an empty stream - the JSON
+Lines form of `[]` - also for a required body; set `minItems: 1` on an array schema to require a record.
 
 > 💡 If the handler has already started writing a streamed response when a bad record arrives, the status cannot change
 > any more: the connection is aborted.
@@ -299,9 +303,10 @@ A list is always sent whole. The **Axios client buffers** (axios has no streamed
 responses are read the same way as before (`AsyncGenerator<T>`), by both clients.
 
 **Hooks**: a mutation hook takes the records like the client method
-(`useImportReadings().mutateAsync(fromFile())`); a stream hook of an operation that sends a body takes it as its first
-argument - `useNormalizeReadingsStream(body)` - and restarts when another source is passed. Make the source once (not
-on every render).
+(`useImportReadings().mutateAsync(fromFile())`). A stream hook of an operation that sends records takes **a function
+that makes them** - `useNormalizeReadingsStream(() => fromFile())` - and calls it for every run of the stream (a remount,
+`enabled` again, another path parameter): a source is read once, so it is never sent twice, and a new function on every
+render does not restart the stream.
 
 **MSW mocks** answer a streamed operation with two mock records in its framing and media type.
 
@@ -333,7 +338,10 @@ webhooks:
 A streamed request body is **never retried**: its records are read as they are written, and a second attempt would read
 the source again and send other records. The generated C# clients stamp the request with
 `ApiResilienceRequest.DisableRetry(...)` (an operation's policy still gives its timeout), and the request content
-refuses a second send - so a resilience handler of your own fails clearly instead of sending different records. The
+refuses a second send - so a resilience handler of your own (`AddStandardResilienceHandler`, which retries every method
+by default) fails clearly instead of sending different records: turn its retries off for such a request
+(`DisableForUnsafeHttpMethods()`, or per request). When the connection fails while the source is still making its next
+record, the send's own error is what the caller gets, and the source is disposed once that record has come. The
 TypeScript client does not retry a streamed body; a buffered one is retried by the operation's policy.
 
 ---

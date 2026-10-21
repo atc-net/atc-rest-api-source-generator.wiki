@@ -424,6 +424,7 @@ See [[Working with JSON Lines]]. Every row is proven on a live host by the test-
 | `ATC_API_STREAM002` (Error): a request body only as `text/event-stream` or `multipart/mixed`; `ATC_API_STREAM003` (Error): a JSON Lines / JSON Text Sequence request body without a `schema` or `itemSchema` | a specification with such a body (which was dropped) no longer builds: declare JSON Lines with the record's schema |
 | The TypedClient reads a `text/*` answer as text on every verb (a POST or PUT that answers `text/plain`); before, only a GET did and the others parsed the text as JSON (and threw) | none - the text arrives |
 | The EndpointPerOperation result's `{Status}Content` of a text answer is the text when the body is empty; before, it threw (`Cannot access OkContent`) | none |
+| A React Query / SWR stream hook of an operation that sends a body takes it as its first argument; for records (JSON Lines) a function that makes them: `useNormalizeReadingsStream(() => records())` (before, the hook dropped the body and did not build) | a hook of a POST/QUERY stream gets its body argument |
 | MSW mocks answer the operation's first 2xx (a `202 Accepted` with its JSON body, not a bare 200) and a streamed operation with mock records in its framing | tests that relied on the 200 get the declared status |
 
 ## 🧱 A server without the ValidationFilter
