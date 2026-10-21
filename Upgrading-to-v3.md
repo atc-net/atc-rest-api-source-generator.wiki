@@ -33,6 +33,7 @@ The 3.0 source generator is built against Roslyn 5.9, so the C# compiler that ru
 | any other 4xx/5xx | ProblemDetails | ProblemDetails (unchanged) |
 | any error left with an empty body | empty | ProblemDetails (host wiring below) |
 | malformed JSON / unknown route / wrong method | empty | ProblemDetails (host wiring below) |
+| a JSON body value that does not convert to its type (an invalid `uuid` or `date`) | empty | `ValidationProblemDetails` naming the value (`"errors": { "id": [...] }`) |
 
 Declared bodies are now honored for **every** status: a model `T` is written as `T` with the declared media type, a
 `text/*` string as text. In v2 the 404/409/422 factories ignored the specification and always took a `string`.
@@ -394,6 +395,18 @@ names.
 | The text of DataAnnotations messages: the wire name instead of the C# member name | code or tests that compare the message text; the keys are unchanged |
 | `[Display(Name = ...)]` on generated server members | anything else that reads a member's display name (a UI bound to the server models) now gets the wire name |
 
+## 🧱 Patterns, formats and a JSON body: what the server rejects
+
+Every row is proven, valid and invalid, in every place a value arrives, by the test-suite report's **Validation** tab.
+See [[Working with Validations]].
+
+| Change | Impact |
+|---|---|
+| A `pattern` is written as `[ApiRegularExpression(@"...")]`, generated into the project and derived from `RegularExpression` (v2: `[RegularExpression]`) - an empty string is matched against the pattern too | a request that sends `""` for a field with a pattern that `""` does not match is a 400 (v2 let it through); allow the empty string in the pattern where it is valid |
+| A `pattern` on the `items` of an array is validated per item: `[ApiItemsRegularExpression(@"...")]` (v2: not validated) | a list with an item that does not match is a 400 keyed by the array (`properties`) |
+| A `$ref` to a string component (`ProductCode: {type: string, pattern: ...}`) carries the component's constraints, and is a `string` as a parameter and as an array item | a value that breaks the component's constraints is a 400 |
+| `format: uri` must be an absolute URI: `[ApiAbsoluteUri]` on the `Uri` (v2: `Uri` took relative text too) | a relative value is a 400; declare `format: uri-reference` where a relative reference is valid (it stays a `string`) |
+| A request body that is one model is read by the model's generated `BindAsync` (the record is `partial`; the parameters record has no `[FromBody]`, the endpoint `.Accepts<T>(...)`) - a JSON value that does not convert to its type (an invalid `uuid`, `date`, `date-time`) is a 400 that names it: `"errors": { "id": [...] }` (v2: `[FromBody]`, a bare 400 that named nothing) | code that reads a 400 without `errors` for a bad value now gets a validation problem; a handwritten partial of a model must not declare its own `BindAsync` |
 ## 🧱 A server without the ValidationFilter
 
 A server generated without `Atc.Rest.MinimalApi` (or with `useValidationFilter: Disabled`) now rejects two requests it

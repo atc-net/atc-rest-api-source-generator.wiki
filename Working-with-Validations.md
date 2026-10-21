@@ -26,11 +26,90 @@ The source generator automatically extracts validation constraints from your Ope
 |-------------------|--------------|---------|
 | `required: true` | `[Required]` | Required field |
 | `minLength` / `maxLength` | `[ApiMinLength(min)]` / `[ApiMaxLength(max)]` | String length |
-| `minimum` / `maximum` | `[Range(min, max)]` | Numeric range |
-| `pattern` | `[RegularExpression("pattern")]` | Regex pattern |
+| `minimum` / `maximum` (and `exclusiveMinimum` / `exclusiveMaximum`) | `[Range(min, max)]` (`MinimumIsExclusive` / `MaximumIsExclusive`) | Numeric range |
+| `pattern` | `[ApiRegularExpression(@"pattern")]` | Regex pattern - the whole value, an empty string too |
+| `pattern` on the `items` of an array | `[ApiItemsRegularExpression(@"pattern")]` | Every item matches |
 | `minItems` / `maxItems` | `[ApiMinLength(min)]` / `[ApiMaxLength(max)]` | Array length |
+| `format: email` | `[EmailAddress]` | An email address (with a `pattern` too: both) |
+| `format: uri` | `Uri` + `[ApiAbsoluteUri]` | An absolute URI (`format: uri-reference` is a relative one, a `string`) |
+| `format: uuid` / `date` / `date-time` | `Guid` / `DateOnly` / `DateTimeOffset` | A value that does not parse is a 400 naming it |
+| `$ref` to a string component (`ProductCode`) | the component's own attributes | The constraints come with the reference |
 
 > `ApiMinLength` and `ApiMaxLength` are generated into the project (`{Project}.Generated`), derived from `MinLength` and `MaxLength`: validation, the error messages and ASP.NET Core's OpenAPI document are theirs. Unlike them they are trim- and Native AOT-safe - the constructors of `MinLength`/`MaxLength` require unreferenced code.
+>
+> `ApiRegularExpression` is derived from `RegularExpression`, with one difference: an empty string is matched against the pattern too. `RegularExpression` counts `""` as valid, while the specification's `pattern` applies to every string - so `code: ""` is a 400 for `^[A-Z]{2}\d{4}$`. `ApiItemsRegularExpression` and `ApiAbsoluteUri` are generated next to them, only when the specification uses them.
+
+### 🧩 Patterns: on a component, on array items, and common form fields
+
+A string component with a `pattern` is no generated type: a property, a parameter or the items of an array that
+reference it are `string`, with the component's constraints:
+
+```yaml
+components:
+  schemas:
+    ProductCode:
+      type: string
+      description: A product code - two capital letters and four digits.
+      pattern: '^[A-Z]{2}\d{4}$'
+      example: DK9876
+paths:
+  /products:
+    get:
+      parameters:
+        - name: codes
+          in: query
+          schema:
+            type: array
+            maxItems: 10
+            items:
+              $ref: '#/components/schemas/ProductCode'
+        - name: properties
+          in: query
+          description: Only products that have all the given properties, each key:value (color:red).
+          schema:
+            type: array
+            maxItems: 10
+            items:
+              type: string
+              pattern: '^[^:]+:.+$'
+```
+
+```csharp
+[FromQuery(Name = "codes")]
+[ApiMaxLength(10)]
+[ApiItemsRegularExpression(@"^[A-Z]{2}\d{4}$")]
+public List<string>? Codes { get; init; } = Codes;
+
+[FromQuery(Name = "properties")]
+[ApiMaxLength(10)]
+[ApiItemsRegularExpression(@"^[^:]+:.+$")]
+public List<string>? Properties { get; init; } = Properties;
+```
+
+`?properties=color:red&properties=size` is a 400 whose key is the array, and whose message names the item:
+`"properties": ["The field properties must hold items that each match the regular expression '^[^:]+:.+$'. Item 1 does not."]`.
+
+Common form-field patterns (each is proven valid and invalid in every place a value arrives by the test-suite report's
+**Validation** tab):
+
+| Field | Pattern | Valid | Rejected |
+|---|---|---|---|
+| Phone number (E.164) | `^\+?[1-9]\d{6,14}$` | `+4512345678` | `12-34-56-78`, `+045123456` |
+| Postal code (four digits) | `^\d{4}$` | `8000` | `800`, `DK-8000` |
+| Country code (ISO 3166-1 alpha-2) | `^[A-Z]{2}$` | `DK` | `dk`, `DNK` |
+| Hex colour | `^#[0-9A-Fa-f]{6}$` | `#1E90FF` | `1E90FF`, `#1E90FG` |
+| URL slug | `^[a-z0-9]+(?:-[a-z0-9]+)*$` | `summer-sale-2026` | `Summer Sale`, `sale--2026` |
+| Time of day (24-hour) | `^([01]\d\|2[0-3]):[0-5]\d$` | `23:59` | `24:00`, `9:30` |
+| IBAN shape | `^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$` | `DK5000400440116243` | `DK50 0040 0440 1162 43` |
+| Version (major.minor.patch) | `^\d+\.\d+\.\d+$` | `3.0.0` | `v3.0.0`, `3.0` |
+| `key:value` | `^[^:]+:.+$` | `color:red` | `red`, `:red` |
+
+A pattern matches the whole value: `^` and `$` are implied, as `RegularExpression` matches. An email is
+`format: email`; a pattern next to it narrows it (`^.+@contoso\.com$`).
+
+> DataAnnotations attributes with no OpenAPI keyword - `[Compare]`, `[Remote]`, `[ValidateNever]`, `[CreditCard]`,
+> `[Phone]` - are not generated: a phone number is a `pattern`, a cross-field rule a FluentValidation validator
+> (Option 2 below).
 
 ### 📝 Example: Pet Model with Constraints
 
@@ -68,7 +147,7 @@ components:
 public record Pet(
     [property: Required] long Id,
     [property: Required, ApiMinLength(1), ApiMaxLength(100)] string Name,
-    [property: RegularExpression(@"^[a-z-]+$")] string? Tag,
+    [property: ApiRegularExpression(@"^[a-z-]+$")] string? Tag,
     [property: Range(0, 30)] int? Age);
 ```
 
@@ -144,6 +223,8 @@ Each key is the name the client sent, so a client maps an error straight back to
 | A body property | its JSON name: `name`, `age` (the host's naming policy, or `[JsonPropertyName]`) |
 | A nested object / a collection row | the path: `address.city`, `tags[1].label` |
 | A query, route or header parameter | the parameter's `name` from the specification: `limit`, `page-size` |
+| A cookie parameter | the cookie's name: `session` |
+| A JSON value that does not convert to its type (an invalid `uuid` or `date`) | its JSON path: `id`, `address.zip` |
 | An XML request body | the XML names (`[XmlElement]` / `[XmlAttribute]`), see [Working with XML](Working-with-XML) |
 | A missing body | the empty key `""`: `"A non-empty request body is required."` |
 | A `ValidationException` the handler throws | its failures, keyed through the JSON naming policy; no member name → `""` |
@@ -295,7 +376,7 @@ builder.Services.AddApiValidatorsFromDomain();
 
 The `ValidationFilter<T>` from `Atc.Rest.MinimalApi` automatically:
 
-1. 🔍 **Discovers validators** registered in DI for `[FromBody]` properties
+1. 🔍 **Discovers validators** registered in DI for the request body
 2. ✅ **Executes validation** before the endpoint handler runs
 3. ❌ **Returns 400 Bad Request** with `ValidationProblemDetails` on failure
 

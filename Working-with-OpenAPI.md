@@ -581,13 +581,20 @@ paths:
 
 ```csharp
 // Parameters include request body as Request property
-public class CreatePetParameters
+public sealed record CreatePetParameters(
+    [property: Required] Pet Request);
+
+// The model reads the body itself (a generated BindAsync): a JSON value that does not convert to its type
+// (an invalid uuid or date) is a 400 naming it - "errors": { "birthDate": [...] } - where [FromBody] answers a
+// bare 400 that names nothing
+public partial record Pet
 {
-    [FromBody]
-    [Required]
-    public Pet Request { get; set; } = default!;
+    public static async ValueTask<Pet?> BindAsync(HttpContext context, ParameterInfo parameter) { ... }
 }
 ```
+
+The endpoint declares what it reads (`.Accepts<Pet>("application/json")`), so ASP.NET Core's OpenAPI document
+keeps the request body. A body that is no single model - a list, a polymorphic `oneOf`, a stream - is `[FromBody]`.
 
 ---
 
@@ -2215,7 +2222,7 @@ Accepted values are `single` and `array` (case-insensitive). The annotation over
 | `path`       | `[FromRoute]`  |
 | `header`     | `[FromHeader]` |
 | `cookie`     | `[FromHeader]` of a header the generated pre-binding step fills from the cookie |
-| `body`       | `[FromBody]`   |
+| `body`       | a model: its generated `BindAsync` (JSON, and XML where offered); otherwise `[FromBody]` |
 
 > 💡 **How the server binds what the framework cannot.** Every endpoint with parameters gets `.WithWireBinding({Record}Wire.Parameters)`, a generated step that runs before ASP.NET Core binds the parameters record: an enum value is mapped from the value in the specification (`dark-blue`) to the member the binder reads, a cookie is copied to the header its property is bound from, an array query parameter's items are handed over as sent (a repeated key is one item each; a declared `explode: false`, `pipeDelimited` or `spaceDelimited` splits the value on its delimiter, nothing else, and an item keeps its spaces; a path or header array is its items joined by commas, `/things/1,2,3`, `X-Tags: a,b`), and a value that does not parse answers a validation problem naming the parameter. Each parameter is described in a generated `{Record}Wire` class (its location, wire name, parser and an enum's wire values), so the step uses no reflection and works in a trimmed or Native AOT app.
 
@@ -2269,5 +2276,8 @@ Not supported (`ATC_API_OPR037`: a client leaves the parameter out, a server rep
 | `required`              | `[Required]`                               |
 | `minimum`/`maximum`     | `[Range(min, max)]`                        |
 | `minLength`/`maxLength` | `[ApiMinLength(min)]`/`[ApiMaxLength(max)]` |
-| `pattern`               | `[RegularExpression("pattern")]`           |
+| `pattern`               | `[ApiRegularExpression(@"pattern")]` (an empty string is matched too) |
+| `items.pattern`         | `[ApiItemsRegularExpression(@"pattern")]`  |
+| `format: email` / `uri` | `[EmailAddress]` / `[ApiAbsoluteUri]`      |
+| `$ref` to a string component | the component's constraints       |
 | `minItems`/`maxItems`   | `[ApiMinLength(min)]`/`[ApiMaxLength(max)]` |
