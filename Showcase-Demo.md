@@ -346,7 +346,7 @@ The three apps (Blazor, React with Fetch, React with Axios) show the same operat
 - **Accounts / Tasks** - edit an item's name and tag (`updateAccountById`, `updateTaskById`).
 - **Users** - "Query users by ids" sends the ids in the body of an OpenAPI 3.2 `QUERY /users` (`queryUsers`).
 - **Notifications** - besides SignalR, "HTTP stream" reads `GET /notifications/stream` (`listNotifications`), a streamed JSON array, item by item.
-- **Live streams** (`/streams/prices`) - the same prices as Server-Sent Events, JSON Lines, a JSON array, a JSON Text Sequence and `multipart/mixed`, a closed exchange's 503, and an event stream that drops and resumes after its last event id.
+- **Live streams** (`/streams/prices`) - the same prices as Server-Sent Events, JSON Lines, a JSON array, a JSON Text Sequence and `multipart/mixed`, a closed exchange's 503, an event stream that drops and resumes after its last event id, and an import of prices sent as JSON Lines (`POST /streams/prices/import`) whose invalid price is a 400 naming it; see [[Working with JSON Lines]].
 - **Live price feed** (`GET /streams/prices/live`, API only) - one feed every subscriber shares, a replay of the latest prices after `Last-Event-ID` and a `ping` heartbeat; see [[Working with Server Push]].
 - **Subscriptions** - Details reads a subscription on its own (`getSubscriptionById`).
 - **Webhook demo** - shows "Listening" once subscribed; any call to `/webhooks/system-notification`, `/user-activity` or `/data-change` appears there over SignalR.
