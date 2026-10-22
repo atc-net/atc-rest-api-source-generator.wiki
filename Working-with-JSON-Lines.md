@@ -260,9 +260,9 @@ if (result.IsAccepted)
 
 Each record is written as the source yields it: one compact JSON value and a line feed (a record separator first for
 `application/json-seq`), with no `Content-Length` (chunked). What is written is sent whenever the source makes the
-request wait - a live source reaches the server record by record, a fast one in full buffers. The generated
-`StreamedRequestContent<T>` writes it; the typed client serializes with its JSON options, the EndpointPerOperation
-client with Atc.Rest.Client's `IContractSerializer`.
+request wait - a live source reaches the server record by record, a fast one in full buffers. The typed client writes
+it with the generated `StreamedRequestContent<T>` and its JSON options; the EndpointPerOperation client sends it with
+Atc.Rest.Client's request builder (`WithStreamedBody`, 2.7.0) and its `IContractSerializer`.
 
 Streamed responses are read on **every verb** (a POST that streams its answer too).
 
