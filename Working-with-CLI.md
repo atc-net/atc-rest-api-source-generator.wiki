@@ -162,6 +162,8 @@ atc-rest-api-gen spec overlay apply -s api-1.yaml --overlay api-1.overlay.yaml -
 
 ## ⚙️ Generate Commands
 
+Before a generate command writes anything, it reads the specification the way the build will: the part files (`{Base}_{Part}.yaml`) merged, the overlays applied, and the whole validated. An error stops the command, so a specification the build would reject never gets a project. For `generate server` that includes a parameter the server cannot bind (`ATC_API_OPR037`, a warning for a client).
+
 ### 🖥️ generate server
 
 Generates server contracts and optionally domain handler scaffolds from an OpenAPI specification.
