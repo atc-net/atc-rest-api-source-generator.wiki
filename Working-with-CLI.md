@@ -117,7 +117,7 @@ atc-rest-api-gen spec split -s <PATH> -o <PATH> [options]
 |------------------------------|--------------------------------------------------------------------------------------|
 | `-s, --specification <PATH>` | The specification to split                                                            |
 | `-o, --output <PATH>`        | Output directory for the split files                                                  |
-| `--strategy <STRATEGY>`      | `ByTag` (default), `ByPathSegment` or `ByDomain`                                      |
+| `--strategy <STRATEGY>`      | `ByTag` (default), `ByPathSegment` or `ByDomain`. `ByPathSegment` groups by the segment the generated namespaces use: an `/api` prefix, a version (`v1`) and a date are skipped, so `/api/v1/pets` is the `Pets` part |
 | `--extract-common`           | Put schemas used by several parts in a `{Base}_Common.yaml` file (the default)        |
 | `--no-extract-common`        | Keep schemas used by several parts in the base file                                   |
 | `--min-operations <N>`       | Minimum operations per part file; smaller groups go to an `Other` part (default `2`)   |
