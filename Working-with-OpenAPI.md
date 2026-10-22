@@ -357,7 +357,7 @@ public record PaginatedResult<T>(
     T[] Results);
 ```
 
-> 💡 **Supported Pagination Property Names**: The generator recognizes these property names for the pagination array: `results`, `items`, `data`, `values`, `content`. Use any of these with `items: {}` to create a generic `T[]` property.
+> 💡 **Supported Pagination Property Names**: The generator recognizes these property names for the pagination array, in any case: `items`, `results`, `data`, `records`, `values`, `content`. Use any of these with `items: {}` to create a generic `T[]` property; the server, both C# clients and the TypeScript client then type a page `allOf: [PaginatedResult, { content: Account[] }]` as `PaginatedResult<Account>`, whichever of the names it uses. The base's name starts with `PaginatedResult`, `PaginationResult` or `PagedResult`.
 
 > 💡 **A named page.** A component can extend the generic page: `AccountPage: allOf [PaginatedResult, { results: Account[] }]` generates `record AccountPage(...) : PaginatedResult<Account>(...)`. An inline `allOf` over a base that has no untyped array of its own is not a generic page; it becomes one model named after the operation (`ListItemPagesResponse`) with the properties of every part.
 
