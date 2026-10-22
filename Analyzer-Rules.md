@@ -82,7 +82,7 @@ Rules related to required package and assembly references.
 | ATC_API_DEP003 | ❌ Error   | EndpointPerOperation mode requires Atc.Rest.Client      | `Atc.Rest.Client`                               |
 | ATC_API_DEP005 | ⚠️ Warning | Resilience extensions detected                          | `Microsoft.Extensions.Http.Resilience`          |
 | ATC_API_DEP006 | ℹ️ Info    | A bearer security scheme needs a handler registered as `"Bearer"`, and no package that provides one is referenced (a hand-written handler is fine) | `Microsoft.AspNetCore.Authentication.JwtBearer` or `Microsoft.Identity.Web` |
-| ATC_API_DEP007 | ❌ Error   | useMinimalApiPackage enabled but package not referenced | `Atc.Rest.MinimalApi`                           |
+| ATC_API_DEP007 | ❌ Error   | useMinimalApiPackage, useValidationFilter or useGlobalErrorHandler enabled but package not referenced (the message names the setting) | `Atc.Rest.MinimalApi`                           |
 | ATC_API_DEP008 | ⚠️ Warning | injectLogger enabled but logging abstractions not available | `Microsoft.Extensions.Logging.Abstractions` (part of `Microsoft.AspNetCore.App`) |
 | ATC_API_DEP009 | ⚠️ Warning | healthChecks config conflicts with health paths in OpenAPI spec | Remove health paths from spec or disable healthChecks |
 | ATC_API_DEP010 | ℹ️ Info    | healthChecks enabled — structured JSON responses available | `Atc.Rest.HealthChecks` (recommended)           |
