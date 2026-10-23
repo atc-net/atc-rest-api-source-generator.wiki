@@ -145,9 +145,14 @@ src/api/
 │   ├── ApiResult.ts          # Discriminated union for all responses
 │   ├── BrandedIds.ts         # (with --branded-ids) Nominal ID types
 │   └── index.ts
-├── helpers/
+├── helpers/                  # (when one is needed) exported from the root barrel too
+│   ├── wireNames.ts          # (when a wire name differs from its model name) fromWire / toWire
+│   ├── paginate.ts           # (when the spec has a page schema) Page iteration
 │   ├── retryConfig.ts        # (when x-retry-* present) Per-op retry policies
-│   └── retryInterceptor.ts
+│   ├── retryInterceptor.ts
+│   ├── download.ts           # (when an operation downloads a file) getDownloadFileName
+│   ├── xml.ts                # (when a body is XML) The models' XML mapping
+│   └── index.ts
 ├── hooks/                    # (with --hooks ReactQuery or Swr)
 │   ├── ApiProvider.ts        # React context provider
 │   ├── useApiService.ts      # Hook to access ApiService from context
