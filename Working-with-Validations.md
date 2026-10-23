@@ -349,31 +349,17 @@ public sealed class CreateUserRequestValidator : AbstractValidator<CreateUserReq
 
 ### 💉 Registering Validators
 
-Create an extension method to register all validators:
-
-```csharp
-using FluentValidation;
-using Microsoft.Extensions.DependencyInjection;
-
-namespace Showcase.Api.Domain.Extensions;
-
-public static class ServiceCollectionExtensions
-{
-    public static IServiceCollection AddApiValidatorsFromDomain(
-        this IServiceCollection services)
-    {
-        services.AddValidatorsFromAssemblyContaining<CreateUserRequestValidator>(
-            ServiceLifetime.Singleton);
-        return services;
-    }
-}
-```
-
-Register in `Program.cs`:
+The registration is generated. As soon as the Domain project (the one with the `.atc-rest-api-server-handlers`
+marker) holds a validator, the build generates `AddApiValidatorsFrom{Project}()` - `AddApiValidatorsFromDomain()` for
+a project named `...Domain` - in the specification's root namespace, next to `AddApiHandlersFromDomain()`
+(`ApiValidatorDependencyRegistration.g.cs`). Call it in `Program.cs`:
 
 ```csharp
 builder.Services.AddApiValidatorsFromDomain();
 ```
+
+Do not write an extension of the same name yourself: both would be in scope and the call would be ambiguous
+(`CS0121`).
 
 ### ⚙️ How It Works with ValidationFilter
 
@@ -515,19 +501,19 @@ public sealed partial class CreateUserRequestValidator : AbstractValidator<Creat
 ```csharp
 var builder = WebApplication.CreateBuilder(args);
 
-// ✅ The API: JSON options, ProblemDetails, the policies (generated, named after the project)
-builder.Services.AddMyApi();
+// ✅ The API: JSON options, ProblemDetails, the policies (generated, named after the specification)
+builder.Services.AddPetStoreApi();
 
 // ✅ Register handlers (auto-generated extension)
 builder.Services.AddApiHandlersFromDomain();
 
-// ✅ Register FluentValidation validators (your extension)
+// ✅ Register FluentValidation validators (generated as soon as the Domain project holds one)
 builder.Services.AddApiValidatorsFromDomain();
 
 var app = builder.Build();
 
 // ✅ The endpoints, with the ValidationFilter, the error handler and the middleware they need
-app.MapMyApi();
+app.MapPetStoreApi();
 app.Run();
 ```
 

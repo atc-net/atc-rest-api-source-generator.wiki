@@ -1,6 +1,7 @@
 # 📋 Analyzer Rules Reference
 
-This document provides a comprehensive reference for all diagnostic rules implemented in the `Atc.Rest.Api.SourceGenerator`.
+Every diagnostic the generator reports: **167 rule ids in 19 categories** (a few numbers are unused where a rule was
+retired). Each has a severity you can change and a link from the build output to its entry here.
 
 ## 🔢 Rule ID Format
 
@@ -33,6 +34,8 @@ A rule about the specification is reported **where it applies**: a rule about an
 | 🕳️ Version      | VER    | Constructs that change meaning between OpenAPI versions |
 | 🔔 Webhooks     | WBH    | Webhook operations (OpenAPI 3.1 `webhooks:`)  |
 | 🧊 Native AOT   | AOT    | What a project that aims at trimming or Native AOT must know |
+| 🧩 Multi-Part   | MPT    | Specifications split over several files (`MyApi_Users.yaml` beside `MyApi.yaml`) |
+| 📶 SignalR Hubs | HUB    | Hubs declared with `x-signalr-hubs` |
 
 ---
 
@@ -89,6 +92,14 @@ Rules related to required package and assembly references.
 | ATC_API_DEP011 | ❌ Error   | EndpointPerOperation client, or a TypedClient in the Result style, references an Atc.Rest.Client older than 2.7.0 | `Atc.Rest.Client` 2.7.0 or later |
 | ATC_API_DEP012 | ℹ️ Info    | The specification declares SignalR hubs (`x-signalr-hubs`) and the client project does not reference the SignalR client: the typed hub clients (`{Hub}HubClient`) are not generated | `Microsoft.AspNetCore.SignalR.Client` |
 | ATC_API_DEP013 | ❌ Error   | The server builds on Atc.Rest.MinimalApi (`useMinimalApiPackage`, `useValidationFilter` or `useGlobalErrorHandler`) and references a version older than 3.1.0, whose validation keys, `ValidationException` and problem bodies differ on the wire, and which cannot validate a form endpoint's request (`RequestValidation`) | `Atc.Rest.MinimalApi` 3.1.0 or later |
+| ATC_API_DEP014 | ❌ Error   | A TypedClient that uses a type of Atc.Rest.Client - a file (`IFileContent`: a file upload, a binary property) or the Result style - in a project that does not reference the package; the message names what needs it. Without them the TypedClient needs no Atc.Rest.Client | `Atc.Rest.Client` 2.7.0 or later |
+
+---
+
+## 📶 SignalR Hub Rules (HUB)
+
+| Rule ID        | Severity   | Description | Fix |
+|----------------|------------|-------------|-----|
 | ATC_API_HUB001 | ❌ Error   | A member of a SignalR hub (`x-signalr-hubs`) cannot be read: a payload, answer or argument the generator does not understand (an inline object or enum - move it to `components/schemas`), `payload` next to `arguments`, an argument without a name or payload, a name twice, more than 8 arguments, `returns` on an event, a member without a name | - |
 
 ---
@@ -210,7 +221,7 @@ Rules validating schema definitions in OpenAPI specifications.
 | ATC_API_SCH014 | ⚠️ Warning | Multiple non-null types in type array (OpenAPI 3.1)              |
 | ATC_API_SCH015 | ℹ️ Info    | `$ref` with sibling properties (OpenAPI 3.1): the `description`, `deprecated` and `default` next to a `$ref` are the referencing property's own and are generated for it |
 | ATC_API_SCH016 | ℹ️ Info    | Schema uses `const` value (JSON Schema 2020-12) — value is noted but not enforced at runtime |
-| ATC_API_SCH017 | ℹ️ Info    | Schema uses `unevaluatedProperties: false` (JSON Schema 2020-12) — silently ignored |
+| ATC_API_SCH017 | ⚠️ Warning | Schema uses `unevaluatedProperties: false` (JSON Schema 2020-12) — not enforced: the generated model accepts and drops properties the schema does not declare |
 | ATC_API_SCH018 | ❌ Error   | Two or more distinct schema names sanitize to the same C# identifier, compared without case (`User` and `user`, `Foo-Bar` and `Foo_Bar`): they would be one type with one file name. Every strategy, `None` included |
 | ATC_API_SCH019 | ⚠️ Warning | `components.mediaTypes` entry wraps an anonymous inline schema — use a named `$ref` instead |
 | ATC_API_SCH020 | ⚠️ Warning | Polymorphic schema has a `discriminator:` block but `propertyName` is absent |

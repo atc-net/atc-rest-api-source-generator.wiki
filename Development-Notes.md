@@ -364,16 +364,32 @@ To change a version: edit `test/NodeWorkspace/package.json`, run `npm install --
 One page with every end-to-end result of the suite, generated from real runs - never written by hand. It is written for three readers: a newcomer judging the tool (the state of the run and what it proves, in plain words), a maintainer (what needs attention, the ratchets, the changes since the previous run, the lossy cells to assess) and an AI agent (the **For agents** tab: the machine summary, where the data is, the shape of the JSON, the commands and the conventions). The README links to it.
 
 ```bash
-# The Playwright tab reads the last run of the Showcase suite: run it first (it starts the four Showcase apps itself)
+# 1. The five test projects, each with its TRX results and code coverage (the Test suites and Test layers tabs,
+#    the coverage) - from a committed tree; a run older than the last commit is marked stale
+dotnet build Atc.Rest.Api.SourceGenerator.slnx
+for p in Atc.OpenApi.Tests Atc.Rest.Api.Generator.Tests Atc.Rest.Api.SourceGenerator.Tests Atc.Rest.Api.Generator.Cli.Tests Atc.Rest.Api.Generator.IntegrationTests; do
+  dotnet test --project test/$p --no-build --report-trx --coverage --coverage-output-format cobertura --coverage-output $p.cobertura.xml
+done
+
+# 2. The Showcase apps in a browser (the Playwright tab; it starts the four Showcase apps itself)
+dotnet build-server shutdown
 cd test/Showcase.E2ETests && npx playwright test && cd ../..
+
+# 3. Optional, by hand, takes an hour: the mutation score (dotnet stryker in test/Atc.OpenApi.Tests and
+#    test/Atc.Rest.Api.Generator.Tests; the report keeps the newest run with its own date and commit)
+
+# 4. The report: runs the matrices and gathers everything above
 dotnet test --project test/Atc.Rest.Api.SourceGenerator.Tests -c Release --filter-method "*Report_EndToEndErrorBodyMatrix" --explicit only
 ```
 
-It writes three files to `docs/`, all tracked in git - commit them together with the change they report on, from a clean tree: `test-suite-report.html` (the page), `test-suite-report.json` (the same data, indented) and `test-suite-report.history.jsonl` (the run's verdict per cell - what "Changes since previous run" is computed from; overwritten each run, so a new run is compared with the last committed one and git keeps the older ones). CI uploads all three as the `test-suite-report` artifact of every run. Node is required (the TypeScript clients run on it); a run takes a few minutes. It also reads three inputs from `docs/`, tracked too: `test-suite-report.readiness.html` and `test-suite-report.review.html` (hand-written notes: the first fills the 3.0 readiness tab, the second is the error-body matrix's independent review of 2026-10-04 at the foot of the Method tab; they carry no test counts - the page's numbers come from the run, and `HandWrittenNotes_CarryNoTestCounts` keeps it that way) and `test-suite-report.tsc-matrix.json` (left by `TypeScriptScenarioTscMatrixGateTests`).
+It writes to `docs/`, all tracked in git - commit them together with the change they report on, from a clean tree: `test-suite-report.html` (the page), `test-suite-report.json` (the same data, indented), `test-suite-report.history.jsonl` (the run's verdict per cell and its totals - what "Changes since previous run" and the trends are computed from; overwritten each run, so a new run is compared with the last committed one and git keeps the older ones) and `test-suite-report.mutation.json` (the newest Stryker run, kept with its date and commit). CI uploads all three as the `test-suite-report` artifact of every run. Node is required (the TypeScript clients run on it); a run takes a few minutes. It also reads three inputs from `docs/`, tracked too: `test-suite-report.readiness.html` and `test-suite-report.review.html` (hand-written notes: the first fills the 3.0 readiness tab, the second is the error-body matrix's independent review of 2026-10-04 at the foot of the Method tab; they carry no test counts - the page's numbers come from the run, and `HandWrittenNotes_CarryNoTestCounts` keeps it that way) `test-suite-report.tsc-matrix.json` (left by `TypeScriptScenarioTscMatrixGateTests`) and `test-suite-report.fuzz.json` (left by `GeneratorRobustnessFuzzTests` after a run over every scenario; rewritten only when its results change).
 
 | Tab | What it is | Produced by |
 |-----|------------|-------------|
 | Overview | The state of the run (green, known failures, regressions), the headline numbers, every runtime matrix in one table (its verdicts and a way in), a start per reader, what needs attention, the verdict legend and the error-body findings | `summary` and `ratchet` in the data |
+| Test suites | Every test of the five test projects from their last TRX run, as suite → area → class → test, with results and times, what each suite and area covers and the rules each class covers; find, failed-only, slowest first; the merged code coverage per product assembly and per file; the mutation score per library and per file with the survivors | the TRX and cobertura files in `TestResults/`, the Stryker summary |
+| Test layers | Per feature area, the tests that prove it at each layer - unit, generator runs, scenarios, runtime matrices, TypeScript gates, Playwright - and the test classes in no area | `FeatureLayerMap.cs` (checked by `FeatureLayerMapTests`) and the run's data |
+| OpenAPI constructs | Which OpenAPI constructs and which `x-` extensions the scenario specifications use, and the ones none uses | the scenario specifications |
 | Error bodies | Every HTTP status × every way a spec declares it × every client | `EndToEnd_EveryClientReadsWhatTheServerWrites` |
 | Body media | Files, uploads, XML, model-or-file through every client | `EndToEnd_EveryClientReadsEveryBodyMediaType` |
 | Request binding | Path, query, header, cookie and body values bound by the server; the requests no client can send | `EndToEnd_EveryClientSendsWhatTheServerBinds` |
@@ -384,12 +400,15 @@ It writes three files to `docs/`, all tracked in git - commit them together with
 | Security & rate limiting | 401 / 403 / 429 with the retry policy's handling of a 429 | `EndToEnd_EveryClientIsGuardedAsTheSpecificationSays` |
 | Features | Streaming (SSE, JSON Lines, JSON array) to the end, failing mid-stream and cancelled; pagination; `oneOf` + discriminator and multi-level `allOf`; enums (a value the client does not know reaches the caller; a C# client with `extensibleEnums: false` refuses it, as the option documents); dates; a 304 - through every client including the hooks | `EndToEnd_EveryClientRunsEveryFeature` |
 | Feature support | Every scenario through every C# generator (compile errors and warnings), by OpenAPI version; a scenario with an overlay (`{Name}.overlay.yaml`) is compiled as the overlay changes it wherever its marker lists it, and its row names the overlay; the strict `tsc` matrix (overlays applied) when `TypeScriptScenarioTscMatrixGateTests` has run (it leaves `docs/test-suite-report.tsc-matrix.json`) | the compile gate |
-| Diagnostics | Every `ATC_API_*` id: tested, tested elsewhere, untested with the reason | `RuleCoverageTests` |
+| Enum casing | An enum value in any casing on each kind of host | the enum-casing matrix |
+| Validation | Every constraint the generator writes a validation attribute for, valid and invalid, wherever a value arrives | the validation matrix |
+| Diagnostics | Every `ATC_API_*` id and the test classes behind it (`[RuleTest]`), and **Broken specifications**: the fuzz run - every scenario mutated, through every generator, reported or compiled, never a crash | `RuleCoverageTests`, `docs/test-suite-report.fuzz.json` |
 | Playwright | The Showcase apps, when `npx playwright test` has run in `test/Showcase.E2ETests` (its JSON reporter writes `test-results/results.json`) | Playwright |
-| Changes | Cells whose verdict changed, new cells, cells gone - against the previous line of the history file; and the **run history**: every committed run, newest first, each with what it changed against the run before it, and the cells checked per run as a chart | the history file, and every version of it git keeps (`git log -- docs/test-suite-report.history.jsonl`): commit the report files after each run, and the history has that run. CI fetches the whole history (`fetch-depth: 0`); a shallow clone would have only the runs it fetched |
+| Changes | Cells whose verdict changed, new cells, cells gone - against the previous line of the history file; and the **run history**: every committed run, newest first, each with what it changed against the run before it, the cells checked per run as a chart, and the suites over time (tests, failures, time, coverage, fuzz, Playwright) | the history file, and every version of it git keeps (`git log -- docs/test-suite-report.history.jsonl`): commit the report files after each run, and the history has that run. CI fetches the whole history (`fetch-depth: 0`); a shallow clone would have only the runs it fetched |
+| For agents | The machine summary (`REPORT.summary`), where the data is, the shape of the JSON, the commands per matrix and the conventions (adding a case, recording a known failure) | the data |
+| Method, 3.0 readiness | How the matrices are judged, and the hand-written 3.0 readiness notes | `docs/test-suite-report.readiness.html`, `docs/test-suite-report.review.html` |
 
 A TypeScript harness that does not run (a non-zero exit, no results file) is one column of its matrix with the verdict `harness` on every case - the tail of the harness output in the cell - not an exception: the other columns are judged, the report is written, and the run is not green (a harness verdict is never a known failure).
-| For agents | The machine summary (`REPORT.summary`), where the data is, the shape of the JSON, the commands per matrix and the conventions (adding a case, recording a known failure) | the data |
 
 Each tab ends with what it does **not** exercise; those lists live next to the cases in the test code (`*NotExercised` arrays), and a test keeps them from naming anything a case covers. A banner warns when the run came from an uncommitted working tree or is more than two weeks old. A sentence that points at ratcheted cells is only allowed while its matrix has a ratchet (`NotExercised_NamesRatchetedCellsOnlyWhileTheMatrixHasThem`).
 

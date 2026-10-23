@@ -50,7 +50,7 @@ Configuration for server-side code generation including models, parameters, resu
 | `validateSpecificationStrategy`               | `enum`    | `"Strict"` | OpenAPI specification validation level (see [Validation Strategies](#-validation-strategies))    |
 | `suppressRules`                               | `string[]?` | `null`   | Rules about the specification this project switches off, e.g. `["ATC_API_NAM005"]` - an error is not switched off (see [Suppressing Rules](Analyzer-Rules#-suppressing-rules)) |
 | `includeDeprecated`                           | `boolean` | `false`    | Include deprecated operations and schemas in generated code; deprecated schemas and properties are `[Obsolete]` |
-| `namespace`                                   | `string?` | `null`     | Custom namespace prefix (`null` = auto-detect from project name)                                 |
+| `namespace`                                   | `string?` | `null`     | Custom namespace prefix (`null` = `info.title` when it is a valid C# name, else the specification file name - see [Namespace Resolution](#-namespace-resolution))                                 |
 | `useServersBasePath`                          | `boolean` | `true`     | Extract base path from OpenAPI `servers[0].url` and prepend to routes (e.g., `/api/v1/accounts`) |
 | `removeNamespaceGroupSeparatorInGlobalUsings` | `boolean` | `false`    | Remove blank lines between namespace groups in generated GlobalUsings.cs                         |
 | `includePaths`                                | `string[]?` | `null`   | Glob patterns for paths to include. When set, only operations whose path matches at least one pattern are generated (e.g., `["/pets/**", "/users/**"]`) |
@@ -234,7 +234,7 @@ Configuration for client-side code generation including HTTP client and models.
 | `validateSpecificationStrategy`               | `enum`    | `"Strict"` | OpenAPI specification validation level (see [Validation Strategies](#-validation-strategies))               |
 | `suppressRules`                               | `string[]?` | `null`   | Rules about the specification this project switches off, e.g. `["ATC_API_NAM005"]` - an error is not switched off (see [Suppressing Rules](Analyzer-Rules#-suppressing-rules)) |
 | `includeDeprecated`                           | `boolean` | `false`    | Include deprecated operations and schemas in generated code; deprecated operations, parameters, schemas and properties are `[Obsolete]` |
-| `namespace`                                   | `string?` | `null`     | Custom namespace prefix (`null` = auto-detect from project name)                                            |
+| `namespace`                                   | `string?` | `null`     | Custom namespace prefix (`null` = `info.title` when it is a valid C# name, else the specification file name - see [Namespace Resolution](#-namespace-resolution))                                            |
 | `useServersBasePath`                          | `boolean` | `true`     | Extract base path from OpenAPI `servers[0].url` and prepend to HTTP request URLs (e.g., `/api/v1/accounts`) |
 | `removeNamespaceGroupSeparatorInGlobalUsings` | `boolean` | `false`    | Remove blank lines between namespace groups in generated GlobalUsings.cs                                    |
 | `includePaths`                                | `string[]?` | `null`   | Glob patterns for paths to include. When set, only operations whose path matches at least one pattern are generated (e.g., `["/pets/**", "/users/**"]`)     |
@@ -289,9 +289,9 @@ Configuration for client-side code generation including HTTP client and models.
 
 | Value        | Description                                                                                                                                       |
 |--------------|---------------------------------------------------------------------------------------------------------------------------------------------------|
-| `"None"`     | Skip all validation - no checks performed. Use for quick prototyping or legacy specifications                                                     |
-| `"Standard"` | Standard validation using Microsoft.OpenApi library errors only. Validates that the spec is well-formed and parseable                             |
-| `"Strict"`   | **(Default)** Strict validation including standard validation plus 50+ custom ATC rules for security, schemas, operations, and naming conventions |
+| `"None"`     | Only the checks the generated code depends on (references that resolve, path templates, bindable parameters, writable types). Use for quick prototyping or legacy specifications |
+| `"Standard"` | `None` plus the OpenAPI reader's errors and warnings, and the rules of the features in use (rate limits, retries, streaming, discriminators); a missing `operationId` is a warning |
+| `"Strict"`   | **(Default)** `Standard` plus the style and completeness rules for naming, security, schemas, operations, servers and webhooks - see [[Analyzer Rules]] for each rule and the strategy it runs under |
 
 ### 📁 Sub-Folder Strategies
 

@@ -1,17 +1,29 @@
 # 🏠 Atc.Rest.Api.SourceGenerator
 
-A Roslyn Source Generator that automatically generates REST API server and client code from OpenAPI specifications. **No CLI commands, no manual code generation** - just build your project and get production-ready code.
+A Roslyn Source Generator that generates REST API server and client code from OpenAPI specifications (YAML or JSON).
+The C# server and C# clients are generated **on build** - no CLI command, nothing generated to commit. TypeScript
+clients are one CLI command (`atc-rest-api-gen generate client-typescript`), and their output is committed with your
+front end.
+
+> 📌 This wiki describes **version 3.x**. Coming from 2.x: [[Upgrading to v3]].
+
+| You are... | Start here |
+|---|---|
+| evaluating the tool (lead, PM, architect) | [[Evaluating the Tool]] |
+| new to the tool, or to OpenAPI | [[OpenAPI in 10 Minutes]], then [[Getting Started with Basic]] |
+| experienced with NSwag, Kiota or openapi-generator | [[OpenAPI Support Matrix]], [[Comparison with Other Tools]], [[Known Limitations]] |
 
 ## ✨ Key Features
 
 | Area       | Feature                          | Description                                                                      |
 |------------|----------------------------------|----------------------------------------------------------------------------------|
-| **Core**   | 🔧 **Zero Configuration**        | Add the NuGet package, drop your YAML file, build                                |
+| **Core**   | 🔧 **Minimal Configuration**     | A NuGet package, your specification and a small marker file as `AdditionalFiles`, then build |
 |            | 🏗️ **Minimal API**               | Generates modern ASP.NET Core minimal API endpoints                              |
 |            | 🔒 **Contract-Enforced Results** | Handlers can **only** return responses defined in OpenAPI - compile-time safety! |
 |            | ✅ **Validation**                | Automatic `[Required]`, `[Range]`, length limits from OpenAPI constraints     |
-|            | 🚨 **ProblemDetails Errors**     | Every error is RFC 9457 `application/problem+json` - server, C# and TS clients agree |
+|            | 🚨 **ProblemDetails Errors**     | Every error is RFC 9457 `application/problem+json`; every generated client is run against the generated server for every status code in the [test-suite report](https://html-preview.github.io/?url=https://github.com/atc-net/atc-rest-api-source-generator/blob/main/docs/test-suite-report.html), and where a client cannot carry part of a body the report says which |
 |            | 🔎 **HTTP `QUERY` (OAS 3.2)**    | `query:` operations - a read with a request body, for criteria too big for a URL |
+|            | 🧊 **Native AOT**                | C# clients: trim- and Native AOT-ready. Server: trim-safe pieces, but a Native AOT server is not supported yet (`ATC_API_AOT001`; planned for 4.0) |
 |            | 🩹 **OpenAPI Overlays**          | Patch a specification you do not own - names, `required`, formats, removed paths - with an [OpenAPI Overlay](https://github.com/atc-net/atc-rest-api-source-generator/wiki/Working-with-Overlays) (1.0 to 1.2, full RFC 9535 JSONPath), applied by the build and the CLI |
 | **Server Push** | 📣 **Push to Clients**     | Tell a client that something changed - four ways, each declared in the spec and typed end to end. Which one to use: [Working with Server Push](Working-with-Server-Push) |
 |            | 📡 **SignalR Hubs**              | `x-signalr-hubs`: a hub's events and methods once in the spec → a typed hub contract on the server, typed hub clients in C# and TypeScript (React hooks included); scale out with Azure SignalR Service, no generated code changes |
@@ -48,13 +60,13 @@ Ask an AI agent (Claude Code, GitHub Copilot, Cursor) for the same endpoint twic
 | | AI agent on its own | AI agent + this generator |
 |---|---|---|
 | **What the agent writes** | Endpoints, models, validation, error handling, clients - every time | A few lines of OpenAPI YAML and the handler's business logic |
-| **Same request, twice** | Two different implementations | The same code, byte for byte: same spec + same generator version = same output |
+| **Same request, twice** | Two different implementations | The same code, byte for byte: same specification, marker file and generator version = same output |
 | **Wrong status code** | Found in review - or in production | Does not compile: a handler can only return the responses the spec declares |
-| **Spec mistakes** | Silent | 166 `ATC_API_*` build diagnostics, each with an id the agent can look up and fix |
+| **Spec mistakes** | Silent | 167 `ATC_API_*` build diagnostics - checks that catch mistakes in the specification at build time, each with an id the agent can look up and a documented fix |
 | **Server ↔ C# / TypeScript client** | Written separately, drifting apart | Generated from one file; every client is run against the server in the [test-suite report](https://html-preview.github.io/?url=https://github.com/atc-net/atc-rest-api-source-generator/blob/main/docs/test-suite-report.html) |
 | **What you review** | Hundreds of lines of plumbing per endpoint | The YAML diff and the handler diff |
 
-In this repository's PetStoreFull scenario, an 838-line specification with 19 operations builds 56 server files (6,104 lines) and a 46-file typed client (3,215 lines) - about 320 lines of server code per operation that no agent writes and no one reviews line by line. The price: the team designs the contract first, someone knows OpenAPI, and the generator is a dependency to upgrade with care.
+In this repository's PetStoreFull scenario, an 838-line specification with 19 operations builds 58 server files (6,547 lines) and a 46-file typed client (3,216 lines) - about 345 lines of server code per operation that no agent writes and no one reviews line by line. The price: the team designs the contract first, someone knows OpenAPI, and the generator is a dependency to upgrade with care.
 
 **[[Spec-Driven Development with AI Agents]]** has the full case - the agent loop, what it saves and costs for a Scrum Master, and the instructions to give your agent.
 
@@ -68,7 +80,7 @@ dotnet add package Atc.Rest.Api.SourceGenerator
 
 ### 2️⃣ Add Your OpenAPI Spec
 
-Add your `*.yaml` file and marker file to `.csproj`:
+Add your specification (`.yaml`, `.yml` or `.json`) and the marker file to the `.csproj`:
 
 ```xml
 <ItemGroup>
@@ -83,7 +95,7 @@ Create `.atc-rest-api-server`:
 
 ```json
 {
-  "generate": true,
+  "$schema": "https://raw.githubusercontent.com/atc-net/atc-rest-api-source-generator/main/schemas/atc-rest-api-server.schema.json",
   "validateSpecificationStrategy": "Standard"
 }
 ```
@@ -99,7 +111,11 @@ Generated code includes:
 - 📦 **Models** - C# records with validation attributes
 - 🎯 **Handler Interfaces** - `IListPetsHandler`, `ICreatePetHandler`, etc.
 - 🛣️ **Endpoints** - Minimal API `MapGet`, `MapPost`, etc.
-- 💉 **DI Extensions** - `AddApiHandlersFromDomain()`, `MapEndpoints()`
+- 💉 **Host Extensions** - `AddMyApiApi()` and `MapMyApiApi()` (named after the specification)
+
+Your handlers go in a second project with the `.atc-rest-api-server-handlers` marker, which writes a stub per
+handler and generates `AddApiHandlersFromDomain()`. [[Getting Started with Basic]] walks through all of it, ending
+with a C# and a TypeScript client calling the API.
 
 > 💡 **Tip**: Use the CLI tool to scaffold complete projects automatically!
 >
@@ -121,9 +137,10 @@ Generated code includes:
 
 ## 📋 Requirements
 
-- **.NET 10** or later
+- **.NET 10** or later (a service on .NET 8 or 9 moves to .NET 10 first)
 - **A C# compiler with Roslyn 5.9 or later** for the source generator: .NET SDK **10.0.401** or later, and an IDE that uses it. With an older compiler the build reports `CS9057` ("references version 5.9.0.0 of the compiler") and generates nothing
-- **OpenAPI 3.0.x**, **3.1.x** or **3.2.x** specification
+- **OpenAPI 3.0.x**, **3.1.x** or **3.2.x** specification - see [[OpenAPI Support Matrix]] for what each construct generates and [[Known Limitations]] for what is not supported
+- Runtime packages: `Atc.Rest.MinimalApi` 3.1+ for the server's validation and error handling; `Atc.Rest.Client` 2.7+ for `EndpointPerOperation` C# clients
 
 ## 🏗️ Architecture
 

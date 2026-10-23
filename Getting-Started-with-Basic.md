@@ -1,96 +1,46 @@
 # 🚀 Getting Started Basic
 
-This guide helps you build your first REST API using the Atc.Rest.Api.SourceGenerator. You'll go from OpenAPI specification to a working API in minutes!
+This guide takes you from an OpenAPI file to a running ASP.NET Core API, and then calls it from a C# client and a
+TypeScript client. Every step is something you type; nothing is left to guess.
+
+> 💡 New to OpenAPI? Read [[OpenAPI in 10 Minutes]] first - it explains every line of the file below and what it
+> becomes in C#.
 
 ## 📋 Prerequisites
 
-Before you begin, ensure you have:
-
-- ✅ .NET 10 SDK **10.0.401** or later installed ([download](https://dotnet.microsoft.com/download)) - the source generator needs its Roslyn 5.9 compiler
-- ✅ An IDE (Visual Studio 2026, VS Code, or Rider)
-- ✅ Basic familiarity with C# and ASP.NET Core
-
-### 📦 Optional Dependencies
-
-Some features require additional ATC packages:
-
-| Package           | Required For                                   | Install                              |
-|-------------------|------------------------------------------------|--------------------------------------|
-| `Atc`             | String utilities, extensions                   | `dotnet add package Atc`             |
-| `Atc.Rest.Client` | `EndpointPerOperation` client mode, file uploads | `dotnet add package Atc.Rest.Client` |
-
-```xml
-<!-- Add to .csproj if using EndpointPerOperation mode or file uploads -->
-<ItemGroup>
-  <PackageReference Include="Atc" Version="3.*" />
-  <PackageReference Include="Atc.Rest.Client" Version="2.7.0" />
-</ItemGroup>
-```
-
-> 💡 **Note**: The `TypedClient` mode (default) does **not** require these packages unless you're using file uploads (`IFileContent`). Only add them if using `EndpointPerOperation` generation mode or working with file upload operations.
+- ✅ .NET 10 SDK **10.0.401** or later ([download](https://dotnet.microsoft.com/download)) - the source generator needs its
+  Roslyn 5.9 compiler; with an older SDK the build reports `CS9057` and generates nothing
+- ✅ An IDE (Visual Studio 2026, VS Code with C# Dev Kit, or Rider)
+- ✅ C# and ASP.NET Core basics
+- ✅ For step 9 only: Node.js 20+ and the CLI (`dotnet tool install -g atc-rest-api-gen`)
 
 ---
 
 ## 🎯 What You'll Build
 
-By the end of this guide, you'll have:
-
-1. 📝 An OpenAPI YAML file defining your API
-2. 🌐 A working ASP.NET Core minimal API
-3. ⚙️ Auto-generated code for models, endpoints, handlers, and more
-4. 📁 A complete project structure you can extend
-
----
-
-## 🏗️ Architecture Options
-
-Choose the setup that fits your needs:
-
-### 🅰️ Option A: Single-Project Setup (Simpler)
-
-Best for: Small APIs, prototypes, learning
-
-```bash
-MyApi/
-├── MyApi.yaml              # OpenAPI specification
-├── MyApi.Api/              # Everything in one project
-│   ├── MyApi.Api.csproj
-│   ├── Program.cs
-│   ├── .atc-rest-api-server
-│   └── Handlers/           # Your handler implementations
-```
-
-### 🅱️ Option B: Multi-Project Setup (Recommended)
-
-Best for: Production APIs, larger teams, clean architecture
-
-```bash
-MyApi/
-├── MyApi.yaml                      # OpenAPI specification
-├── MyApi.Api/                      # ASP.NET Core host
-│   ├── MyApi.Api.csproj
-│   └── Program.cs
-├── MyApi.Api.Contracts/            # Generated contracts
-│   ├── MyApi.Api.Contracts.csproj
-│   ├── .atc-rest-api-server
-│   └── (generated code appears here)
-├── MyApi.Api.Domain/               # Your business logic
-│   ├── MyApi.Api.Domain.csproj
-│   ├── .atc-rest-api-server-handlers
-│   └── Handlers/                   # Handler implementations
-└── MyApi.ClientApp/                # Optional HTTP client
-    ├── MyApi.ClientApp.csproj
+```text
+PetStore/
+├── PetStore.yaml                 # the API contract (OpenAPI)
+├── PetStore.Api/                 # the ASP.NET Core host: Program.cs
+├── PetStore.Api.Contracts/       # generated on build: models, handler interfaces, endpoints
+│   └── .atc-rest-api-server
+├── PetStore.Api.Domain/          # your code: the handlers (stubs are written for you)
+│   └── .atc-rest-api-server-handlers
+└── PetStore.ClientApp/           # step 8: a console app calling the API through a generated client
     └── .atc-rest-api-client
 ```
 
+Why three server projects? The contract (Contracts) is generated and never edited; the business logic (Domain) is
+yours; the host wires them together. This is the layout the CLI's `generate server` creates too
+([[Getting Started with CLI]]) and the one the [samples](https://github.com/atc-net/atc-rest-api-source-generator/tree/main/sample/PetStoreSimple) use.
+
 ---
 
-## 📝 Step 1: Create Your OpenAPI Specification
+## 📝 Step 1: The OpenAPI Specification
 
-Create a file named `PetStore.yaml` in your solution root:
+Create `PetStore.yaml` in the solution folder:
 
 ```yaml
-# PetStore.yaml - Your API contract
 openapi: 3.0.3
 info:
   title: Pet Store API
@@ -100,7 +50,7 @@ info:
 paths:
   /pets:
     get:
-      operationId: listPets          # Used for handler naming
+      operationId: listPets          # becomes IListPetsHandler, ListPetsParameters, ListPetsResult
       summary: List all pets
       parameters:
         - name: limit
@@ -133,6 +83,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Pet'
+        '400':
+          description: The pet is not valid
 
   /pets/{petId}:
     get:
@@ -158,7 +110,7 @@ paths:
 components:
   schemas:
     Pet:
-      title: Pet                    # Required for strict mode
+      title: Pet
       type: object
       required:
         - id
@@ -175,352 +127,399 @@ components:
           type: string
 ```
 
-> 💡 **Tip**: The `operationId` becomes your handler interface name. `listPets` -> `IListPetsHandler`
+The generated C# namespace is `PetStore`: the marker's `namespace` when set, else `info.title` when it is a valid
+C# name (`Pet Store API` is not), else the file name. See [Namespace Resolution](Marker-Files#-namespace-resolution).
 
 ---
 
-## 📁 Step 2: Create the Project Structure
-
-### 🅰️ For Single-Project Setup
+## 📁 Step 2: Create the Projects
 
 ```bash
-# Create solution and project
 dotnet new sln -n PetStore
-dotnet new web -n PetStore.Api
-dotnet sln add PetStore.Api
-
-# Add the source generator package
-cd PetStore.Api
-dotnet add package Atc.Rest.Api.SourceGenerator
-```
-
-### 🅱️ For Multi-Project Setup
-
-```bash
-# Create solution
-dotnet new sln -n PetStore
-
-# Create projects
 dotnet new web -n PetStore.Api
 dotnet new classlib -n PetStore.Api.Contracts
 dotnet new classlib -n PetStore.Api.Domain
+dotnet sln add PetStore.Api PetStore.Api.Contracts PetStore.Api.Domain
 
-# Add to solution
-dotnet sln add PetStore.Api
-dotnet sln add PetStore.Api.Contracts
-dotnet sln add PetStore.Api.Domain
-
-# Add project references
-dotnet add PetStore.Api reference PetStore.Api.Contracts
-dotnet add PetStore.Api reference PetStore.Api.Domain
+dotnet add PetStore.Api reference PetStore.Api.Contracts PetStore.Api.Domain
 dotnet add PetStore.Api.Domain reference PetStore.Api.Contracts
 
-# Add the source generator to Contracts and Domain projects
+# The generator, in the two projects it generates for
 dotnet add PetStore.Api.Contracts package Atc.Rest.Api.SourceGenerator
 dotnet add PetStore.Api.Domain package Atc.Rest.Api.SourceGenerator
+
+# The server runtime: validation filter, global error handler, ProblemDetails
+dotnet add PetStore.Api.Contracts package Atc.Rest.MinimalApi
+
+# The OpenAPI document and an API browser for the host
+dotnet add PetStore.Api package Microsoft.AspNetCore.OpenApi
+dotnet add PetStore.Api package Scalar.AspNetCore
+
+# classlib creates Class1.cs - not needed
+rm PetStore.Api.Contracts/Class1.cs PetStore.Api.Domain/Class1.cs
 ```
 
 ---
 
 ## ⚙️ Step 3: Configure the Projects
 
-### 📦 Configure Contracts Project
+### 📦 Contracts
 
-Edit `PetStore.Api.Contracts.csproj`:
+`PetStore.Api.Contracts/PetStore.Api.Contracts.csproj` - a class library that uses ASP.NET Core types:
 
 ```xml
-<Project Sdk="Microsoft.NET.Sdk.Web">
+<Project Sdk="Microsoft.NET.Sdk">
+
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <!-- Make generated code visible for debugging -->
-    <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Atc.Rest.Api.SourceGenerator" Version="*">
-      <PrivateAssets>all</PrivateAssets>
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-    </PackageReference>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 
-  <!-- Tell the generator where to find the OpenAPI spec and config -->
+  <ItemGroup>
+    <!-- versions as dotnet add package wrote them -->
+    <PackageReference Include="Atc.Rest.Api.SourceGenerator" Version="3.0.0" PrivateAssets="all" />
+    <PackageReference Include="Atc.Rest.MinimalApi" Version="3.1.0" />
+  </ItemGroup>
+
+  <!-- What the generator reads: the specification and the marker file -->
   <ItemGroup>
     <AdditionalFiles Include="..\PetStore.yaml" />
     <AdditionalFiles Include=".atc-rest-api-server" />
   </ItemGroup>
+
 </Project>
 ```
 
-Create the marker file `.atc-rest-api-server` in the Contracts project:
+`PetStore.Api.Contracts/.atc-rest-api-server`:
 
 ```json
 {
-  "generate": true,
-  "validateSpecificationStrategy": "Standard",
-  "includeDeprecated": false
+  "$schema": "https://raw.githubusercontent.com/atc-net/atc-rest-api-source-generator/main/schemas/atc-rest-api-server.schema.json",
+  "validateSpecificationStrategy": "Standard"
 }
 ```
 
-### 🏢 Configure Domain Project
+### 🏢 Domain
 
-Edit `PetStore.Api.Domain.csproj`:
+`PetStore.Api.Domain/PetStore.Api.Domain.csproj`:
 
 ```xml
 <Project Sdk="Microsoft.NET.Sdk">
+
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\PetStore.Api.Contracts\PetStore.Api.Contracts.csproj" />
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Atc.Rest.Api.SourceGenerator" Version="*">
-      <PrivateAssets>all</PrivateAssets>
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-    </PackageReference>
+    <PackageReference Include="Atc.Rest.Api.SourceGenerator" Version="3.0.0" PrivateAssets="all" />
   </ItemGroup>
 
   <ItemGroup>
     <AdditionalFiles Include="..\PetStore.yaml" />
     <AdditionalFiles Include=".atc-rest-api-server-handlers" />
   </ItemGroup>
+
 </Project>
 ```
 
-Create the marker file `.atc-rest-api-server-handlers` in the Domain project:
+`PetStore.Api.Domain/.atc-rest-api-server-handlers`:
 
 ```json
 {
-  "generate": true,
+  "$schema": "https://raw.githubusercontent.com/atc-net/atc-rest-api-source-generator/main/schemas/atc-rest-api-server-handlers.schema.json",
+  "validateSpecificationStrategy": "Standard",
   "generateHandlersOutput": "Handlers",
-  "subFolderStrategy": "FirstPathSegment",
-  "stubImplementation": "throw-not-implemented"
+  "subFolderStrategy": "FirstPathSegment"
 }
 ```
 
+> 💡 **`validateSpecificationStrategy`** decides how strictly the specification is checked on every build. Each
+> finding is an `ATC_API_*` diagnostic in the build output, with a link to its fix in [[Analyzer Rules]]. An
+> **error** stops generation; a **warning** does not.
+>
+> | Strategy | What is checked |
+> |---|---|
+> | `None` | Only what the generated code needs to compile (e.g. path parameters that match the path) |
+> | `Standard` | Plus the parser's errors and the rules for the features you use (security, rate limits, streaming) |
+> | `Strict` (the default) | Plus naming, a `title` on schemas, 400/404 responses where they belong, and the other style rules |
+>
+> `Standard` keeps a first API quiet; switch to `Strict` (or remove the setting) when the API is meant to last.
+
 ---
 
-## 🔨 Step 4: Build and See Generated Code
+## 🔨 Step 4: Build
 
 ```bash
 dotnet build
 ```
 
-After building, you'll see generated files in:
+The build does two kinds of work:
 
-- `obj/Generated/Atc.Rest.Api.SourceGenerator/` (when `EmitCompilerGeneratedFiles` is true)
-
-### 📄 What Gets Generated
-
-The source generator creates these files for you:
-
-| File                                | Description                                         |
-|-------------------------------------|-----------------------------------------------------|
-| `PetStore.Pets.Models.g.cs`         | 📦 C# record types (`Pet`)                          |
-| `PetStore.Pets.Parameters.g.cs`     | 📥 Parameter DTOs with `[FromQuery]`, `[FromRoute]` |
-| `PetStore.Pets.Results.g.cs`        | 📤 Result classes with factory methods              |
-| `PetStore.Pets.Handlers.g.cs`       | 🎯 Handler interfaces (`IListPetsHandler`, etc.)    |
-| `PetStore.Pets.Endpoints.g.cs`      | 🛣️ Minimal API endpoint registrations               |
-| `PetStore.DependencyInjection.g.cs` | 💉 DI extension methods                             |
+1. **Generated code, in memory** (Contracts): the `Pet` record, `ListPetsParameters`, `ListPetsResult`,
+   `IListPetsHandler` and the other interfaces, the endpoints, and the `AddPetStoreApi()` / `MapPetStoreApi()`
+   extensions. These are not files in your project; they are part of the compilation, regenerated on every build.
+   To look at them, set `<EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>` in the csproj: they are
+   written under `obj/Debug/net10.0/generated/Atc.Rest.Api.SourceGenerator/`.
+2. **Files written into your Domain project, once**: a stub for every handler
+   (`Handlers/Pets/ListPetsHandler.cs`, `CreatePetHandler.cs`, `GetPetByIdHandler.cs`) and a `GlobalUsings.cs`.
+   A stub is written only when the handler does not exist yet - your code is never overwritten - and when you change
+   an operation in the YAML, the build updates the method signature of the handler you wrote. Stubs are not written
+   on a CI server. See [When the Scaffolds Are Written](Marker-Files#-when-the-scaffolds-are-written).
 
 ---
 
-## 🎯 Step 5: Implement Your Handlers
+## 🎯 Step 5: Implement the Handlers
 
-Create `Handlers/Pets/ListPetsHandler.cs` in the Domain project:
+A store first - `PetStore.Api.Domain/PetRepository.cs`:
 
 ```csharp
-using PetStore.Generated.Pets.Handlers;
-using PetStore.Generated.Pets.Parameters;
-using PetStore.Generated.Pets.Results;
-using PetStore.Generated.Pets.Models;
+using PetStore.Generated.Models;
 
+namespace PetStore.Api.Domain;
+
+public sealed class PetRepository
+{
+    private readonly List<Pet> pets = [new Pet(1, "Fluffy", "cat"), new Pet(2, "Buddy", "dog")];
+
+    public List<Pet> GetAll(int? limit)
+        => [.. pets.Take(limit ?? int.MaxValue)];
+
+    public Pet? GetById(long id)
+        => pets.Find(p => p.Id == id);
+
+    public Pet Add(Pet pet)
+    {
+        pets.Add(pet);
+        return pet;
+    }
+}
+```
+
+Then open the stubs the build wrote and replace the `throw`. `Handlers/Pets/ListPetsHandler.cs`:
+
+```csharp
 namespace PetStore.Api.Domain.Handlers.Pets;
 
-public sealed class ListPetsHandler : IListPetsHandler
+public sealed class ListPetsHandler(PetRepository repository) : IListPetsHandler
 {
-    // Inject your dependencies
-    private readonly IPetRepository repository;
-
-    public ListPetsHandler(IPetRepository repository)
-    {
-        this.repository = repository;
-    }
-
-    public async Task<ListPetsResult> ExecuteAsync(
+    public Task<ListPetsResult> ExecuteAsync(
         ListPetsParameters parameters,
         CancellationToken cancellationToken = default)
-    {
-        // Your business logic here
-        var pets = await repository.GetAllAsync(parameters.Limit, cancellationToken);
-
-        // Return using the generated result factory
-        return ListPetsResult.Ok(pets);
-    }
+        => Task.FromResult(ListPetsResult.Ok(repository.GetAll(parameters.Limit)));
 }
 ```
 
-Create `Handlers/Pets/GetPetByIdHandler.cs`:
+`Handlers/Pets/GetPetByIdHandler.cs`:
 
 ```csharp
-public sealed class GetPetByIdHandler : IGetPetByIdHandler
+namespace PetStore.Api.Domain.Handlers.Pets;
+
+public sealed class GetPetByIdHandler(PetRepository repository) : IGetPetByIdHandler
 {
-    private readonly IPetRepository repository;
-
-    public GetPetByIdHandler(IPetRepository repository)
-    {
-        this.repository = repository;
-    }
-
-    public async Task<GetPetByIdResult> ExecuteAsync(
+    public Task<GetPetByIdResult> ExecuteAsync(
         GetPetByIdParameters parameters,
         CancellationToken cancellationToken = default)
-    {
-        var pet = await repository.GetByIdAsync(parameters.PetId, cancellationToken);
-
-        if (pet is null)
-        {
-            return GetPetByIdResult.NotFound();  // ❌ Returns 404
-        }
-
-        return GetPetByIdResult.Ok(pet);         // ✅ Returns 200 with pet
-    }
+        => Task.FromResult(repository.GetById(parameters.PetId) is { } pet
+            ? GetPetByIdResult.Ok(pet)        // 200 with the pet
+            : GetPetByIdResult.NotFound());   // 404 - declared in the YAML, so the factory exists
 }
 ```
+
+`Handlers/Pets/CreatePetHandler.cs` - the body is the parameters' `Request`:
+
+```csharp
+namespace PetStore.Api.Domain.Handlers.Pets;
+
+public sealed class CreatePetHandler(PetRepository repository) : ICreatePetHandler
+{
+    public Task<CreatePetResult> ExecuteAsync(
+        CreatePetParameters parameters,
+        CancellationToken cancellationToken = default)
+        => Task.FromResult(CreatePetResult.Created(repository.Add(parameters.Request)));
+}
+```
+
+> 💡 **The responses are the specification's.** `GetPetByIdResult` has `Ok` and `NotFound` because the YAML declares
+> 200 and 404; `GetPetByIdResult.Conflict()` does not compile. The generated `GlobalUsings.cs` brings in the
+> handlers, parameters and results namespaces; a file that uses a model (`Pet`) adds `using PetStore.Generated.Models;`.
 
 ---
 
-## 🔌 Step 6: Wire Up Program.cs
+## 🔌 Step 6: Program.cs
 
-Edit `PetStore.Api/Program.cs`:
+`PetStore.Api/Program.cs`:
 
 ```csharp
+using PetStore;                          // AddApiHandlersFromDomain() - generated in the Domain project
 using PetStore.Api.Domain;
-using PetStore.Generated;
+using PetStore.Generated.Extensions;     // AddPetStoreApi() / MapPetStoreApi() - generated in Contracts
+using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add OpenAPI/Swagger support
 builder.Services.AddOpenApi();
-
-// RFC 9457 ProblemDetails for every error (Atc.Rest.MinimalApi's AddPetStoreApi() does this for you)
-builder.Services.AddProblemDetails();
-
-// Register all handler implementations from Domain project
-builder.Services.AddApiHandlersFromDomain();
-
-// Register your own services
-builder.Services.AddSingleton<IPetRepository, InMemoryPetRepository>();
+builder.Services.AddPetStoreApi();            // ProblemDetails, validation, the generated services
+builder.Services.AddApiHandlersFromDomain();  // every handler of the Domain project
+builder.Services.AddSingleton<PetRepository>();
 
 var app = builder.Build();
 
-// Outside Development an unhandled exception is a 500 ProblemDetails, not an empty 500 (Development keeps the developer exception page)
-if (!app.Environment.IsDevelopment())
-{
-    app.UseExceptionHandler();
-}
-
-// A ProblemDetails body for error responses that have none (first in the pipeline)
-app.UseStatusCodePages();
-
-// Enable Swagger UI for development
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
-    app.UseSwaggerUI(options => options.SwaggerEndpoint("/openapi/v1.json", "PetStore API"));
+    app.MapScalarApiReference();              // an API browser at /scalar/v1
 }
 
-// Map all generated endpoints with single call
-app.MapEndpoints();
+app.MapPetStoreApi();                         // status-code pages, global error handler, every endpoint
 
 app.Run();
 ```
 
+`AddPetStoreApi()` and `MapPetStoreApi()` are generated from the specification's name; with `Atc.Rest.MinimalApi`
+referenced they also add the validation filter (a `limit` of 500 is a 400 before your handler runs) and the global
+error handler. [[Working with Error Responses]] shows how to own the pipeline yourself instead.
+
 ---
 
-## ▶️ Step 7: Run Your API
+## ▶️ Step 7: Run It
 
 ```bash
-cd PetStore.Api
-dotnet run
+dotnet run --project PetStore.Api
 ```
 
-Visit:
+Open the URL the console prints (`Now listening on: http://localhost:5xxx`) followed by `/scalar/v1` to browse and
+call the API, or `/pets` for the list. Try `/pets?limit=500` to see the validation, and `/pets/99` for a 404 - both
+answer with an RFC 9457 ProblemDetails body.
 
-- 📖 `https://localhost:5001/swagger` - Swagger UI
-- 🐾 `https://localhost:5001/pets` - List pets endpoint
+---
+
+## 📞 Step 8: Call It from C#
+
+```bash
+dotnet new console -n PetStore.ClientApp
+dotnet sln add PetStore.ClientApp
+dotnet add PetStore.ClientApp package Atc.Rest.Api.SourceGenerator
+dotnet add PetStore.ClientApp package Microsoft.Extensions.Http
+```
+
+In `PetStore.ClientApp.csproj` add the specification and the marker:
+
+```xml
+<ItemGroup>
+  <AdditionalFiles Include="..\PetStore.yaml" />
+  <AdditionalFiles Include=".atc-rest-api-client" />
+</ItemGroup>
+```
+
+`PetStore.ClientApp/.atc-rest-api-client`:
+
+```json
+{
+  "$schema": "https://raw.githubusercontent.com/atc-net/atc-rest-api-source-generator/main/schemas/atc-rest-api-client.schema.json",
+  "validateSpecificationStrategy": "Standard",
+  "generationMode": "TypedClient"
+}
+```
+
+`Program.cs` - use the port the API printed in step 7:
+
+```csharp
+using Microsoft.Extensions.DependencyInjection;
+using PetStore.Generated;
+
+var services = new ServiceCollection();
+services.AddPetStoreClient(http => http.BaseAddress = new Uri("http://localhost:5046"));
+using var provider = services.BuildServiceProvider();
+
+var client = provider.GetRequiredService<IPetStoreClient>();
+
+var pets = await client.ListPetsAsync(new ListPetsParameters(Limit: 10));
+foreach (var pet in pets)
+{
+    Console.WriteLine($"{pet.Id}: {pet.Name}");
+}
+
+try
+{
+    await client.GetPetByIdAsync(new GetPetByIdParameters(PetId: 99));
+}
+catch (ApiException ex)
+{
+    Console.WriteLine($"{(int)ex.StatusCode!}: {ex.Message}");   // 404, with the ProblemDetails body in ex.Content
+}
+```
+
+`AddPetStoreClient` and `IPetStoreClient` are generated because the project references `Microsoft.Extensions.Http`.
+More - result styles, the `EndpointPerOperation` mode, retries - in [[Working with CSharp Client]].
+
+---
+
+## 🌐 Step 9: Call It from TypeScript
+
+The TypeScript client is generated by the CLI and committed with your front end:
+
+```bash
+atc-rest-api-gen generate client-typescript -s PetStore.yaml -o ./petstore-web/src/api
+```
+
+```typescript
+import { ApiService } from './api/client/ApiService';
+
+const api = new ApiService('http://localhost:5046');
+
+const result = await api.pets.listPets({ limit: 10 });
+if (result.status === 'ok') {
+  console.log(result.data);   // Pet[], fully typed
+}
+```
+
+A browser app on another origin (e.g. Vite on `http://localhost:5173`) needs CORS on the API:
+
+```csharp
+builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.WithOrigins("http://localhost:5173").AllowAnyHeader().AllowAnyMethod()));
+// ...
+app.UseCors();   // before app.MapPetStoreApi()
+```
+
+More - Axios, React Query and SWR hooks, Zod - in [[Working with TypeScript Client]].
 
 ---
 
 ## 🔧 Troubleshooting
 
-### ❓ Generated files not appearing?
+| Symptom | Cause and fix |
+|---|---|
+| `CS9057` and nothing is generated | The SDK is older than 10.0.401 (`dotnet --version`); update it, and the IDE |
+| Nothing is generated, no error | The YAML or the marker is not an `AdditionalFiles` item, or the marker is not valid JSON (`ATC_API_GEN014` names a misspelled setting) |
+| An `ATC_API_*` error and no generated types | The specification breaks a rule; the message says what to change, [[Analyzer Rules]] has the fix |
+| `Unable to resolve service for type 'IListPetsHandler'` at run time | `AddApiHandlersFromDomain()` is not called, or the Domain project is not referenced by the host |
+| Every route starts with `/v1` | `servers[0].url` in the YAML has a path (`http://example.com/v1`); see `useServersBasePath` in [[Marker Files]] |
+| A handler stub was not written | Stubs are not written on CI, and not when the handler exists; [When the Scaffolds Are Written](Marker-Files#-when-the-scaffolds-are-written) |
+| The `Pet` type is not found in a handler | Add `using PetStore.Generated.Models;` (models are not in the generated global usings) |
 
-1. Ensure marker files are in `AdditionalFiles`:
-
-```xml
-   <AdditionalFiles Include=".atc-rest-api-server" />
-```
-
-1. Check the marker file has valid JSON
-
-2. Enable `EmitCompilerGeneratedFiles` to see generated files:
-
-```xml
-   <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
-```
-
-1. Look in `obj/Generated/` folder after building
-
-### ❓ Build errors about missing types?
-
-1. Ensure project references are correct:
-   - Api -> Contracts
-   - Api -> Domain
-   - Domain -> Contracts
-
-2. The Contracts project needs `Microsoft.NET.Sdk.Web` SDK for ASP.NET Core types
-
-### ❓ Handler not found at runtime?
-
-1. Ensure `AddApiHandlersFromDomain()` is called in Program.cs
-2. Check your handler implements the interface correctly
-3. Verify handler class is `public` and not `abstract`
+More in [[FAQ and Troubleshooting]].
 
 ---
 
 ## ➡️ Next Steps
 
-- 📝 [[Working with OpenAPI]] - Learn YAML patterns and what gets generated
+- 📝 [[Working with OpenAPI]] - the patterns and what each generates
 - ✅ [[Working with Validations]] - DataAnnotations and FluentValidation
-- 🔢 [[Working with Versioning]] - Configure API versioning
-- 🎪 [[Showcase Demo]] - Run the comprehensive demo with Blazor UI
-- 🗺️ [[Roadmap]] - See what features are planned
-
----
-
-## 📋 Quick Reference
-
-## 🏷️ [Marker Files](https://github.com/atc-net/atc-rest-api-source-generator/wiki/Marker-Files)
-
-| File                                                                                                                                        | Purpose                                   |
-|---------------------------------------------------------------------------------------------------------------------------------------------|-------------------------------------------|
-| [`.atc-rest-api-server`](https://github.com/atc-net/atc-rest-api-source-generator/wiki/Marker-Files#️-server-contracts-atc-rest-api-server)                    | Server code (models, endpoints, handlers) |
-| [`.atc-rest-api-server-handlers`](https://github.com/atc-net/atc-rest-api-source-generator/wiki/Marker-Files#️-server-handlers-atc-rest-api-server-handlers)  | Handler implementation scaffolds          |
-| [`.atc-rest-api-client`](https://github.com/atc-net/atc-rest-api-source-generator/wiki/Marker-Files#-client-contracts-atc-rest-api-client)                    | HTTP client generation                    |
-
-> 💡 **Tip**: You can customize project names and namespaces using options in marker files. See [[Marker Files]] for complete configuration reference.
-
-### 💉 Generated Extensions
-
-| Extension Method             | Purpose                                                 |
-|------------------------------|---------------------------------------------------------|
-| `AddApiHandlersFromDomain()` | Register all handler implementations                    |
-| `MapEndpoints()`             | Map all generated endpoints                             |
-| `AddPetStoreEndpoints()`     | Register client endpoint DI (EndpointPerOperation mode) |
+- 🚨 [[Working with Error Responses]] - the error contract between server and clients
+- 🔐 [[Working with Security]] - authentication and authorization from the specification
+- 🎪 [[Showcase Demo]] - every feature in one solution, with Blazor and React front ends

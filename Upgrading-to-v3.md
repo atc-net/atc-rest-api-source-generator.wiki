@@ -1,7 +1,7 @@
 # ⬆️ Upgrading to v3
 
-> **Who needs to read this:** everyone whose API or clients handle **error responses**, **file downloads or
-> uploads**, or **XML**, or who uses **`x-retry-*`** - v3 is the release that makes every error an
+> **Who needs to read this:** everyone upgrading from 2.x - in particular APIs and clients that handle **error
+> responses**, **file downloads or uploads**, or **XML**, or that use **`x-retry-*`** - v3 is the release that makes every error an
 > [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) ProblemDetails, and that reads every body by its declared media
 > type.
 >
@@ -13,6 +13,53 @@
 > [files and XML](#-files-and-xml) and [what Atc.Rest.MinimalApi 3.0 changes](#-atcrestminimalapi-30).
 >
 > The full contract is on [[Working with Error Responses]].
+
+---
+
+## 📋 Summary for leads
+
+| | |
+|---|---|
+| **Who is affected** | Nearly every API: v3 changes the error responses of every server, and the generated code of every client |
+| **Effort** | Per service: update three packages, build, fix what the compiler reports (mostly error factories and nullable reads), regenerate the TypeScript clients. The work grows with the handlers that built v2's error shapes by hand and the consumers that parse them |
+| **Your API's consumers see** | Error bodies become RFC 9457 ProblemDetails (`application/problem+json`, the message in `detail`); `format: date` values are `yyyy-MM-dd`; validation errors name fields as they are sent. Tell them before you deploy |
+| **Rollout** | Upgrade a server and its clients together. Where that is not possible: `"readEnumMemberNames": true` for enums during the rollout, and the [restore switches](#restoring-v2-behavior-where-you-need-it) for the error handling |
+| **Prerequisites** | .NET SDK 10.0.401+, `Atc.Rest.MinimalApi` 3.1+, `Atc.Rest.Client` 2.7+ |
+| **The steps** | The [checklist](#-checklist) at the end of this page |
+
+## ⚡ Breaking changes at a glance
+
+**Compile breaks** - the build tells you where:
+
+| Area | v2 | v3 |
+|---|---|---|
+| Build | any .NET 10 SDK | SDK 10.0.401+ (`CS9057` otherwise) |
+| Error factories | `NotFound("text")` | the declared model, or a ProblemDetails when none is declared ([source breaks](#source-breaks)) |
+| Optional model properties | non-nullable with a default | nullable (`?`) - [C# models](#-c-models-server-and-client) |
+| `format: date` | `DateTimeOffset` | `DateOnly` |
+| Client enums | C# `enum` | extensible enum struct - [[Working with Extensible Enums]] |
+| File downloads in clients | `byte[]` / `BinaryEndpointResponse` | `DownloadedFile` - [files and XML](#-files-and-xml) |
+| TypeScript results | v2 arms | new arms (`clientError`, ...) - [TypeScript client](#-typescript-client) |
+| `type: number, format: decimal` | `double` | `decimal` |
+| A `oneOf`/`anyOf` without `discriminator` whose variants share a property that is no discriminator (a `color` on every shape) | dispatched on that property; the variants derived from the base type | told apart by their properties: a wrapper type (`new Shape(circle)`), the variants no longer derive from it - see [Auto-Detected Discriminator](Working-with-OpenAPI#auto-detected-discriminator) |
+| A TypedClient that uploads a file (or uses the Result style) in a project without `Atc.Rest.Client` | compile errors in generated code | `ATC_API_DEP014` names the package; a TypedClient without files needs no `Atc.Rest.Client` at all |
+| An OpenAPI 2.0 document under `Standard` / `None` | generated from, untested | `ATC_API_VAL002`, nothing generated |
+
+**Silent changes** - nothing fails to compile, the behaviour or the wire changes:
+
+| Area | v2 | v3 |
+|---|---|---|
+| Error bodies on the wire | a JSON string, the argument's JSON, or empty | ProblemDetails for every error ([the table](#-what-changed-in-one-table)) |
+| `403` | an authentication challenge | a plain 403 ProblemDetails |
+| `format: date` on the wire | a date-time | `yyyy-MM-dd` |
+| `format: uri` | relative text accepted | an absolute URI, else 400 (use `uri-reference` for relative) |
+| Enum values in a JSON body | the C# member name | the value from the specification, in any casing |
+| `x-retry-*` | POST/PATCH retried | POST/PATCH retried only with `x-retry-enabled: true` |
+| Multi-part specifications | not validated | validated like one file; new diagnostics can appear |
+| An unreadable marker file | a warning, generated from defaults | an error, nothing generated |
+| A property that is `required` and nullable | `[Required]`: an explicit `null` was a 400 | must be present, `null` accepted (`[JsonRequired]`) |
+| An unknown value of an auto-detected discriminator | read as the first variant | a `JsonException` (a 400 on the server) |
+| The validation message of a one-sided `minimum` / `maximum` | "must be between -9.22E+18 and 100" | "must be at most 100" ("at least", "less than", "greater than") |
 
 ---
 

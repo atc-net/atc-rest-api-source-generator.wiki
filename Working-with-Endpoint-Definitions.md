@@ -169,16 +169,20 @@ When enabled, endpoint definitions include `.AddEndpointFilter<ValidationFilter<
 ```csharp
 var builder = WebApplication.CreateBuilder(args);
 
-// Register handlers from Domain project
-builder.Services.AddApiHandlersFromDomain();
+builder.Services.AddPetStoreApi();             // ProblemDetails, JSON options, policies
+builder.Services.AddApiHandlersFromDomain();   // handlers from the Domain project
 
 var app = builder.Build();
 
-// Map all generated endpoints
-app.MapEndpoints();
+app.MapPetStoreApi();                          // the middleware the endpoints rely on, then every endpoint
 
 app.Run();
 ```
+
+`Map{Api}Api()` calls `MapEndpoints()` after the middleware the generated endpoints rely on (status code pages, the
+error handler, authentication, the rate limiter, the output cache). Call `MapEndpoints()` - or one
+`Map{Segment}Endpoints()` - yourself only in a host that builds that pipeline itself; the list is on
+[Host wiring](Working-with-Error-Responses#host-wiring-addproblemdetails--usestatuscodepages).
 
 ### Polymorphic Endpoint Collection
 

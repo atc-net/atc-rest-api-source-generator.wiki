@@ -41,7 +41,7 @@ public class ListPetsHandlerTests
         // Arrange
         var mockRepo = Substitute.For<IPetRepository>();
         mockRepo.GetAllAsync(10, Arg.Any<CancellationToken>())
-            .Returns(new List<Pet> { new("Buddy", "Dog") });
+            .Returns(new List<Pet> { new(1, "Buddy", "dog") });
 
         var handler = new ListPetsHandler(mockRepo);
         var parameters = new ListPetsParameters(Limit: 10);
@@ -49,8 +49,8 @@ public class ListPetsHandlerTests
         // Act
         var result = await handler.ExecuteAsync(parameters, CancellationToken.None);
 
-        // Assert
-        result.StatusCode.Should().Be(200);
+        // Assert: the result wraps the ASP.NET Core IResult the endpoint writes
+        Assert.Equal(200, ((IStatusCodeHttpResult)result.Result).StatusCode);
     }
 }
 ```
@@ -58,7 +58,9 @@ public class ListPetsHandlerTests
 ### Tips
 
 - Test the **handler directly** — not through HTTP. The handler is a plain class with no HTTP dependencies.
-- Use `NSubstitute` or `Moq` for mocking dependencies (repositories, services).
+- Use `NSubstitute` or `Moq` for mocking dependencies (repositories, services); the example uses xUnit and NSubstitute.
+- A result's `Result` property is the ASP.NET Core `IResult` the endpoint writes (`Ok<T>`, `NotFound<ProblemDetails>`, ...);
+  `((IStatusCodeHttpResult)result.Result).StatusCode` gives the status.
 - The generated `*Parameters` records are simple to construct — just use the constructor.
 - The generated `*Result` types have static factory methods (`Ok()`, `NotFound()`, `BadRequest()`) for assertions.
 
@@ -70,14 +72,16 @@ The generator auto-discovers [FluentValidation](https://docs.fluentvalidation.ne
 
 ### Step 1: Create a Validator
 
-Create a validator class in your project that validates a generated parameter type:
+Create a validator in the Domain project (the one with the `.atc-rest-api-server-handlers` marker) for a generated
+model - here the `Pet` a `createPet` request carries as its body:
 
 ```csharp
 using FluentValidation;
+using PetStore.Generated.Models;
 
-public class CreatePetParametersValidator : AbstractValidator<CreatePetParameters>
+public sealed class PetValidator : AbstractValidator<Pet>
 {
-    public CreatePetParametersValidator()
+    public PetValidator()
     {
         RuleFor(x => x.Name)
             .NotEmpty()
@@ -96,26 +100,33 @@ public class CreatePetParametersValidator : AbstractValidator<CreatePetParameter
 dotnet add package FluentValidation.DependencyInjectionExtensions
 ```
 
-### Step 3: It's Automatic
+### Step 3: Register Them - One Generated Call
 
-The generator scans your assembly for validators and generates `ServiceCollectionExtensions` that registers them:
+The generator finds the validators and generates `AddApiValidatorsFromDomain()`, which registers each:
 
 ```csharp
-// Generated automatically
-services.AddSingleton<IValidator<CreatePetParameters>, CreatePetParametersValidator>();
+// Generated (ApiValidatorDependencyRegistration.g.cs)
+services.AddSingleton<IValidator<Pet>, PetValidator>();
+```
+
+Call it in `Program.cs`, next to the handlers:
+
+```csharp
+builder.Services.AddApiHandlersFromDomain();
+builder.Services.AddApiValidatorsFromDomain();
 ```
 
 ### How Discovery Works
 
 - The **Domain Generator** (`ApiServerDomainGenerator`) scans your assembly at compile time
-- It finds all types implementing `IValidator<T>` where `T` matches a generated parameter type
-- Registration code is generated in `ServiceCollectionExtensions.g.cs`
+- It finds every class in the Domain project that derives from FluentValidation's `AbstractValidator<T>`
+- Registration code is generated in `ApiValidatorDependencyRegistration.g.cs`, as `AddApiValidatorsFrom{Project}()`
 
 ### Tips
 
 - Name validators with the `Validator` suffix by convention (e.g., `CreatePetParametersValidator`)
 - Validators are registered as **singletons** — don't inject scoped services into them
-- The generated endpoints automatically apply validation before calling your handler
+- The validators run before your handler when the server uses `Atc.Rest.MinimalApi`'s ValidationFilter (`AddPetStoreApi()` / `MapPetStoreApi()` with the package referenced); without it nothing calls them - see [[Working with Validations]]
 
 ---
 

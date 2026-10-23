@@ -6,15 +6,15 @@ This document provides a comprehensive view of feature status, planned features,
 
 ## 🎯 Project Vision
 
-To provide a **production-ready, enterprise-grade** Roslyn source generator that automatically generates high-quality REST API server and client code from OpenAPI specifications, with full Native AOT support and minimal runtime overhead.
+To provide a **production-ready, enterprise-grade** Roslyn source generator that automatically generates high-quality REST API server and client code from OpenAPI specifications, with minimal runtime overhead - Native AOT-ready clients today, and Native AOT servers in 4.0.
 
 **🌟 Core Principles:**
 
-1. ⚡ **Zero-configuration** - Works out of the box with sensible defaults
+1. ⚡ **Minimal configuration** - a marker file and sensible defaults
 2. 🔒 **Contract-enforced results** - Handlers can only return responses defined in OpenAPI
 3. 🛡️ **Type safety** - Compile-time validation of API contracts
 4. 🚀 **Minimal API** - Modern ASP.NET Core patterns (not MVC Controllers)
-5. 📦 **Native AOT** - Full compatibility with ahead-of-time compilation
+5. 📦 **Native AOT** - the C# clients today; the server is planned for 4.0 (`ATC_API_AOT001` until then)
 
 ---
 
@@ -257,7 +257,7 @@ To provide a **production-ready, enterprise-grade** Roslyn source generator that
 | Version-migration rules (VER001-004)       | ✅ Done |
 | Webhook rules (WBH001-003)                 | ✅ Done |
 
-**📋 Total: 150 rule ids across 17 categories** (the ranges have gaps where a rule was retired; every id is listed on [[Analyzer Rules]])
+**📋 Total: 167 rule ids across 19 categories** (the ranges have gaps where a rule was retired; every id is listed on [[Analyzer Rules]])
 
 ---
 
@@ -272,11 +272,11 @@ To provide a **production-ready, enterprise-grade** Roslyn source generator that
 
 **⚠️ OpenAPI 3.1 specific features not yet supported:**
 
-- JSON Schema 2020-12 keywords the generators do not read: `$dynamicRef` is an error (`ATC_API_SCH027`), `unevaluatedProperties` is reported (`ATC_API_SCH017`)
+- JSON Schema 2020-12 keywords the generators do not read: `$dynamicRef` is an error (`ATC_API_SCH027`), `unevaluatedProperties` is a warning and not enforced (`ATC_API_SCH017`)
 
 A `$ref` with siblings is supported for what a property says about itself: its `description`, `deprecated` and `default` are the referencing property's own (`ATC_API_SCH015` names them); other siblings are not read.
 
-OpenAPI 3.1 `webhooks:` root element and operation-level `callbacks:` are supported (the latter emits typed TypeScript payload aliases under `webhooks/Webhooks.ts`).
+OpenAPI 3.1 `webhooks:` are supported on every side (the receiving endpoints, handlers and results). Operation-level `callbacks:` generate TypeScript payload type aliases only (`webhooks/Webhooks.ts`): no server or C# client code. The rest is on [[Known Limitations]].
 
 **📋 OpenAPI 3.2 feature status:**
 
@@ -384,17 +384,14 @@ public interface IGeneratorPlugin
 
 ---
 
-## 📈 Implementation Statistics
+## 📈 What Is Proven
 
-| Category               | Implemented | Percentage |
-|------------------------|-------------|------------|
-| 🖥️ Server features     | 60/60       | 100%       |
-| 📱 Client features     | 27/27       | 100%       |
-| 🟦 TypeScript client (core + variants + hooks + DX) | 60/60 | 100%       |
-| ✅ Validation rules    | 166/166     | 100%       |
-| 🗄️ Caching features    | 20/20       | 100%       |
-| 📜 OpenAPI 3.0 support | ✅          | every runtime matrix runs on 3.0 |
-| 📜 OpenAPI 3.1 support | ✅          | every runtime matrix has a 3.1 twin; gaps: `$dynamicRef`, `unevaluatedProperties`, `$ref` siblings other than `description` / `deprecated` / `default` (see [OpenAPI Version Support](#-openapi-version-support)) |
+The lists on this page say what is built. What is **proven** is recorded by a real test run in the
+[test-suite report](https://html-preview.github.io/?url=https://github.com/atc-net/atc-rest-api-source-generator/blob/main/docs/test-suite-report.html):
+every generated client called against the generated server per case (error bodies, body media, request binding,
+security and rate limiting, features, enum casing, validation), each runtime matrix on OpenAPI 3.0 and 3.1, 59
+scenario specifications through every generator, the tests behind each of the 167 diagnostics, fuzzing, code
+coverage, the mutation score and the demo apps in a browser. What is not supported is on [[Known Limitations]].
 
 ---
 
@@ -415,11 +412,17 @@ If migrating from [atc-rest-api-generator CLI](https://github.com/atc-net/atc-re
 
 ## 📅 Version History
 
-### 🏷️ Released: 2.1.1
+| Version | Released | Breaking | Upgrade guide |
+|---|---|---|---|
+| 3.0 | 2026 - see the [CHANGELOG](https://github.com/atc-net/atc-rest-api-source-generator/blob/main/CHANGELOG.md) | yes | [[Upgrading to v3]] |
+| 2.1.1 | 2026-09-28 | no | - |
+| 2.1.0 | 2026-09-24 | no | - |
+| 2.0.0 | 2026-09-16 | yes | [[Upgrading to v2]] |
+| 1.x | 2025-12-25 (1.0.0) to 2026-09-10 (1.0.393) | - | from the old CLI: [[Migration Guide]] |
 
-The latest release on nuget.org. The list below is what it ships; the 3.0 items are marked.
+Versions follow Semantic Versioning: breaking changes come in a major version, with an upgrade guide.
 
-### 🏷️ Next: 3.0 (on the `feature/error-body-3.0` branch, on the released `Atc.Rest.MinimalApi` 3.1.0)
+### 🏷️ 3.0 (with `Atc.Rest.MinimalApi` 3.1.0)
 
 Every change and its fix is on [[Upgrading to v3]]. In short: every error response is an RFC 9457 ProblemDetails on
 every side, `format: date` is `DateOnly`, every status below 400 is handled, request binding is proven end to end
@@ -436,7 +439,7 @@ and a test-suite report (`docs/test-suite-report.html`) that shows what every ru
 - ✅ File upload/download support
 - ✅ IAsyncEnumerable streaming
 - ✅ Pagination with allOf
-- ✅ 150 diagnostic rules (see [[Analyzer Rules]])
+- ✅ 167 diagnostic rules (see [[Analyzer Rules]])
 - ✅ Rate Limiting
 - ✅ Resilience & Retry
 - ✅ Security Enhancements

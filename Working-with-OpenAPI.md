@@ -31,9 +31,9 @@ Configure validation in your marker file:
 
 | Mode       | Description                                                 |
 |------------|-------------------------------------------------------------|
-| `None`     | ⏭️ Skip all validation (for legacy/experimental specs)      |
-| `Standard` | 📋 Microsoft.OpenApi parser validation only                 |
-| `Strict`   | 🔒 Standard + 50+ custom ATC rules (naming, security, etc.) |
+| `None`     | ⏭️ Only what the generated code needs: references that resolve, path templates and placeholders, parameters it can bind, types it can write, a document with operations |
+| `Standard` | 📋 `None` + the OpenAPI reader's errors and warnings, and the rules of the features in use (rate limits, retries, streaming, `mutualTLS`, discriminators); a missing `operationId` is a warning |
+| `Strict`   | 🔒 **(Default)** `Standard` + the style and completeness rules: naming, security, schemas, operations, servers, webhooks, and the version-migration rules (`VER`); a missing `operationId` is an error |
 
 > 💡 **Tip**: Start with `Standard` for existing APIs, use `Strict` for new APIs to enforce best practices.
 
@@ -232,15 +232,11 @@ paths:
 **⚙️ Generated Code:**
 
 ```csharp
-// Parameters class with route binding
-public class GetPetByIdParameters
-{
-    [FromRoute(Name = "petId")]
-    [Required]
-    public long PetId { get; set; }
-}
+// Parameters: a record, one property per parameter, bound from where `in` says
+public sealed record GetPetByIdParameters(
+    [property: FromRoute(Name = "petId"), Required, Display(Name = "petId")] long PetId);
 
-// Handler interface
+// Handler interface - you implement it
 public interface IGetPetByIdHandler
 {
     Task<GetPetByIdResult> ExecuteAsync(
@@ -248,21 +244,22 @@ public interface IGetPetByIdHandler
         CancellationToken cancellationToken = default);
 }
 
-// Result class with factory methods and implicit operators
-public class GetPetByIdResult : IResult
+// Result: factory methods for the declared responses only (abridged)
+public sealed class GetPetByIdResult : IResult, INestedHttpResult
 {
-    // Private constructor - prevents arbitrary status codes
-    private GetPetByIdResult(IResult innerResult) { ... }
+    private GetPetByIdResult(IResult innerResult) { ... }   // no other way to make one
 
-    // Factory methods ONLY for responses defined in OpenAPI
+    public IResult Result { get; }                           // the ASP.NET Core result it writes
+
     public static GetPetByIdResult Ok(Pet response) => ...
-    public static GetPetByIdResult NotFound() => ...
+    public static GetPetByIdResult NotFound(string? message = null) => ...   // a ProblemDetails, `detail` = message
 
-    // Implicit operator for clean syntax
     public static implicit operator GetPetByIdResult(Pet response)
         => Ok(response);
 }
 ```
+
+In a test, build the parameters with the constructor: `new GetPetByIdParameters(PetId: 1)`.
 
 ### 📋 Return 200 - List of Items
 
@@ -1508,11 +1505,11 @@ discriminator may stand anywhere in the object. Writing a variant writes its own
 When no variant declares the property, the base gets `[JsonPolymorphic]` / `[JsonDerivedType]` and System.Text.Json
 writes the discriminator itself; `Add…Api()` sets `AllowOutOfOrderMetadataProperties` on the host's JSON options, and
 the typed client on its own, so such a discriminator is read wherever it stands too (a host that only calls
-`MapEndpoints()` sets it itself).
+`MapEndpoints()` sets it itself). Everything `Add…Api()` / `Map…Api()` change in the host is listed in [Host wiring](Working-with-Error-Responses#host-wiring-addproblemdetails--usestatuscodepages).
 
 #### Auto-Detected Discriminator
 
-If you omit the `discriminator` block but all variants share a common `string` property (e.g., `kind`), the generator auto-detects it and uses the same strategy as an explicit discriminator.
+If you omit the `discriminator` block, the generator auto-detects a discriminator when every variant has the same `string` property and either each variant pins it to a value of its own (`const: email`, or `enum: [email]` - that value is the variant's), or the property is named `type`, `kind`, `discriminator` or `$type` (the schema names are the values). A value the converter does not know is a `JsonException`, as with an explicit discriminator. Any other shared property - a `color` on every shape - is data, not a discriminator: the variants are then told apart by their properties ([Union Type](#union-type-no-discriminator) below). A `discriminator` block without `propertyName` (allowed in OpenAPI 3.2) also auto-detects: the block says there is one, so any shared string property qualifies.
 
 **📄 OpenAPI YAML:**
 
@@ -1523,23 +1520,23 @@ components:
       anyOf:
         - $ref: '#/components/schemas/EmailNotification'
         - $ref: '#/components/schemas/SmsNotification'
-    # Both variants have a required "kind" string property → auto-detected
+    # Both variants have a "kind" string property → auto-detected (a discriminator's name)
 ```
 
 **⚙️ Generated Code:**
 
 ```csharp
-[JsonConverter(typeof(NotificationJsonConverter))]   // dispatches on "kind"; the first variant is the fallback
+[JsonConverter(typeof(NotificationJsonConverter))]   // dispatches on "kind"; an unknown value is a JsonException
 public abstract record Notification;
 ```
 
-> 💡 **Tip**: Auto-detection picks the first common required `string` property across all variants. If you want to control which property is used, add an explicit `discriminator` block.
+> 💡 **Tip**: An explicit `discriminator` block is always the clearest: it names the property and, with a `mapping`, its wire values.
 
 > 💡 **Discriminator values**: Without an explicit `discriminator.mapping`, the discriminator value for each variant is the **verbatim schema name** (e.g. `EmailNotification`), following the OpenAPI implicit-mapping convention and System.Text.Json's default. Add a `mapping` block if your API uses different wire values.
 
 #### Union Type (No Discriminator)
 
-When variants have **no common string property** (e.g., structurally different schemas), the generator produces a sealed wrapper record with a `[JsonConverter]` that tries to deserialize each variant in order.
+When no discriminator is declared or detected (see above), the generator produces a sealed wrapper record with a `[JsonConverter]` that picks the variant the body fits.
 
 **📄 OpenAPI YAML:**
 
@@ -1580,7 +1577,10 @@ public sealed record Shape(object Value)
 }
 ```
 
-**⚙️ Generated Code — Converter:**
+**⚙️ Generated Code — Converter (abridged):**
+
+The converter takes the variant the body **fits**: every required member present and no member the variant does
+not have. A body that fits no variant, or more than one, is a `JsonException` - a 400 on the server, never a guess.
 
 ```csharp
 public sealed class ShapeJsonConverter : JsonConverter<Shape>
@@ -1589,44 +1589,41 @@ public sealed class ShapeJsonConverter : JsonConverter<Shape>
     {
         using var document = JsonDocument.ParseValue(ref reader);
         var rawText = document.RootElement.GetRawText();
+        var strict = Strict(options);   // the host's options + RespectRequiredConstructorParameters, UnmappedMemberHandling.Disallow
 
+        Shape? match = null;
+        string? matchedVariant = null;
         JsonException? lastException = null;
 
-        try
+        Circle? circleValue = null;
+        try { circleValue = JsonSerializer.Deserialize(rawText, Info<Circle>(strict)); }
+        catch (JsonException ex) { lastException = ex; }
+
+        if (circleValue is not null)
         {
-            var result = JsonSerializer.Deserialize<Circle>(rawText, options);
-            if (result is not null)
-            {
-                return new Shape(result);
-            }
-        }
-        catch (JsonException ex)
-        {
-            lastException = ex;
+            match = new Shape(circleValue);
+            matchedVariant = "Circle";
         }
 
-        try
+        Square? squareValue = null;
+        try { squareValue = JsonSerializer.Deserialize(rawText, Info<Square>(strict)); }
+        catch (JsonException ex) { lastException = ex; }
+
+        if (squareValue is not null)
         {
-            var result = JsonSerializer.Deserialize<Square>(rawText, options);
-            if (result is not null)
+            if (match is not null)
             {
-                return new Shape(result);
+                throw new JsonException($"Ambiguous {nameof(Shape)}: the body fits {matchedVariant} and Square.");
             }
-        }
-        catch (JsonException ex)
-        {
-            lastException = ex;
+
+            match = new Shape(squareValue);
+            matchedVariant = "Square";
         }
 
-        throw new JsonException(
-            $"Unable to deserialize {nameof(Shape)}: no matching variant found.",
-            lastException);
+        return match ?? throw new JsonException($"Unable to deserialize {nameof(Shape)}: the body fits no variant.", lastException);
     }
 
-    public override void Write(Utf8JsonWriter writer, Shape value, JsonSerializerOptions options)
-    {
-        JsonSerializer.Serialize(writer, value.Value, value.Value.GetType(), options);
-    }
+    // Write: the variant as itself. Info<T>: the JsonTypeInfo the options resolve (no reflection; trim- and AOT-safe)
 }
 ```
 
@@ -1833,9 +1830,12 @@ User:
 
 ```csharp
 public sealed record User(
-    [property: Required] string Name,
-    [property: Required] string? Bio);   // required (has [Required]) but nullable (string?)
+    [property: Required, Display(Name = "name")] string Name,
+    [property: global::System.Text.Json.Serialization.JsonRequired, Display(Name = "bio")] string? Bio);   // must be in the JSON, null allowed
 ```
+
+`[Required]` would also reject an explicit `null`, so a required, nullable property gets `[JsonRequired]` (the key
+must be present) instead. The full table: [[Working with Nullability]].
 
 | Combination | C# Type | Behavior |
 |------------|---------|----------|
@@ -2072,27 +2072,29 @@ return GetPetByIdResult.Unauthorized();
 
 ### 📋 Standard Mode
 
-- Microsoft.OpenApi parser validation
-- Schema reference validation
-- Required field presence
+- What `None` checks (references that resolve, path templates, bindable parameters, writable types)
+- The OpenAPI reader's errors (`ATC_API_VAL001`) and warnings (`ATC_API_VAL003`)
+- The rules of the features in use: rate limits, retries, streaming, discriminators, `mutualTLS`
+- A missing `operationId` is a warning (a name is made from the method and path)
 
-### 🔒 Strict Mode
+### 🔒 Strict Mode (the default)
 
-Everything in Standard, plus:
+Everything in Standard, plus the style and completeness rules - for example:
 
-**📌 Title Requirements** - All schemas must have a `title`:
+**📌 Titles** - a schema without a `title` is a **warning** (`ATC_API_SCH001` for arrays, `ATC_API_SCH003` for
+objects); generation goes on:
 
 ```yaml
-# ❌ Invalid in Strict mode - missing title
+# ⚠️ Strict warns - missing title
 Pet:
   type: object
   properties:
     id:
       type: integer
 
-# ✅ Valid in Strict mode
+# ✅ No warning
 Pet:
-  title: Pet                    # Required!
+  title: Pet
   type: object
   properties:
     id:
@@ -2123,13 +2125,13 @@ The generator supports custom `x-*` OpenAPI extensions for fine-grained control:
 | `x-return-stream` | Operation | `boolean` | A file download that the C# clients return as an open stream instead of bytes (see [Working with Files](Working-with-Files)) |
 | `x-retry-*` | Document, Path, Operation | various | Configures retry/resilience policies (see [Working with Resilience](Working-with-Resilience)) |
 | `x-ratelimit-*` | Document, Path, Operation | various | Configures rate limiting policies (see [Working with Rate Limiting](Working-with-Rate-Limiting)) |
-| `x-cache-*` | Path | various | Configures caching policies (see [Working with Caching](Working-with-Caching)); `x-cache-shared: true` caches an answer that is the same for every caller also for a signed-in caller |
+| `x-cache-*` | Document, path, operation | various | Configures caching policies (see [Working with Caching](Working-with-Caching)); `x-cache-shared: true` caches an answer that is the same for every caller also for a signed-in caller |
 | `x-authentication-required`, `x-authentication-schemes`, `x-authorize-roles` | Document, Path, Operation | `boolean`, `string[]`, `string[]` | Authorization beside the standard `security` requirements (see [Working with Security](Working-with-Security)) |
 | `x-authentication-scheme` | securityScheme | `string` | The registered ASP.NET Core scheme name a securityScheme maps to (see [Working with Security](Working-with-Security)) |
 | `x-atc-suppress` | Document, Path, Operation, Schema | string[] | Rules about the specification switched off there, e.g. `[ATC_API_OPR003]` - an error is not (see [Suppressing Rules](Analyzer-Rules#-suppressing-rules)) |
 | `x-signalr-hubs` | Document | object | The SignalR hubs beside the HTTP operations: their path, events and methods with their payloads. The server gets the hub contract, the C# and TypeScript clients typed hub clients (see [Working with SignalR Hubs](Working-with-SignalR-Hubs)) |
 
-> ℹ️ **Every other `x-` extension is ignored**, without a diagnostic - the OpenAPI reader keeps it, the generator never reads it. That includes extensions other tools define, such as `x-enum-varnames`, `x-enum-descriptions`, `x-pattern-message` and `x-sunset`: a third-party specification that carries them generates the same code as one without them (enum member names come from the values, patterns are validated with the generic message, a sunset date is not surfaced).
+> ℹ️ **Every other `x-` extension is ignored**, without a diagnostic - the OpenAPI reader keeps it, the generator never reads it. That includes extensions other tools define, such as `x-enum-descriptions`, `x-pattern-message` and `x-sunset`: a third-party specification that carries them generates the same code as one without them (patterns are validated with the generic message, a sunset date is not surfaced). `x-enum-varnames` is the exception: the C# server and clients name enum members by it; the TypeScript client does not read it.
 
 ### 📄 x-pagination Example
 
@@ -2199,22 +2201,29 @@ Accepted values are `single` and `array` (case-insensitive). The annotation over
 
 ### 🗺️ Schema Type Mapping
 
-| OpenAPI Type | Format      | C# Type                |
-|--------------|-------------|------------------------|
-| `integer`    |             | `int`                  |
-| `integer`    | `int64`     | `long`                 |
-| `number`     |             | `double`               |
-| `number`     | `decimal`   | `decimal`              |
-| `string`     |             | `string`               |
-| `string`     | `date`      | `DateOnly`             |
-| `string`     | `date-time` | `DateTimeOffset`       |
-| `string`     | `uuid`      | `Guid`                 |
-| `string`     | `guid`      | `Guid`                 |
-| `string`     | `int32`     | `int`                  |
-| `string`     | `int64`     | `long`                 |
-| `string`     | `binary`    | `IFormFile` / `Stream` |
-| `boolean`    |             | `bool`                 |
-| `array`      |             | `T[]`                  |
+| OpenAPI type | Format | C# | TypeScript |
+|---|---|---|---|
+| `integer` | (none), `int32` | `int` | `number` |
+| `integer` | `int64` | `long` | `number` |
+| `number` | (none), `double` | `double` | `number` |
+| `number` | `float` | `float` | `number` |
+| `number` | `decimal` | `decimal` | `number` |
+| `boolean` | | `bool` | `boolean` |
+| `string` | (none), and any format not below (`time`, `duration`, `email`, `uri-reference`, ...) | `string` | `string` |
+| `string` | `date` | `DateOnly` | `string` (`Date` with `--convert-dates`) |
+| `string` | `date-time` | `DateTimeOffset` | `string` (`Date` with `--convert-dates`) |
+| `string` | `uuid`, `guid` | `Guid` | `string` |
+| `string` | `uri` | `Uri` (an absolute URI: `[ApiAbsoluteUri]`) | `string` |
+| `string` | `int32` / `int64` | `int` / `long` | `string` |
+| `string` | `byte`, or `contentEncoding: base64` / `base64url` | `byte[]` | `string` |
+| `string` | `binary` | `IFormFile` in a form, `Stream` / a file result as a body | `Blob \| File` |
+| `array` | `items: T` | `List<T>` | `T[]` |
+| `object` | `additionalProperties: T` | `Dictionary<string, T>` | `Record<string, T>` |
+| `object` | `properties: ...` | a `sealed record` | an `interface` |
+| a `type` array with `null` (3.1), or `nullable: true` (3.0) | | `T?` | `T \| null` |
+
+`format` values the table does not name are kept as `string` (no error). The type of a property that is not
+`required` is nullable in C# and optional (`?:`) in TypeScript - see [[Working with Nullability]].
 
 ### 📍 Parameter Location Mapping
 

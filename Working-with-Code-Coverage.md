@@ -1,6 +1,11 @@
 # 🧪 Working with Code Coverage
 
-This guide shows how to run code coverage for a project that uses the generator, and how to keep generated code out of your coverage numbers.
+This guide shows how to run code coverage for **your** project that uses the generator, and how to keep generated code
+out of your coverage numbers.
+
+> 📊 Looking for the generator's own test results and coverage? They are in the
+> [test-suite report](https://html-preview.github.io/?url=https://github.com/atc-net/atc-rest-api-source-generator/blob/main/docs/test-suite-report.html)
+> (the Test suites tab), and explained on [[Evaluating the Tool]].
 
 ## 📖 Overview
 

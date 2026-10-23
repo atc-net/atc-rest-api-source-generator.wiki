@@ -4,14 +4,17 @@ The source generator can emit a C# client for any OpenAPI specification. Two sha
 
 | Mode                      | Shape                                        | Extra packages    |
 |---------------------------|----------------------------------------------|-------------------|
-| `TypedClient` *(default)* | One client class, one method per operation   | None              |
-| `EndpointPerOperation`    | One endpoint class + interface per operation | `Atc.Rest.Client` |
+| `TypedClient` *(default)* | One client class, one method per operation   | `Microsoft.Extensions.Http` for the `I{Api}Client` interface and the `Add{Api}Client()` registration; `Atc.Rest.Client` 2.7+ only for files (`IFileContent`: an upload, a binary property) and the Result style - without it those are `ATC_API_DEP014` |
+| `EndpointPerOperation`    | One endpoint class + interface per operation | `Atc.Rest.Client` 2.7+ |
 
 Both modes generate the same models. The difference is how you call the API and how you handle failures.
 
-> 💡 Runnable versions of everything on this page live in the repository under
-> `sample/ThirdParty-EPO-Clients/EloverblikThirdPartyApiClient-App` and
-> `sample/ThridParty-Typed-Clients/EloverblikThirdPartyApiClient-App`.
+> 💡 A first client of your own API, from scratch: [[Getting Started with Basic]] (step 8). The examples below use a
+> third-party specification, Eloverblik's, to show a client of an API you do not own; runnable versions live in the
+> repository under `sample/ThirdParty-EPO-Clients/EloverblikThirdPartyApiClient-App` and
+> `sample/ThirdParty-Typed-Clients/EloverblikThirdPartyApiClient-App`. Its specification has no `operationId`s, so the
+> method names are built from the paths (`GetThirdpartyapiApiAuthorization...Async`); with operationIds they are
+> `ListPetsAsync`, `GetPetByIdAsync`.
 
 ---
 
@@ -40,6 +43,11 @@ Pick **`EndpointPerOperation`** when you want to handle each status code explici
 `.csproj`:
 
 ```xml
+<ItemGroup>
+  <!-- the interface and Add{Api}Client() are generated when this is referenced -->
+  <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.*" />
+</ItemGroup>
+
 <ItemGroup>
   <AdditionalFiles Include="api-1.yaml" />
   <AdditionalFiles Include=".atc-rest-api-client" />

@@ -22,10 +22,10 @@ This FAQ addresses common questions about the value proposition of the Atc.Rest.
 
 ### Q: Why did you create a new generator instead of continuing with the old CLI-based one?
 
-- Built on 5+ years of experience from the old CLI generator
+- It succeeds the atc-rest-api-generator CLI, used in production for 5+ years, and carries over what that taught
 - Old CLI required manual script execution before each build
 - New approach uses Roslyn source generators - the modern .NET standard
-- Zero manual steps: add NuGet, drop YAML, build - done
+- No generation step for C#: add the package, the specification and a marker file, build (TypeScript clients are one CLI command)
 - Eliminates "forgot to regenerate" bugs
 - Many more features than the old generator (see [[Home]] for full feature list)
 
@@ -40,9 +40,11 @@ This FAQ addresses common questions about the value proposition of the Atc.Rest.
 
 ### Q: What about other OpenAPI tools like NSwag or Kiota?
 
-- This generator focuses on contract-first development with type-safe enforcement
-- Handlers can ONLY return responses defined in OpenAPI (compile-time safety)
-- Production-ready Minimal API code with built-in enterprise features
+- NSwag, Kiota and openapi-generator are mature and cover more languages; Kiota generates no server, and NSwag and
+  openapi-generator generate controller stubs rather than Minimal API handlers
+- This generator generates the server **and** the clients from one file on build, and a handler can only return the
+  responses the specification declares (it does not compile otherwise)
+- The full comparison, including where the others are stronger: [[Comparison with Other Tools]]
 
 ---
 
@@ -50,10 +52,11 @@ This FAQ addresses common questions about the value proposition of the Atc.Rest.
 
 ### Q: What time savings can we expect?
 
-- Zero manual code generation steps in every build cycle
-- Instant client generation with full IntelliSense
-- Auto-generated handler scaffolding for unimplemented operations
-- Single command migration from old generator
+- No generation step in the build cycle, and no generated code to review: in the PetStoreFull example 19 operations
+  become about 6,500 lines of server code and 3,200 lines of client code that nobody writes by hand
+- A handler stub is written for every new operation
+- Migration from the old generator is assisted (`migrate validate`, then `migrate execute`), see [[Migration Guide]]
+- How to estimate it for your own team: [How to estimate it for your team](Spec-Driven-Development-with-AI-Agents#how-to-estimate-it-for-your-team)
 
 ### Q: How does this affect time-to-market?
 
@@ -81,7 +84,7 @@ This FAQ addresses common questions about the value proposition of the Atc.Rest.
 ### Q: Does it reduce bugs?
 
 - Type-safe results prevent invalid HTTP responses
-- 166 build diagnostics (`ATC_API_*`) catch OpenAPI spec errors early - see [[Analyzer Rules]]
+- 167 build diagnostics (`ATC_API_*`) catch OpenAPI spec errors early - see [[Analyzer Rules]]
 - Validation attributes auto-generated (no manual `[Required]`, `[Range]`, etc.)
 
 ### Q: What does "contract-enforced results" mean?
@@ -140,13 +143,17 @@ See [[Spec-Driven Development with AI Agents]] for the whole case, with numbers 
 ### Q: Are the generated files in the final assembly?
 
 - Yes! Generated code is compiled directly into the assembly
-- Zero runtime overhead - identical to hand-written code
+- It runs as ordinary compiled code; the per-request work is what a careful hand-written endpoint does too:
+  binding and validating the parameters, a generated pre-binding step for values ASP.NET Core cannot bind (enums by
+  their wire value, cookies, arrays), and the JSON (de)serialization
 - No source files stored, but compiled IL is in the DLL
 
 ### Q: Does it affect build times?
 
-- Minimal impact - Roslyn generators are optimized for incremental builds
-- Generation only runs when OpenAPI spec or marker files change
+- The generators are incremental: their work is cached between builds, and they run again when the specification,
+  a marker file or the project's package references change (the handler generator also when the handler classes
+  change)
+- Benchmark numbers are not published yet
 
 ### Q: Does it work with CI/CD pipelines?
 
@@ -160,20 +167,22 @@ See [[Spec-Driven Development with AI Agents]] for the whole case, with numbers 
 
 ### Q: What's the learning curve?
 
-- For basic usage: near zero (add package, add YAML, build)
+- For developers who implement handlers: small - the generated interfaces and result types guide them
+- For the person who owns the API description: they need to be fluent in OpenAPI 3.x ([[OpenAPI in 10 Minutes]] is
+  the start); the team changes to designing the contract first
 - Developers focus on implementing handlers, not plumbing
 - IDE IntelliSense guides handler implementation
 
 ### Q: How do we migrate from the old generator?
 
-- Built-in CLI migration tool: `atc-rest-api-source-generator migrate`
+- Built-in CLI migration commands: `atc-rest-api-gen migrate validate` and `atc-rest-api-gen migrate execute`
 - Handles project structure, naming conventions, configuration
 - See [[Migration Guide]] for step-by-step instructions
 
 ### Q: What skills does the team need?
 
 - Standard C# and ASP.NET Core knowledge
-- Understanding of OpenAPI specifications (helpful but not required)
+- At least one person fluent in OpenAPI 3.x; the rest of the team writes ordinary C# handlers
 - No Roslyn or code generation expertise needed
 
 ---
@@ -182,10 +191,12 @@ See [[Spec-Driven Development with AI Agents]] for the whole case, with numbers 
 
 ### Q: Is it production-ready?
 
-- Yes, battle-tested in production across many different customer solutions
-- Built on 5+ years of learnings from the old CLI generator
-- Actively maintained open-source (MIT license)
-- Comprehensive feature set - many more features than the old generator
+- The source generator is young: first published on NuGet in December 2025. It succeeds the atc-rest-api-generator CLI,
+  used in production for 5+ years
+- The evidence of what works is public: the [test-suite report](https://html-preview.github.io/?url=https://github.com/atc-net/atc-rest-api-source-generator/blob/main/docs/test-suite-report.html)
+  records a full test run - every generated client against the generated server, 59 scenario specifications
+  compiled, the diagnostics, fuzzing and the demo apps in a browser
+- Actively maintained open source (MIT license); the risks and how to handle them: [[Evaluating the Tool]]
 
 ### Q: Does it support Native AOT?
 

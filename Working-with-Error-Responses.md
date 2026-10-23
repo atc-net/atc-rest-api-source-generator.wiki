@@ -140,8 +140,8 @@ authentication handler.
 Both are on by default and can be turned off:
 
 ```csharp
-builder.Services.AddMyApi(options => options.UseProblemDetails = false);
-app.MapMyApi(options => options.UseStatusCodePages = false);
+builder.Services.AddPetStoreApi(options => options.UseProblemDetails = false);
+app.MapPetStoreApi(options => options.UseStatusCodePages = false);
 ```
 
 `UseStatusCodePages` is only applied when ProblemDetails is registered: on its own it writes `text/plain`.

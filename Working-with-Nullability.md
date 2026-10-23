@@ -5,6 +5,23 @@ How to say "this value may be null" in an OpenAPI specification, why the spellin
 
 ---
 
+## 📋 What is generated
+
+`required` is about the **key** (it must be in the JSON); nullable is about the **value** (it may be `null`). The two
+are independent, and each combination is generated as below - for a property `name` of `type: string`:
+
+| In the schema | C# model | Checked on the server | TypeScript |
+|---|---|---|---|
+| in `required`, not nullable | `string Name` | `[Required]`: missing or `null` is a 400 | `name: string` |
+| in `required`, nullable | `string? Name` (no default) | `[JsonRequired]`: missing is a 400, `null` is a value | `name: string \| null` |
+| not in `required` | `string? Name = null` | may be missing or `null` | `name?: string \| null` |
+| not in `required`, with a `default` | `string Name = "dog"` (a nullable schema keeps `?`) | missing is the default | `name?: string \| null` |
+
+Nullable is written `nullable: true` in OpenAPI 3.0 and `type: [string, 'null']` in 3.1 and later - the rest of this
+page is about that spelling. A C# client checks `required` only with `strictRequiredProperties` in its marker.
+
+---
+
 ## 🧭 The short answer
 
 **OpenAPI 3.0** had its own keyword:
