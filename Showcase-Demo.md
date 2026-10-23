@@ -302,7 +302,7 @@ characters, an e-mail address, a phone pattern - and the generator writes that a
 | A name starts with an uppercase letter; first and last name differ | `CreateUserRequestValidator`, `UpdateUserRequestValidator` | synchronous |
 | A user is 18 or older | both | synchronous, a rule OpenAPI cannot state |
 | An administrator has an `@example.com` e-mail address | both | across two fields (role decides e-mail) |
-| No two users share a name - looked up in the repository, half a second as a database would take | `CreateUserRequestValidator` | **asynchronous** |
+| No two users share a name - looked up in the repository, half a second as a database would take; also for each user of an import (a list body, with the Atc.Rest.MinimalApi release after 3.1.0) | `CreateUserRequestValidator` | **asynchronous** |
 | A renamed user may keep its own name, but not take another user's | `UpdateUserByIdParametersValidator` - the route's `userId` and the body together | asynchronous, on the whole request |
 
 ### 👀 Try it
