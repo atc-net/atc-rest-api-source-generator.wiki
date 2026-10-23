@@ -115,9 +115,9 @@ default. The construct-by-construct view is the [[OpenAPI Support Matrix]].
   handler of its own. The generated webhook receivers carry no authorization or signature check
   ([[Working with Security]]).
 - **`mutualTLS`** → `SEC011` info: a policy constant is generated; no client certificate is attached by any client.
-- **A FluentValidation validator of a model does not run for the items of a list body** (a JSON array of the model):
-  the items get the specification's DataAnnotations (`[0].email`) only - Atc.Rest.MinimalApi 3.1 looks up a validator
-  for the body's own type → validate the items in the handler ([[Working with Validations]]).
+- **With Atc.Rest.MinimalApi 3.1.0, a FluentValidation validator of a model does not run for the items of a list
+  body** (a JSON array of the model): the items get the specification's DataAnnotations only. Fixed in the next
+  Atc.Rest.MinimalApi release, where each item is validated by both ([[Working with Validations]]).
 
 ## 🔌 Clients
 

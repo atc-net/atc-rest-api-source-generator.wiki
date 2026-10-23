@@ -428,7 +428,7 @@ run on a real server for a JSON body, a URL-encoded form, multipart, a list body
 | Both report the same field? | Both messages are kept, the specification's first: `"firstName": ["The field firstName must be ... minimum length of '2'.", "FirstName must start with an uppercase letter."]` |
 | Which keys? | The same for both: the wire names - `firstName`, `address.city`. A form answers as a JSON body does. |
 | A validator for the body *and* one for the whole request? | Both run: `IValidator<UpdateUserRequest>` for the body, `IValidator<UpdateUserByIdParameters>` for the generated parameters record (route and body). The record's error on `Request.LastName` is keyed `lastName`. |
-| A body that is a list of the model? | Each item gets the DataAnnotations (`[0].email`), but **not** the model's FluentValidation validator - Atc.Rest.MinimalApi 3.1 looks up a validator for the body's own type. Validate the items in the handler until that changes. |
+| A body that is a list of the model? | Each item is validated by both: the DataAnnotations and the model's validator (`IValidator<Member>`), keyed by its index - `[0].email`, `[0].firstName`. A validator for the list itself (`AbstractValidator<List<Member>>` with `RuleForEach`) runs instead when one is registered. Needs the Atc.Rest.MinimalApi release after 3.1.0; 3.1.0 runs only the DataAnnotations for the items. |
 
 ### 📝 Example: the Showcase's user rules
 
