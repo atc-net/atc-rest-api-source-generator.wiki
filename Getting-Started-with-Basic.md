@@ -183,7 +183,7 @@ rm PetStore.Api.Contracts/Class1.cs PetStore.Api.Domain/Class1.cs
   <ItemGroup>
     <!-- versions as dotnet add package wrote them -->
     <PackageReference Include="Atc.Rest.Api.SourceGenerator" Version="3.0.0" PrivateAssets="all" />
-    <PackageReference Include="Atc.Rest.MinimalApi" Version="3.1.0" />
+    <PackageReference Include="Atc.Rest.MinimalApi" Version="3.1.1" />
   </ItemGroup>
 
   <!-- What the generator reads: the specification and the marker file -->

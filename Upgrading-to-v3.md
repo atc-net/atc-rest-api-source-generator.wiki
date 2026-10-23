@@ -24,7 +24,7 @@
 | **Effort** | Per service: update three packages, build, fix what the compiler reports (mostly error factories and nullable reads), regenerate the TypeScript clients. The work grows with the handlers that built v2's error shapes by hand and the consumers that parse them |
 | **Your API's consumers see** | Error bodies become RFC 9457 ProblemDetails (`application/problem+json`, the message in `detail`); `format: date` values are `yyyy-MM-dd`; validation errors name fields as they are sent. Tell them before you deploy |
 | **Rollout** | Upgrade a server and its clients together. Where that is not possible: `"readEnumMemberNames": true` for enums during the rollout, and the [restore switches](#restoring-v2-behavior-where-you-need-it) for the error handling |
-| **Prerequisites** | .NET SDK 10.0.401+, `Atc.Rest.MinimalApi` 3.1+, `Atc.Rest.Client` 2.7+ |
+| **Prerequisites** | .NET SDK 10.0.401+, `Atc.Rest.MinimalApi` 3.1.1+, `Atc.Rest.Client` 2.7+ |
 | **The steps** | The [checklist](#-checklist) at the end of this page |
 
 ## ⚡ Breaking changes at a glance
@@ -1060,7 +1060,7 @@ Better than restoring: throw a domain exception mapped with `MapException`, or r
 
 ## ✅ Checklist
 
-1. Update `Atc.Rest.Api.SourceGenerator` to 3.x and, where the server references it, `Atc.Rest.MinimalApi` to 3.1.0 or
+1. Update `Atc.Rest.Api.SourceGenerator` to 3.x and, where the server references it, `Atc.Rest.MinimalApi` to 3.1.1 or
    later with it (`ATC_API_DEP013`: a form endpoint validates its request with the package's `RequestValidation`), and
    `Atc.Rest.Client` (for EndpointPerOperation clients and the TypedClient's Result style) to 2.7.0. Atc.Rest.MinimalApi
    3.1 no longer depends on `Scalar.AspNetCore`: a host that maps a Scalar page references it itself (3.0.x brought it

@@ -422,7 +422,7 @@ If migrating from [atc-rest-api-generator CLI](https://github.com/atc-net/atc-re
 
 Versions follow Semantic Versioning: breaking changes come in a major version, with an upgrade guide.
 
-### 🏷️ 3.0 (with `Atc.Rest.MinimalApi` 3.1.0)
+### 🏷️ 3.0 (with `Atc.Rest.MinimalApi` 3.1.1)
 
 Every change and its fix is on [[Upgrading to v3]]. In short: every error response is an RFC 9457 ProblemDetails on
 every side, `format: date` is `DateOnly`, every status below 400 is handled, request binding is proven end to end
