@@ -8,6 +8,7 @@ This page covers common issues, solutions, and frequently asked questions when w
 
 - [🔧 Common Issues](#-common-issues)
 - [💬 Frequently Asked Questions](#-frequently-asked-questions)
+- [⚙️ When the generators run again](#%EF%B8%8F-when-the-generators-run-again)
 - [🆘 Getting Help](#-getting-help)
 
 ---
@@ -570,6 +571,31 @@ The generator emits `ATC_API_GEN011` when it sees multiple sibling markers and c
 > **Note on upgrade**: if a previous (buggy) generator version wrote stale `global using OtherProject.Generated.*;` lines into your project's `GlobalUsings.cs`, the first build after upgrading will still fail (the compiler sees the old file before the helper rewrites it); the second build succeeds because the helper now prunes those stale entries on each run.
 
 ---
+
+## ⚙️ When the generators run again
+
+The generators are Roslyn incremental generators: the compiler (and the IDE, on each edit) keeps their results and
+runs a generator again only when one of its inputs changes.
+
+| Input | Server | Client | Handlers (domain) |
+|---|---|---|---|
+| A specification file (every `.yaml`, `.yml`, `.json` AdditionalFile) | ✅ | ✅ | ✅ |
+| The marker file, and an overlay it lists | ✅ | ✅ | ✅ |
+| The server marker of a sibling project (the contracts namespace) | - | - | ✅ |
+| The project's references (which packages are there: Atc.Rest.MinimalApi, Atc.Rest.Client, ...) and its assembly name | ✅ | ✅ | ✅ |
+| A handler class, a FluentValidation validator, an `I…Handler` interface in the project | - | - | ✅ (per file: an edit reads only the edited file's declarations) |
+| Any other C# edit | - | - | - |
+
+- **Any other C# edit generates nothing again.** The output step stays cached; this is tested
+  (`IncrementalCachingTests`: an unrelated edit leaves every generator's output cached, a marker, specification or
+  overlay edit runs it again, the same inputs give the same sources).
+- **A specification is parsed once per text.** The parsed document is cached in the compiler process by file path and
+  compared by its exact text, so the three generators and the next build share one parse until the file changes.
+- **The handler scaffolds are the only files written to disk.** The handler generator writes a stub for an operation
+  that has no handler yet, never over an existing file. A CI build writes none: `AtcRestApiScaffoldHandlers` is
+  `false` when `ContinuousIntegrationBuild`, `CI`, `TF_BUILD` or `GITHUB_ACTIONS` is set (set it yourself to decide).
+- **Build time.** Benchmark numbers are not published yet. A full generation of a large specification runs on the
+  first build and after a specification change; edits to your own code between them cost the reference check above.
 
 ## 🆘 Getting Help
 

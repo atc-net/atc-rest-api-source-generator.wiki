@@ -151,8 +151,9 @@ See [[Spec-Driven Development with AI Agents]] for the whole case, with numbers 
 ### Q: Does it affect build times?
 
 - The generators are incremental: their work is cached between builds, and they run again when the specification,
-  a marker file or the project's package references change (the handler generator also when the handler classes
-  change)
+  a marker file or the project's package references change (the handler generator also when a handler or validator
+  class changes); an edit to the rest of your code generates nothing again - the full list is
+  [When the generators run again](FAQ-and-Troubleshooting#%EF%B8%8F-when-the-generators-run-again)
 - Benchmark numbers are not published yet
 
 ### Q: Does it work with CI/CD pipelines?
