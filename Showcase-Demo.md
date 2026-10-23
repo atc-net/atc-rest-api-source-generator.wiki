@@ -39,6 +39,18 @@ dotnet run --project sample/{SampleName}/{SampleName}.Api/{SampleName}.Api.cspro
 
 The Showcase sample is a comprehensive demonstration of all features provided by the Atc.Rest.Api.SourceGenerator. It includes a full-featured API, a Blazor WebAssembly client, a React SPA, and Aspire orchestration.
 
+### 👀 What you will see
+
+Three apps over one generated API - Blazor (the C# EndpointPerOperation client) and two React apps (the TypeScript
+client over Fetch and over Axios) - each with the same pages: accounts (paged, infinite scroll, streamed), tasks, users,
+files, documents, notifications pushed over SignalR, live streams and a webhook demo.
+
+![The Blazor app's users page: search and filter, roles and status, the actions per user](images/showcase-users.png)
+
+Every page is exercised by the Playwright suite in `test/Showcase.E2ETests` - in all three apps, against the running
+API. The last run is the **Playwright** tab of the [test-suite report](Development-Notes#-the-test-suite-report): each
+spec, each app, what passed and what was skipped.
+
 ## 🚀 Quick Start
 
 ### 1️⃣ Option 1: Run with .NET Aspire (Recommended)
@@ -302,6 +314,8 @@ In any of the three apps, open **Users → Create**:
 - Give a phone number like `12-34-56`: the form accepts it, the specification's pattern does not - the error appears
   under **Phone**.
 - Pick the role **Admin** with an address outside `example.com`, or a date of birth less than 18 years ago.
+
+![The create form after the server's 400: a taken name under Last Name (the domain's rule), a phone number under Phone (the specification's pattern), both in the summary](images/showcase-validation.png)
 
 Both kinds answer in one 400, keyed by the field names the request used - so each form shows every message at its
 field:
