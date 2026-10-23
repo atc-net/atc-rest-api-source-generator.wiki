@@ -279,63 +279,48 @@ await foreach (var account in AccountsClient.ListAccountsAsAsyncEnumerableAsync(
 
 ---
 
-## ✅ FluentValidation Integration
+## ✅ Validation: the specification's rules and the domain's
 
-The Showcase sample demonstrates FluentValidation integration with the `ValidationFilter<T>` from Atc.Rest.MinimalApi.
+A user is checked twice in one request. The **specification** says what each field looks like - required, 2-50
+characters, an e-mail address, a phone pattern - and the generator writes that as DataAnnotations. The **domain**
+(`Showcase.Api.Domain/Validators`) adds what no specification can say, as FluentValidation validators:
 
-### 📝 Validator Examples
+| Rule | Where | Kind |
+|---|---|---|
+| A name starts with an uppercase letter; first and last name differ | `CreateUserRequestValidator`, `UpdateUserRequestValidator` | synchronous |
+| A user is 18 or older | both | synchronous, a rule OpenAPI cannot state |
+| An administrator has an `@example.com` e-mail address | both | across two fields (role decides e-mail) |
+| No two users share a name - looked up in the repository, half a second as a database would take | `CreateUserRequestValidator` | **asynchronous** |
+| A renamed user may keep its own name, but not take another user's | `UpdateUserByIdParametersValidator` - the route's `userId` and the body together | asynchronous, on the whole request |
 
-```csharp
-public sealed partial class CreateUserRequestValidator : AbstractValidator<CreateUserRequest>
-{
-    public CreateUserRequestValidator()
-    {
-        RuleFor(x => x.FirstName)
-            .Matches(EnsureFirstCharacterUpperCase())
-            .WithMessage(x => $"{nameof(x.FirstName)} must start with an uppercase letter.");
+### 👀 Try it
 
-        RuleFor(x => x.LastName)
-            .Matches(EnsureFirstCharacterUpperCase())
-            .NotEqual(x => x.FirstName)
-            .WithMessage("FirstName and LastName must not be the same.");
+In any of the three apps, open **Users → Create**:
 
-        RuleFor(x => x.Address)
-            .NotNull()
-            .WithMessage("Address is required.");
+- Create a user, then create another with the same first and last name: after the half-second lookup (the button
+  shows it is busy) the error appears under **Last Name**.
+- Give a phone number like `12-34-56`: the form accepts it, the specification's pattern does not - the error appears
+  under **Phone**.
+- Pick the role **Admin** with an address outside `example.com`, or a date of birth less than 18 years ago.
 
-        When(x => x.Address is not null, () =>
-        {
-            RuleFor(x => x.Address.City)
-                .Matches(EnsureFirstCharacterUpperCase())
-                .WithMessage("Address.City must start with an uppercase letter.");
-        });
-    }
-
-    [GeneratedRegex("^[A-Z]", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex EnsureFirstCharacterUpperCase();
-}
-```
-
-### 💉 DI Registration
-
-```csharp
-// Program.cs
-builder.Services.AddApiValidatorsFromDomain();
-```
-
-### ❌ ValidationProblemDetails Response
+Both kinds answer in one 400, keyed by the field names the request used - so each form shows every message at its
+field:
 
 ```json
 {
-  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
   "title": "One or more validation errors occurred.",
   "status": 400,
   "errors": {
-    "Request.FirstName": ["FirstName must start with an uppercase letter."],
-    "Request.Address.City": ["Address.City must start with an uppercase letter."]
+    "firstName": ["The field firstName must be a string or array type with a minimum length of '2'.", "FirstName must start with an uppercase letter."],
+    "lastName": ["A user named Ada Lovelace already exists."],
+    "address.city": ["Address.City must start with an uppercase letter."]
   }
 }
 ```
+
+How the two run together (order, what runs after a failure, the same field from both, registration and lifetime) and
+the code: [[Working with Validations]] (Option 3, Combined). Every rule is checked by the Playwright suite
+(`users-validation.spec.ts` for the API, `users-validation-ui.spec.ts` for the forms of the three apps).
 
 ---
 

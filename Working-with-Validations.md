@@ -365,7 +365,7 @@ Do not write an extension of the same name yourself: both would be in scope and 
 
 The `ValidationFilter<T>` from `Atc.Rest.MinimalApi` automatically:
 
-1. 🔍 **Discovers validators** registered in DI for the request body
+1. 🔍 **Discovers validators** registered in DI for the request body, and for the whole request (the generated parameters record)
 2. ✅ **Executes validation** before the endpoint handler runs
 3. ❌ **Returns 400 Bad Request** with `ValidationProblemDetails` on failure
 
@@ -398,90 +398,202 @@ names. With `useValidationFilter` off, a form endpoint validates nothing, as a J
 
 ## 3️⃣ Option 3: Combined DataAnnotations + FluentValidation (Recommended) ⭐
 
-The best of both worlds: automatic basic validation from OpenAPI, plus custom business rules from FluentValidation.
+The specification says what a value looks like - required, lengths, ranges, a pattern, a format - and the generator
+turns that into DataAnnotations. Your domain knows the rest: rules across fields, rules that need data (is the name
+taken?), rules no schema can state (18 or older). Write those as FluentValidation validators. Both run for every
+request and answer in **one** 400.
+
+The [Showcase](Showcase-Demo) does exactly this for its users - run it and try to create a second user with the same
+name, or an administrator with an address outside the company domain.
 
 ### 🤔 Why Combine Both?
 
-| DataAnnotations (Auto-Generated)  | FluentValidation (Custom)        |
-|-----------------------------------|----------------------------------|
-| 📋 Basic constraints from OpenAPI | 🔧 Complex business rules        |
-| ⚡ Zero code required              | 🔀 Cross-field validation        |
-| 🌐 Client-side validation support | 🔄 Async validation (DB checks)  |
-| 📖 Swagger UI integration         | ❓ Conditional rules             |
+| DataAnnotations (generated from the specification) | FluentValidation (written in the domain) |
+|----------------------------------------------------|------------------------------------------|
+| 📋 Required, lengths, ranges, patterns, formats     | 🔀 Rules across fields (an Admin's e-mail domain) |
+| ⚡ No code: change the YAML, rebuild                | 🔄 Asynchronous rules (a database lookup)  |
+| 🌐 The same rules in the clients (TypeScript Zod)   | 🔗 Rules on the whole request (route and body) |
+| 📖 In the OpenAPI document and the API browser      | ❓ Conditions (`When`) and your own messages |
 
-### 📝 Example: User Creation with Combined Validation
+### 🔀 How the two run together
 
-**📄 OpenAPI YAML** (generates DataAnnotations):
+What Atc.Rest.MinimalApi's `ValidationFilter<T>` (3.1) does - each statement is a row of the
+**DataAnnotations × FluentValidation** matrix in the [test-suite report](Development-Notes#-the-test-suite-report),
+run on a real server for a JSON body, a URL-encoded form, multipart, a list body and a route with a body:
+
+| Question | Answer |
+|---|---|
+| Which runs first? | DataAnnotations, then FluentValidation. One 400 holds the errors of both. |
+| Does FluentValidation run when DataAnnotations already failed? | **Yes**, always. An expensive rule (a database lookup) is paid on an invalid request too - guard it with `When` (below). |
+| Both report the same field? | Both messages are kept, the specification's first: `"firstName": ["The field firstName must be ... minimum length of '2'.", "FirstName must start with an uppercase letter."]` |
+| Which keys? | The same for both: the wire names - `firstName`, `address.city`. A form answers as a JSON body does. |
+| A validator for the body *and* one for the whole request? | Both run: `IValidator<UpdateUserRequest>` for the body, `IValidator<UpdateUserByIdParameters>` for the generated parameters record (route and body). The record's error on `Request.LastName` is keyed `lastName`. |
+| A body that is a list of the model? | Each item gets the DataAnnotations (`[0].email`), but **not** the model's FluentValidation validator - Atc.Rest.MinimalApi 3.1 looks up a validator for the body's own type. Validate the items in the handler until that changes. |
+
+### 📝 Example: the Showcase's user rules
+
+**📄 The specification** (generates the DataAnnotations):
 
 ```yaml
 CreateUserRequest:
-  title: CreateUserRequest
   type: object
-  required:
-    - email
-    - firstName
-    - lastName
+  required: [firstName, lastName, email, dateOfBirth, role, address]
   properties:
-    email:
-      type: string
-      format: email
-      maxLength: 255
-    firstName:
-      type: string
-      minLength: 1
-      maxLength: 50
-    lastName:
-      type: string
-      minLength: 1
-      maxLength: 50
-    address:
-      $ref: '#/components/schemas/Address'
+    firstName: { type: string, minLength: 2, maxLength: 50 }
+    lastName: { type: string, minLength: 2, maxLength: 50 }
+    email: { type: string, format: email, maxLength: 254 }
+    phone: { type: [string, "null"], pattern: '^\+?[1-9]\d{6,14}$' }
+    dateOfBirth: { type: string, format: date }
+    role: { $ref: '#/components/schemas/UserRole' }
+    address: { $ref: '#/components/schemas/AddressRequest' }
 ```
 
-**⚙️ Generated Model** (with DataAnnotations):
+**⚙️ The generated model** (excerpt):
 
 ```csharp
-public record CreateUserRequest(
-    [property: Required, ApiMaxLength(255)] string Email,
-    [property: Required, ApiMinLength(1), ApiMaxLength(50)] string FirstName,
-    [property: Required, ApiMinLength(1), ApiMaxLength(50)] string LastName,
-    Address? Address);
+// Display(Name = ...) on every property names the field by its wire name in a message; left out here
+public sealed partial record CreateUserRequest(
+    [property: Required, ApiMinLength(2), ApiMaxLength(50)] string FirstName,
+    [property: Required, ApiMinLength(2), ApiMaxLength(50)] string LastName,
+    [property: Required, ApiMaxLength(254), EmailAddress] string Email,
+    [property: Required] DateOnly DateOfBirth,
+    [property: Required] UserRole Role,
+    [property: Required] AddressRequest Address,
+    [property: ApiRegularExpression(@"^\+?[1-9]\d{6,14}$")] string? Phone = null,
+    // ... Website, Bio, AvatarUrl, IsActive
+    );
 ```
 
-**🔧 FluentValidation** (adds business rules):
+**🔧 The domain's rules** (`Showcase.Api.Domain/Validators`): one class with the rules both validators share -
 
 ```csharp
-public sealed partial class CreateUserRequestValidator : AbstractValidator<CreateUserRequest>
+public static partial class UserRules
 {
-    public CreateUserRequestValidator()
+    public const string CompanyDomain = "example.com";
+
+    public static bool IsAdult(DateOnly dateOfBirth)
+        => dateOfBirth <= DateOnly.FromDateTime(DateTime.UtcNow).AddYears(-18);
+
+    public static bool IsCompanyEmail(string? email)
+        => email is not null && email.EndsWith("@" + CompanyDomain, StringComparison.OrdinalIgnoreCase);
+
+    // The lookup only for a name that passed the cheap rules: FluentValidation runs even after DataAnnotations failed
+    public static bool IsWorthLookingUp(string? firstName, string? lastName)
+        => firstName is { Length: >= 2 and <= 50 } && lastName is { Length: >= 2 and <= 50 } &&
+           StartsWithUppercase(firstName) && StartsWithUppercase(lastName) &&
+           !string.Equals(firstName, lastName, StringComparison.Ordinal);
+
+    // Asynchronous, as a database lookup is (the Showcase waits half a second to show it)
+    public static async Task<bool> IsNameFreeAsync(UserInMemoryRepository users, string firstName, string lastName, Guid? exceptUserId, CancellationToken cancellationToken)
     {
-        // 📝 Business rule: Names must start with uppercase
+        await Task.Delay(TimeSpan.FromMilliseconds(500), cancellationToken);
+        return !await users.ExistsWithName(firstName, lastName, exceptUserId);
+    }
+
+    // ... StartsWithUppercase, the messages
+}
+```
+
+- and the validator of the create request's body:
+
+```csharp
+public sealed class CreateUserRequestValidator : AbstractValidator<CreateUserRequest>
+{
+    public CreateUserRequestValidator(UserInMemoryRepository users)
+    {
         RuleFor(x => x.FirstName)
-            .Matches(EnsureFirstCharacterUpperCase())
+            .Matches(UserRules.FirstCharacterUpperCase())
             .WithMessage(x => $"{nameof(x.FirstName)} must start with an uppercase letter.");
 
         RuleFor(x => x.LastName)
-            .Matches(EnsureFirstCharacterUpperCase())
-            .WithMessage(x => $"{nameof(x.LastName)} must start with an uppercase letter.");
-
-        // 📝 Business rule: First and last name must be different
-        RuleFor(x => x.LastName)
+            .Matches(UserRules.FirstCharacterUpperCase())
+            .WithMessage(x => $"{nameof(x.LastName)} must start with an uppercase letter.")
             .NotEqual(x => x.FirstName)
             .WithMessage("FirstName and LastName must not be the same.");
 
-        // 📝 Nested validation: Address fields must be properly formatted
-        When(x => x.Address is not null, () =>
-        {
-            RuleFor(x => x.Address.City)
-                .Matches(EnsureFirstCharacterUpperCase())
-                .WithMessage("Address.City must start with an uppercase letter.");
-        });
-    }
+        // Asynchronous: no other user may have this name - looked up only when the name passed the cheap rules
+        RuleFor(x => x.LastName)
+            .MustAsync((request, lastName, cancellationToken) => UserRules.IsNameFreeAsync(users, request.FirstName, lastName, exceptUserId: null, cancellationToken))
+            .When(x => UserRules.IsWorthLookingUp(x.FirstName, x.LastName))
+            .WithMessage(x => $"A user named {x.FirstName} {x.LastName} already exists.");
 
-    [GeneratedRegex("^[A-Z]", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex EnsureFirstCharacterUpperCase();
+        RuleFor(x => x.DateOfBirth)
+            .Must(UserRules.IsAdult)
+            .WithMessage("A user must be 18 or older.");
+
+        // Across two fields: the role decides what the e-mail address may be
+        RuleFor(x => x.Email)
+            .Must(UserRules.IsCompanyEmail)
+            .When(x => x.Role == UserRole.Admin)
+            .WithMessage("An administrator must have an @example.com e-mail address.");
+    }
 }
 ```
+
+`Matches` leaves a missing value alone: `required` in the specification already reports it.
+
+### 🔗 A rule on the whole request: route and body
+
+An update may keep the user's own name, but not take another user's. The body alone cannot tell - the user's id is in
+the route. Validate the generated **parameters record** instead; it holds both:
+
+```csharp
+public sealed class UpdateUserByIdParametersValidator : AbstractValidator<UpdateUserByIdParameters>
+{
+    public UpdateUserByIdParametersValidator(UserInMemoryRepository users)
+    {
+        RuleFor(x => x.Request.LastName)
+            .MustAsync((parameters, lastName, cancellationToken) => UserRules.IsNameFreeAsync(users, parameters.Request.FirstName, lastName, parameters.UserId, cancellationToken))
+            .When(x => x.Request is not null && UserRules.IsWorthLookingUp(x.Request.FirstName, x.Request.LastName))
+            .WithMessage(x => $"A user named {x.Request.FirstName} {x.Request.LastName} already exists.");
+    }
+}
+```
+
+It runs next to the body's `UpdateUserRequestValidator`, and its error is keyed `lastName` - the same key a client
+gets from the body's rules, so a form shows it at the same field.
+
+### 💉 Registration and lifetime
+
+`AddApiValidatorsFromDomain()` is generated as soon as the Domain project holds a validator, and registers each one -
+including a parameters-record validator - as a **singleton**:
+
+```csharp
+services.AddSingleton<IValidator<CreateUserRequest>, CreateUserRequestValidator>();
+services.AddSingleton<IValidator<UpdateUserByIdParameters>, UpdateUserByIdParametersValidator>();
+```
+
+A singleton may only depend on singletons. The Showcase's in-memory repository is one. A validator that needs a scoped
+service - an EF Core `DbContext` - must not take it in its constructor (the DI container refuses a scoped service in a
+singleton, or worse, keeps one instance for the whole application). Create a scope per call instead:
+
+```csharp
+public sealed class CreateUserRequestValidator : AbstractValidator<CreateUserRequest>
+{
+    public CreateUserRequestValidator(IServiceScopeFactory scopes)
+    {
+        RuleFor(x => x.LastName)
+            .MustAsync(async (request, lastName, cancellationToken) =>
+            {
+                await using var scope = scopes.CreateAsyncScope();
+                var db = scope.ServiceProvider.GetRequiredService<UsersDbContext>();
+                return !await db.Users.AnyAsync(u => u.FirstName == request.FirstName && u.LastName == lastName, cancellationToken);
+            })
+            .WithMessage(x => $"A user named {x.FirstName} {x.LastName} already exists.");
+    }
+}
+```
+
+### 🖥️ Showing the errors at their fields
+
+The 400 names each field by the key the client sent, whichever kind of validation found it - so a form can put each
+message under its field without knowing where it came from. The Showcase's three apps do (try a taken name: the error
+appears under *Last Name* after the half-second lookup, while the button shows it is busy):
+
+- **Blazor** - put the errors in a `ValidationMessageStore` of the form's `EditContext`; a key is a field of the form
+  model (`firstName` → `FirstName`, `address.city` → `City`), a key without a field goes to the summary.
+- **React** - react-hook-form's `setError(field, { type: 'server', message })` for each key; the generated TypeScript
+  client gives a 400 as a `ValidationError` whose `errors` are keyed the same way.
 
 ### 📋 Complete Setup Example
 
@@ -489,8 +601,6 @@ public sealed partial class CreateUserRequestValidator : AbstractValidator<Creat
 
 ```json
 {
-  "generate": true,
-  "validateSpecificationStrategy": "Standard",
   "useMinimalApiPackage": "Enabled",
   "useValidationFilter": "Enabled"
 }
@@ -502,18 +612,19 @@ public sealed partial class CreateUserRequestValidator : AbstractValidator<Creat
 var builder = WebApplication.CreateBuilder(args);
 
 // ✅ The API: JSON options, ProblemDetails, the policies (generated, named after the specification)
-builder.Services.AddPetStoreApi();
+builder.Services.AddShowcaseApi();
 
-// ✅ Register handlers (auto-generated extension)
+// ✅ Handlers and validators from the Domain project (both generated)
 builder.Services.AddApiHandlersFromDomain();
-
-// ✅ Register FluentValidation validators (generated as soon as the Domain project holds one)
 builder.Services.AddApiValidatorsFromDomain();
+
+// ✅ What the validators use (singletons - see above)
+builder.Services.AddSingleton<UserInMemoryRepository>();
 
 var app = builder.Build();
 
 // ✅ The endpoints, with the ValidationFilter, the error handler and the middleware they need
-app.MapPetStoreApi();
+app.MapShowcaseApi();
 app.Run();
 ```
 
@@ -572,38 +683,21 @@ public record ValidationProblemDetails(
 
 ### 🎯 Handling Errors in Clients
 
-**EndpointPerOperation mode** - Read the `Errors` dictionary:
+**EndpointPerOperation mode** - `BadRequestContent.Errors` is keyed by the wire names the request used (`firstName`,
+`address.city`), whichever kind of validation found the error. Hand the dictionary to the form rather than joining it
+into one line (the Showcase's Blazor gateway):
 
 ```csharp
-public async Task<(User? User, string? Error)> CreateUserAsync(
-    CreateUserRequest request,
-    CancellationToken ct = default)
+if (result.IsBadRequest)
 {
-    var parameters = new CreateUserParameters(Request: request);
-    var result = await createUserEndpoint.ExecuteAsync(parameters, cancellationToken: ct);
-
-    if (result.IsCreated)
-    {
-        return (result.CreatedContent, null);
-    }
-
-    if (result.IsBadRequest)
-    {
-        var content = result.BadRequestContent;
-        if (content?.Errors is { Count: > 0 })
-        {
-            var errorMessages = content
-                .Errors
-                .SelectMany(e => e.Value.Select(v => $"{e.Key}: {v}"));
-            return (null, $"Validation errors: {string.Join("; ", errorMessages)}");
-        }
-
-        return (null, content?.Detail ?? content?.Title ?? "Validation error");
-    }
-
-    return (null, $"Error: {result.StatusCode}");
+    return result.BadRequestContent?.Errors is { Count: > 0 } errors
+        ? (null, "The server did not accept the user - see the marked fields.", errors.AsReadOnly())
+        : (null, $"Bad Request: {result.BadRequestContent?.Detail ?? result.BadRequestContent?.Title}", null);
 }
 ```
+
+**TypeScript clients** - a 400 is a `ValidationError` whose `errors` are keyed the same way; see
+[Showing the errors at their fields](#️-showing-the-errors-at-their-fields).
 
 ---
 
@@ -613,17 +707,20 @@ public async Task<(User? User, string? Error)> CreateUserAsync(
 |--------------------------------------------|--------------------------------------------------------------------|
 | 📋 **Use OpenAPI constraints**             | Define basic rules (required, min/max) in YAML for auto-generation |
 | 🔧 **FluentValidation for business rules** | Custom logic that can't be expressed in OpenAPI                    |
-| 🔄 **Singleton lifetime**                  | Register validators as Singleton for performance                   |
+| 🔄 **Singleton lifetime**                  | `AddApiValidatorsFromDomain()` registers singletons: a validator depends on singletons only, or creates a scope per call |
 | 📝 **Partial classes for regex**           | Use `[GeneratedRegex]` for compiled regex patterns                 |
 | 🧪 **Test validators**                     | Unit test FluentValidation rules independently                     |
 | 📖 **Document errors**                     | Use `.WithMessage()` for clear, user-friendly messages             |
 | 🏗️ **Nested validation**                   | Use `When()` for conditional validation of nested objects          |
+| ⏱️ **Guard expensive rules**               | FluentValidation runs after a DataAnnotations failure too: `When` the cheap rules passed |
+| 🔗 **Route + body rules**                  | Validate the generated parameters record (`IValidator<XParameters>`) |
 
 **⚠️ Anti-patterns to avoid:**
 
 | Don't                                          | Do Instead                                                 |
 |------------------------------------------------|------------------------------------------------------------|
 | ❌ Duplicate OpenAPI constraints in validators | ✅ Let DataAnnotations handle basic constraints            |
-| ❌ Complex async validation in hot paths       | ✅ Cache validation results when possible                  |
+| ❌ An unguarded lookup on every request         | ✅ `When(...)` the name passed the cheap rules first       |
+| ❌ A scoped `DbContext` in a validator's constructor | ✅ `IServiceScopeFactory`, a scope per call              |
 | ❌ Generic error messages                      | ✅ Provide field-specific, actionable messages             |
 | ❌ Skip null checks                            | ✅ Use `When(x => x.Field is not null)` for nested objects |
