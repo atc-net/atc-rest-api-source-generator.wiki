@@ -184,6 +184,47 @@ error handler, authentication, the rate limiter, the output cache). Call `MapEnd
 `Map{Segment}Endpoints()` - yourself only in a host that builds that pipeline itself; the list is on
 [Host wiring](Working-with-Error-Responses#host-wiring-addproblemdetails--usestatuscodepages).
 
+### What `Add{Api}Api()` and `Map{Api}Api()` change in your host
+
+Both are generated from your specification, so they only add what the specification uses. Each step has a switch;
+all switches are on by default. Rows marked "if the spec has it" are generated only when the specification uses that
+feature.
+
+**`builder.Services.Add{Api}Api(o => ...)`** - services (`ApiServiceOptions`)
+
+| Registers | When | Switch |
+|---|---|---|
+| `AddProblemDetails()` - RFC 9457 bodies for errors raised outside the handlers | always | `UseProblemDetails` |
+| An `application/problem+xml` writer, ahead of the JSON one | the spec has XML bodies | `UseProblemDetails` |
+| JSON options: `AllowOutOfOrderMetadataProperties = true` (a discriminator may stand anywhere in the object) | always | - |
+| JSON options: the generated enum converter, first in the list (enums are written as the spec writes them, whatever enum converter the host adds) | the spec has enums | - |
+| Rate limiting policies (`x-ratelimit-*`) | if the spec has it | `UseRateLimiting` |
+| Output cache policies (`x-cache-*`) | if the spec has it | `UseOutputCaching` |
+| API versioning | if the spec has it | `UseVersioning` |
+| Authorization policies from the security schemes | if the spec has it | `UseSecurity` |
+
+It does not register your handlers or validators: call `AddApiHandlersFromDomain()` (and
+`AddApiValidatorsFromDomain()` when you have validators) from the Domain project.
+
+**`app.Map{Api}Api(o => ...)`** - the pipeline, in this order (`ApiMiddlewareOptions`)
+
+| # | Adds | When | Switch |
+|---|---|---|---|
+| 1 | `UseGlobalErrorHandler()` (Atc.Rest.MinimalApi) - outermost, so an exception from authentication or the limiter is a ProblemDetails too | Atc.Rest.MinimalApi referenced (marker `useGlobalErrorHandler`) | `UseGlobalErrorHandler`, `ConfigureErrorHandling` |
+| 1 | `UseExceptionHandler()` - an unhandled exception as a ProblemDetails 500 | otherwise, outside Development, ProblemDetails registered | `UseExceptionHandler` |
+| 2 | `UseStatusCodePages()` - a ProblemDetails body for an error response that has none (401, 404, 429, ...) | ProblemDetails registered | `UseStatusCodePages` |
+| 3 | `UseRateLimiter()` - before authentication, so a rejected request costs no token check | if the spec has it | `UseRateLimiter` |
+| 4 | `UseAuthentication()` + `UseAuthorization()` | an operation requires security | `UseAuthentication`, `UseAuthorization` |
+| 3/4 | the rate limiter after authentication instead | a policy partitions by user | - |
+| 5 | `UseOutputCache()` - after authentication; skipped when the host added it already | if the spec has it | `UseOutputCache` |
+| 6 | `MapEndpoints()` - every endpoint | always | - |
+
+`o.HostOwnsPipeline = true` turns off the error handler, status code pages and authentication in one go, for a host
+that adds them itself; the rate limiter, the output cache and the endpoints stay. Nothing else is touched: no CORS, no
+HTTPS redirection, no OpenAPI document or API browser - those stay in your `Program.cs`. Open the generated
+`UnifiedServiceCollectionExtensions` and `UnifiedWebApplicationExtensions` to see exactly what your specification
+produces (`EmitCompilerGeneratedFiles`, or F12 in the IDE).
+
 ### Polymorphic Endpoint Collection
 
 Since all definition classes implement the shared `IEndpointDefinition` interface, you can collect and apply them dynamically:
