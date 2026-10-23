@@ -1703,7 +1703,7 @@ public record User(
 
 > 💡 **Tip**: Without `allOf`, a direct `$ref` with `nullable: true` doesn't work in OpenAPI 3.0. This pattern is the standard way to make referenced types nullable.
 
-> ⚠️ **Note**: For polymorphic types (schemas with `oneOf`/`anyOf`), nullable references via `allOf` generate `object?` since polymorphic base types require discriminator handling for proper deserialization.
+> 💡 **Polymorphic types too**: a nullable `allOf` reference to a `oneOf`/`anyOf` component is that component's type made nullable (`PaymentMethod? Payment`); the property reads the variant the discriminator names, or `null`.
 
 ### 🧮 Tuples (`prefixItems`, OpenAPI 3.1)
 
