@@ -244,6 +244,11 @@ type, or through a small `switch`.
   `IsKnown`: `new DeviceStatus(s) is { IsKnown: true } status ? status : DeviceStatus.Offline`. Do not swap in
   `DeviceStatus.TryParse` one for one - it accepts every value, an unlisted one too, so the fallback would never run.
   `Enum.IsDefined` becomes `new DeviceStatus(s).IsKnown`.
+- `status != DeviceStatus.Online` compiles unchanged, and a value the specification adds later is "not Online"
+  there - for good, if the code stores the outcome. Treat an unknown value as *not decided yet*, not as *not X*:
+  check `IsKnown` in the same condition (`status.IsKnown && status != DeviceStatus.Online`), or `switch` with a
+  `default` that says what to do. [ATC_API_CLT004](Analyzer-Rules#atc_api_clt004) (off by default) lists every
+  comparison with one listed value, to go through them once.
 - Back to an enum of your own: `Enum.TryParse<Mine>(status.Value, out var mine) && Enum.IsDefined(mine)`.
   `Enum.TryParse` alone also accepts a number - `"5"` gives `(Mine)5`, which no member has.
 
@@ -298,11 +303,11 @@ What it means for your code:
 
 - A `switch` needs a `default` - or a function that returns from each `case` is typed `… | undefined`. A `never`
   check in `default` (`const unreachable: never = status`) no longer compiles: handle the unknown value there.
-- A lookup by the value (`Record<DeviceStatus, X>`) misses for a value the table has no key for, and `tsc` does not say
-  so: check `isKnownDeviceStatus(status)` first (every open union has its `isKnown{Enum}` guard), or turn on
-  `noUncheckedIndexedAccess` so the lookup is typed `X | undefined`.
 - A lookup table typed `Record<DeviceStatus, Colour>` still requires every listed key, but `table[status]` is typed
-  `Colour` and is `undefined` at run time for an unknown value. Add a fallback: `table[status] ?? table.offline`.
+  `Colour` and is `undefined` at run time for an unknown value - `tsc` does not say so. Check
+  `isKnownDeviceStatus(status)` first (every open union has its `isKnown{Enum}` guard, which narrows to the listed
+  values), or add a fallback: `table[status] ?? table.offline`. `noUncheckedIndexedAccess` in `tsconfig.json` types
+  the lookup `Colour | undefined`, so a missing fallback no longer compiles.
 - An inline enum on a parameter (`sortOrder: { type: string, enum: [ascending, descending] }`) is open the same way
   (`sortOrder?: 'ascending' | 'descending' | (string & {})`), so a value read from a response can be passed back as
   a filter. (The Showcase React apps hit exactly this: a `UserRole` from a user passed to the `role` query filter.)

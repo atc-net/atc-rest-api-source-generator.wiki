@@ -502,6 +502,7 @@ Diagnostics for the client generation options in the `.atc-rest-api-client` mark
 | ATC_API_CLT001   | ❌ Error   | Type name is generated from multiple schemas under `clientGranularity: Single` |
 | ATC_API_CLT002   | ⚠️ Warning | `clientName` is ignored because `clientGranularity` is `PerArea`             |
 | ATC_API_CLT003   | ⚠️ Warning | A `System.Enum` method on a generated extensible enum (`Enum.TryParse<T>`, `Enum.Parse<T>`, `Enum.GetValues(typeof(T))`, `Enum.IsDefined(typeof(T), …)`, …) - it compiles and throws at run time |
+| ATC_API_CLT004   | 💡 Off     | A generated extensible enum compared with one listed value (`status != DeviceStatus.Online`): a value the specification adds later is "not Online" there. Off by default - turn it on to review the comparisons once |
 
 ### ATC_API_CLT001
 
@@ -541,6 +542,25 @@ the generators add nothing, and the analyzer checks the calls on the client's en
 ```xml
 <PackageReference Include="Atc.Rest.Api.SourceGenerator" Version="..." PrivateAssets="all" />
 ```
+
+### ATC_API_CLT004
+
+`status != DeviceStatus.Online` and `status == DeviceStatus.Offline` compile unchanged from a C# enum. With an
+extensible enum, a value the specification adds later is neither: the first condition is true for it, the second
+false. That is often what the code means, and sometimes the opposite - a device state added later is "not
+online" for good, where the code meant "wait until we know". The compiler cannot tell the two apart, so the
+rule is off by default: turn it on to go through the comparisons once.
+
+```ini
+# .editorconfig
+[*.cs]
+dotnet_diagnostic.ATC_API_CLT004.severity = suggestion
+```
+
+**Fix:** decide what an unknown value means. Read `IsKnown` in the same condition
+(`status.IsKnown && status != DeviceStatus.Online`, `!status.IsKnown || ...`) - a comparison in such a condition is
+not reported - or `switch` on the value with a `default` that says it. A comparison of two values is not reported.
+Where "not X" is what you mean, suppress it there (`#pragma warning disable ATC_API_CLT004`).
 
 ---
 
