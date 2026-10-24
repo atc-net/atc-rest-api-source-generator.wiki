@@ -372,7 +372,8 @@ app.Run();
 
 ## 🟦 Generated Code (TypeScript)
 
-`helpers/retryConfig.ts` holds the named policies (`retryPolicies`). The generated client methods pass the
+`helpers/retryConfig.ts` holds the named policies (`retryPolicies`); the `RetryPolicy` and `RequestRetry` types are
+in `helpers/retryRuntime.ts` (re-exported from `retryConfig.ts`). The generated client methods pass the
 operation's settings as the `retry` request option — only for operations that differ from the ApiClient default:
 
 ```typescript

@@ -237,8 +237,9 @@ The TypedClient reads XML from the bytes, so a document's own encoding declarati
 ## 🟦 TypeScript client
 
 A client generated from a specification with XML gets `helpers/xml.ts`: `read{Model}` / `write{Model}` (and the
-`List` variants) per model, by the same rules as the C# mapping, plus `parseXml`, `isXmlMediaType` and
-`readProblemXml`. The client methods pass them to `ApiClient.request`:
+`List` variants) per model, by the same rules as the C# mapping. The generic part - `parseXml`, `isXmlMediaType`,
+`readProblemXml`, `setXmlParser` and the primitives the mapping is written with - is in `helpers/xmlRuntime.ts`, the
+same in every client, and `helpers/xml.ts` re-exports it. The client methods pass them to `ApiClient.request`:
 
 ```typescript
 async getPetById(petId: number): Promise<GetPetByIdResult> {

@@ -169,11 +169,14 @@ src/api/
 │   └── index.ts
 ├── helpers/                  # (when one is needed) exported from the root barrel too
 │   ├── wireNames.ts          # (when a wire name differs from its model name) fromWire / toWire
+│   ├── wireNamesRuntime.ts   #   its generic half: the shape types and createWireConverter
 │   ├── paginate.ts           # (when the spec has a page schema) Page iteration
 │   ├── retryConfig.ts        # (when x-retry-* present) Per-op retry policies
+│   ├── retryRuntime.ts       #   its generic half: RetryPolicy and RequestRetry
 │   ├── retryInterceptor.ts
 │   ├── download.ts           # (when an operation downloads a file) getDownloadFileName
 │   ├── xml.ts                # (when a body is XML) The models' XML mapping
+│   ├── xmlRuntime.ts         #   its generic half: the parser, the media-type check, the primitives
 │   └── index.ts
 ├── hooks/                    # (with --hooks ReactQuery or Swr)
 │   ├── ApiProvider.ts        # React context provider
@@ -222,7 +225,11 @@ tool generates rather than shipped as an npm package. That is deliberate:
   second line (`// atc-rest-api-gen 3.0.0`), so a bug report or a diff says which runtime an app has.
 
 If the runtime stops changing between releases, extracting it into a package is a change the output can take later;
-the generated files would then import what they now contain.
+the generated files would then import what they now contain. The helpers that hold something of the specification
+are already split that way: the generic half is a `*Runtime.ts` file that is the same in every client
+(`wireNamesRuntime.ts`, `retryRuntime.ts`, `xmlRuntime.ts`), and the specification's half (`wireNames.ts`,
+`retryConfig.ts`, `xml.ts`) holds its tables and mapping and re-exports the runtime, so code that imports from it
+keeps working.
 
 ## 🔌 Using the Client
 
@@ -818,7 +825,8 @@ The generator automatically produces retry infrastructure when it detects `x-ret
 
 | File | Purpose |
 |------|---------|
-| `helpers/retryConfig.ts` | `RetryPolicy` and `RequestRetry` interfaces, the named `retryPolicies` and `defaultRetryPolicy` |
+| `helpers/retryRuntime.ts` | `RetryPolicy` and `RequestRetry` interfaces (the same in every client) |
+| `helpers/retryConfig.ts` | The named `retryPolicies` and `defaultRetryPolicy`; re-exports `RetryPolicy` and `RequestRetry` |
 | `helpers/retryInterceptor.ts` | `retryWithBackoff()` and `resolveRetryPolicy()`, wired into every request |
 
 ### RetryPolicy Configuration
@@ -1428,8 +1436,9 @@ await api.people.updatePerson('42', { userName: 'anna' });
 - Runtime Zod validation (`--zod-runtime-validate`) checks the renamed value - the schemas use the models' names.
 - MSW mock handlers answer with the API's names, like the real server, so the renaming is exercised in tests too.
 - The renaming lives in `helpers/wireNames.ts` (`fromWire` / `toWire`, exported for code of your own - e.g. a webhook
-  receiver). It is generated only when a property is renamed: for a camelCase API with the default strategy nothing
-  changes.
+  receiver): the specification's table of renamed properties, converted by `createWireConverter` from
+  `helpers/wireNamesRuntime.ts`. Both are generated only when a property is renamed: for a camelCase API with the
+  default strategy nothing changes.
 
 `--naming-strategy Original` keeps the API's names in the models - then nothing is renamed at all.
 
