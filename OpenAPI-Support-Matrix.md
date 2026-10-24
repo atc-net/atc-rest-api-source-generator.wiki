@@ -153,7 +153,7 @@ See [Parameter Location Mapping](Working-with-OpenAPI#-parameter-location-mappin
 | `multipart/form-data` with `encoding` (JSON / XML parts) | ✅† | ✅† | ✅† | An object field whose `encoding` cannot carry it: `OPR037` |
 | `application/octet-stream` / binary | ✅ | ✅ | ✅ | |
 | XML (`application/xml`, `text/xml`, `+xml`), component model | ✅ | ✅ | ✅ | An inline or polymorphic XML schema: `OPR031` warning (Strict) - see [[Working with XML]] |
-| `text/plain` | ✅ | ✅ | ✅ | |
+| `text/plain` | ❌ | ❌ | ❌ | Not generated: neither the server nor a client has a parameter for the text, so it is not sent or read |
 | JSON Lines, JSON Text Sequence (streamed) | ✅ | ✅ | ✅ | No record schema: `STREAM003` error. The Axios client buffers - see [[Working with JSON Lines]] |
 | `text/event-stream` or `multipart/mixed` as the only request media type | ❌ | ❌ | ❌ | `STREAM002` error, every strategy |
 
@@ -215,7 +215,7 @@ See [Parameter Location Mapping](Working-with-OpenAPI#-parameter-location-mappin
 | `apiKey` (header, query, cookie) | ✅ | ⚠️ | ✅ | C#: your own `DelegatingHandler`. TypeScript: a cookie key is Node only |
 | `oauth2` | ✅ | ✅ | ✅ | C#: a generated token provider and `DelegatingHandler` (client credentials, authorization code). Scopes become policies |
 | `openIdConnect` | ✅ | ⚠️ | ✅ | C#: your own `DelegatingHandler` |
-| `http` `basic` (and other `http` schemes) | ⚠️ | ⚠️ | ❌ | Server: the scheme key is the authentication scheme name; ASP.NET Core has no basic handler of its own. TypeScript: no credentials are sent. Read from the code; not in any test |
+| `http` `basic` (and other `http` schemes) | ⚠️ | ⚠️ | ❌ | Server: the scheme key is the authentication scheme name; ASP.NET Core has no basic handler of its own. `x-authentication-scheme` names a registered scheme instead. TypeScript: no credentials are sent |
 | `mutualTLS` | ✅† | ❌ | ❌ | `SEC011` info: a policy constant; no client certificate is attached |
 | `security: []` (anonymous) | ✅ | ✅ | ✅ | |
 | `x-authentication-*`, `x-authorize-roles` | ✅ | — | — | See [[Working with Security]] |
