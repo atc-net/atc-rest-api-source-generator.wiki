@@ -549,6 +549,78 @@ async getTextReport(): Promise<ApiResult<string>> {
 
 > 💡 **Tip**: This applies to any `text/*` media type plus `application/xml` with a `type: string` schema. An XML body whose schema is a component model is a **model**, mapped by the `xml` keyword - see [[Working with XML]]. Binary payloads (`application/octet-stream`, `application/pdf`, `image/*`, …) go through the file-download path - see [[Working with Files]].
 
+### 📝 A Plain Text Request Body
+
+A request body declared as `text/plain` (any `text/*` media type, or XML with a `type: string` schema) is text on every
+side - no JSON. The server reads it by the charset of its `Content-Type` (UTF-8 when it names none); the clients send
+the string as UTF-8.
+
+**📄 OpenAPI YAML:**
+
+```yaml
+paths:
+  /notes:
+    post:
+      operationId: createNote         # -> ICreateNoteHandler
+      requestBody:
+        required: true
+        content:
+          text/plain:
+            schema:
+              type: string
+              minLength: 1
+              maxLength: 500
+      responses:
+        '204':
+          description: Created
+```
+
+**⚙️ Generated Server Code:**
+
+```csharp
+// The generated TextRequestBody reads the text (its BindAsync); the length and pattern attributes check the text
+public sealed record CreateNoteParameters(
+    [property: Required, ApiMinLength(1), ApiMaxLength(500)] TextRequestBody Request);
+
+// The handler takes it as a string
+string note = parameters.Request;     // or parameters.Request.Text
+
+// The endpoint accepts the declared media type only
+notes
+    .MapPost("/", CreateNote)
+    .WithRequestBodyProblems()
+    .Accepts<string>("text/plain");
+```
+
+- An empty body is no body: a required one is a `400` (`The Request field is required.`), as an empty JSON string is.
+- `minLength`, `maxLength` and `pattern` are a `400` naming `Request`.
+- Another media type is a `415` (routing, by `Accepts`), and so is a charset the server does not know.
+
+**📱 Generated C# Clients:**
+
+```csharp
+// EndpointPerOperation (Atc.Rest.Client's request builder)
+requestBuilder.WithBinaryBody(new MemoryStream(Encoding.UTF8.GetBytes(parameters.Request)), "text/plain; charset=utf-8");
+
+// TypedClient
+var response = await httpClient.PostAsync(url, new StringContent(parameters.Request, Encoding.UTF8, "text/plain"), cancellationToken);
+```
+
+**🌐 Generated TypeScript Client:**
+
+```typescript
+async createNote(body: string, signal?: AbortSignal): Promise<CreateNoteResult> {
+  return this.api.request<void>('POST', '/notes', {
+    body: new Blob([body], { type: 'text/plain; charset=utf-8' }),   // sent as it is, not JSON.stringify
+    contentType: 'text/plain; charset=utf-8',
+    // ...
+  });
+}
+```
+
+> 💡 A webhook's text payload is read the same way (`TextRequestBody Payload`). A body offered as JSON **and** as text is
+> JSON - the text alternative is not generated.
+
 ### ➕ POST with Request Body
 
 **📄 OpenAPI YAML:**

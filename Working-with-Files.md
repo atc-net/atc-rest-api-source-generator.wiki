@@ -6,8 +6,9 @@ the JSON summary of a document, or the same summary as a PDF.
 
 The generator reads each body's media type and schema, so a file is a file whatever its type: `application/pdf`,
 `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, `image/png`, `image/jpeg`, `application/octet-stream`,
-or a vendor type it has never seen. Only JSON and XML are models; `text/*` with `type: string` is text (see
-[[Plain Text / CSV / XML|Working-with-OpenAPI#-return-200---plain-text--csv--xml]]).
+or a vendor type it has never seen. Only JSON and XML are models; `text/*` with `type: string` is text, as a response
+(see [[Plain Text / CSV / XML|Working-with-OpenAPI#-return-200---plain-text--csv--xml]]) and as a request body (see
+[[A Plain Text Request Body|Working-with-OpenAPI#-a-plain-text-request-body]]).
 
 > 💡 The Showcase sample has a **Documents** page in Blazor, React (Fetch) and React (Axios) that uploads, lists,
 > downloads and previews PDF, Excel, PNG and JPEG files, and shows a summary as JSON or as a PDF - see

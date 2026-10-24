@@ -153,7 +153,7 @@ See [Parameter Location Mapping](Working-with-OpenAPI#-parameter-location-mappin
 | `multipart/form-data` with `encoding` (JSON / XML parts) | ✅† | ✅† | ✅† | An object field whose `encoding` cannot carry it: `OPR037` |
 | `application/octet-stream` / binary | ✅ | ✅ | ✅ | |
 | XML (`application/xml`, `text/xml`, `+xml`), component model | ✅ | ✅ | ✅ | An inline or polymorphic XML schema: `OPR031` warning (Strict) - see [[Working with XML]] |
-| `text/plain` | ❌ | ❌ | ❌ | Not generated: neither the server nor a client has a parameter for the text, so it is not sent or read |
+| `text/plain` (any `text/*`, XML as a string) | ✅ | ✅ | ✅ | The server reads it by its charset into `TextRequestBody` (a string to the handler); `minLength`/`maxLength`/`pattern` are checked on the text - see [[Working with OpenAPI|Working-with-OpenAPI#-a-plain-text-request-body]] |
 | JSON Lines, JSON Text Sequence (streamed) | ✅ | ✅ | ✅ | No record schema: `STREAM003` error. The Axios client buffers - see [[Working with JSON Lines]] |
 | `text/event-stream` or `multipart/mixed` as the only request media type | ❌ | ❌ | ❌ | `STREAM002` error, every strategy |
 
