@@ -533,9 +533,14 @@ compiler finds a `case`.
 - `Enum.GetValues` / `Enum.GetNames`: `DeviceStatus.KnownValues` for the listed values, `DeviceStatus.Names` for
   their names.
 
-See [[Working with Extensible Enums]]. The analyzer runs in a project that references the generator; code that
-only references a packaged client (a NuGet package built from it) is not checked - search it for `Enum.` calls on
-the client's enum types.
+See [[Working with Extensible Enums]]. The analyzer runs in a project that references the generator package. A
+client package built from a project does not bring it along (the generator is a development dependency), so a
+project that only uses a packaged client gets the check by referencing the package itself - without a marker file
+the generators add nothing, and the analyzer checks the calls on the client's enums:
+
+```xml
+<PackageReference Include="Atc.Rest.Api.SourceGenerator" Version="..." PrivateAssets="all" />
+```
 
 ---
 
