@@ -5,12 +5,12 @@
 > [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) ProblemDetails, and that reads every body by its declared media
 > type.
 >
-> A server that references **Atc.Rest.MinimalApi** needs **3.0**, which makes the same move for the errors it produces (validation,
+> A server that references **Atc.Rest.MinimalApi** needs **3.1.1**, which makes the same move for the errors it produces (validation,
 > unhandled exceptions). A server that builds on an older package stops with `ATC_API_DEP013`, and
 > `migrate validate` warns about it (and about an Atc.Rest.Client older than 2.7.0) before a migration. Both are covered here, per consumer: [the server](#️-server-handlers-and-the-wire),
 > [the C# client](#-c-client), [the TypeScript client](#-typescript-client),
 > [extensible enums in the clients](#-extensible-enums-c-and-typescript-clients),
-> [files and XML](#-files-and-xml) and [what Atc.Rest.MinimalApi 3.0 changes](#-atcrestminimalapi-30).
+> [files and XML](#-files-and-xml) and [what Atc.Rest.MinimalApi 3.1.1 changes](#-atcrestminimalapi-311).
 >
 > The full contract is on [[Working with Error Responses]].
 
@@ -23,7 +23,7 @@
 | **Who is affected** | Nearly every API: v3 changes the error responses of every server, and the generated code of every client |
 | **Effort** | Per service: update three packages, build, fix what the compiler reports (mostly error factories and nullable reads), regenerate the TypeScript clients. The work grows with the handlers that built v2's error shapes by hand and the consumers that parse them |
 | **Your API's consumers see** | Error bodies become RFC 9457 ProblemDetails (`application/problem+json`, the message in `detail`); `format: date` values are `yyyy-MM-dd`; validation errors name fields as they are sent. Tell them before you deploy |
-| **Rollout** | Upgrade a server and its clients together. Where that is not possible: `"readEnumMemberNames": true` for enums during the rollout, and the [restore switches](#restoring-v2-behavior-where-you-need-it) for the error handling |
+| **Rollout** | Upgrade a server and its clients together. Where that is not possible: `"readEnumMemberNames": true` for enums during the rollout, and the [restore switches](#restoring-v2-behavior-where-you-need-it) for the error handling. Across several services, migrate the producers (the APIs that publish a client) first - see the [order](#the-order-across-services) |
 | **Prerequisites** | .NET SDK 10.0.401+, `Atc.Rest.MinimalApi` 3.1.1+, `Atc.Rest.Client` 2.7+ |
 | **The steps** | The [checklist](#-checklist) at the end of this page |
 
@@ -145,7 +145,7 @@ property that type drops (`code`, `traceId`) or a field of another type.
 | a validation error (`BadRequest(errors)`) | `ProblemHttpResult` whose `ProblemDetails` is the problem with the field errors |
 | an error given as its declared model (`NotFound(error)`) | a generated result (internal to the contracts assembly) with the model as its value |
 | any of them with a declared response header or a location (`Ok(model, eTag: …)`, `Created(model, location: …)`) | a generated wrapper around the result above: its status code and value are the wrapped result's, and it is an `INestedHttpResult` whose `Result` is the wrapped result |
-| a stream of Server-Sent Events or a JSON array (`Ok(items)`) | a generated `StartedStreamResult<T>` around the framework's result (it sends the headers before the first item), with the same three interfaces |
+| a stream (`Ok(items)`) | a generated stream result in `{root}.Generated.Streaming`: `JsonArrayResult<T>` (a JSON array), `JsonLinesResult<T>`, `JsonSequenceResult<T>`, `MultipartMixedResult<T>`, or `StartedStreamResult<T>` around the framework's result (Server-Sent Events). Each is an `IStatusCodeHttpResult` and an `IValueHttpResult` whose `Value` is the items (the `IAsyncEnumerable<T>` the handler returned); `StartedStreamResult<T>` is an `INestedHttpResult` too. v2's `Ok<IAsyncEnumerable<T>>` is gone |
 
 Assert what the response says instead of which class says it - it holds for every row, and for the next change:
 
@@ -166,10 +166,16 @@ created.Should().BeOfType<Created<Thing>>();
 `IResult` and unwraps any level, without reflection over a private field (as 2.x helpers did with `innerResult`):
 
 ```csharp
+// Down to the first result that has a value: a wrapper with headers carries its inner result's value, and a
+// Server-Sent Events result has the items while the framework's result inside it has none
 public static IResult Unwrap(this IResult result)
-    => result is INestedHttpResult nested ? nested.Result.Unwrap() : result;
+    => result is INestedHttpResult nested and not IValueHttpResult
+        ? nested.Result.Unwrap()
+        : result;
 
-public static T ValueOf<T>(this IResult result, int statusCode)
+public static T ValueOf<T>(
+    this IResult result,
+    int statusCode)
 {
     var inner = result.Unwrap();
     ((IStatusCodeHttpResult)inner).StatusCode.Should().Be(statusCode);
@@ -178,10 +184,18 @@ public static T ValueOf<T>(this IResult result, int statusCode)
 
 // A 400: the validation problem, whichever factory made it
 var problem = result.ValueOf<ValidationProblemDetails>(StatusCodes.Status400BadRequest);
+
+// A stream, of any format: the items the handler returned, to enumerate
+var items = result.ValueOf<IAsyncEnumerable<Account>>(StatusCodes.Status200OK);
 ```
 
+The parameters of `ValueOf` stand on lines of their own: under the ATC coding rules a signature with several
+parameters on one line is `ATC202`, an error in a Release build. A test helper that cast to
+`Ok<IAsyncEnumerable<T>>`, or read v2's private `innerResult` field by reflection, takes the stream the same way:
+`((IValueHttpResult)((INestedHttpResult)result).Result).Value` is the `IAsyncEnumerable<T>` for every stream format.
+
 **A host test for the validation keys.** The keys of a validation 400 are the wire names now (`lines`, not
-`Request.Lines` or `Lines`, see [Atc.Rest.MinimalApi 3.0](#-atcrestminimalapi-30)); they are what a UI maps errors
+`Request.Lines` or `Lines`, see [Atc.Rest.MinimalApi 3.1.1](#-atcrestminimalapi-311)); they are what a UI maps errors
 back to its fields by, and nothing but a test over the real pipeline pins them. [Working with Validations](Working-with-Validations#-error-keys)
 has the `WebApplicationFactory` snippet to copy: POST an invalid body, assert the status and the `errors` keys.
 
@@ -202,7 +216,7 @@ Additive changes, source compatible:
 - **What the generated code would name and not find is an error, whatever the strategy.** v2 checked a `$ref` in a few places only and generated from the rest, so a reference to a schema that is not there inside an `allOf`, an array's `items`, `additionalProperties`, a header, a streaming `itemSchema`, or a reference to a missing parameter, response or request body came out as C# naming a type that does not exist. v3 reports every dangling reference as `ATC_API_SCH013` naming the place, also under `validateSpecificationStrategy: None`. A reference v3 cannot follow - to another file or a URL, a pointer into a component, a 3.1 `$dynamicRef` - is `ATC_API_SCH027` (v2 named only its last segment as missing, or typed a `$dynamicRef` after its anchor), and the reader's own warnings are now reported as `ATC_API_VAL003`. Likewise a parameter with neither `schema` nor `content` (v2 gave the clients an `object`) is `ATC_API_OPR033`, a component schema typed only `null` (nothing was generated for it) is `ATC_API_SCH024`, and two operationIds that differ by case only (`getUser` and `GETUSER`: one generated file) are `ATC_API_OPR032`. A specification with no operations gets a warning, `ATC_API_PTH002`, and no unified `Add…Api()`/`Map…Api()` extensions (they named namespaces that did not exist).
 - **A marker file the generator cannot read stops generation.** v2 warned (`ATC_API_GEN013`) and generated from the defaults - `generate: true`, the project's namespace, every mode on `Auto` - so a typo in a value (`"generate": "yes"`, `"namespace": 5`, `"overlays": "x"`) or a stray comma built a different project without a word in the build output beyond a warning. v3 makes it an error that names the setting and the kind expected, and generates nothing until it is fixed. Two marker files of one kind in a project, which v2 resolved by taking the first one it saw, are `ATC_API_GEN020`.
 - **A `const` without a `type` is a string.** JSON Schema 2020-12 needs no `type` next to `const`, and v2 generated such a property as `object`, which no client could pass the value to. v3 generates `string` (the reader keeps a const as text) for a model property, a parameter and a type name; `ATC_API_SCH016` still notes the const. A `const` with a `type` is unchanged.
-- **The `ATCAPI_FEAT001-004` informations are gone.** v2 reported `readOnly`/`writeOnly`, callbacks and several `servers` as unsupported long after they were, and `links` under an id outside the `ATC_API_` family. v3 reports response `links` - the one feature nothing is generated from - as `ATC_API_OPR035` naming the operations, and nothing for the other three. *Action:* a `dotnet_diagnostic.ATCAPI_FEAT00x.severity` line in `.editorconfig` does nothing any more; remove it, or set `ATC_API_OPR035`.
+- **The `ATCAPI_FEAT001-004` informations are gone.** v2 reported `readOnly`/`writeOnly`, callbacks and several `servers` as unsupported long after they were, and `links` under an id outside the `ATC_API_` family. v3 reports response `links` - the one feature nothing is generated from - as `ATC_API_OPR035` naming the operations, and nothing for the other three. *Action:* remove a `dotnet_diagnostic.ATCAPI_FEAT00x.severity` line from `.editorconfig`. To change `ATC_API_OPR035`, use the marker's `ruleSeverities` (`"ATC_API_OPR035": "none"`) or `x-atc-suppress` - an `.editorconfig` section never reaches a rule about the specification, which is no C# file (see [Suppressing Rules](Analyzer-Rules#-suppressing-rules)).
 - **Every diagnostic carries its category as its title.** v2 showed the raw rule id as the title of CACHE, CLT, MPT, RL, STREAM, VER and WBH diagnostics in the error list; v3 shows "Caching", "Client Configuration", "Multi-Part Specification", "Rate Limiting", "Streaming", "Specification Version" and "Webhook".
 - **A parameter or form field whose wire name holds a quote or a backslash generates.** v2 wrote the name raw into `[FromQuery(Name = "…")]`, the client's `WithQueryParameter("…")`, `queryParams.Add($"…=…")`, `Headers.Add("…")` and the form-field names, so the generated project did not build; v3 escapes them (the `HostileSpec` scenario carries such a parameter).
 - **A generator failure names the exception.** `ATC_API_GEN001`/`003`/`005`/`008` carry the exception type, the first frames of its stack and the inner exception (v2: the bare message, "Object reference not set to an instance of an object" for the most common one), and the steps before the specification is identified (overlays, base file) are under the same catch (v2 could crash the generator - `CS8785` - instead).
@@ -239,7 +253,7 @@ Additive changes, source compatible:
 - **A 404/409/422 body is an object**, not a string. A client that read `"Item not found"` now reads
   `{"title":"Not Found","status":404,"detail":"Item not found",…}`.
 - **400 with nothing declared** is written as a validation problem: `errors` keyed by the wire names the client
-  sent (Atc.Rest.MinimalApi 3.0).
+  sent (Atc.Rest.MinimalApi 3.1.1).
 - **Endpoint metadata** (`.Produces…`) now matches the wire, so a runtime OpenAPI document changes: errors are
   described as `application/problem+json`, declared models with their declared media type.
 - **Statuses below 400 follow RFC 9110** (v2 answered every one but 200/201/202/204 with a ProblemDetails of that
@@ -307,9 +321,13 @@ Additive changes, source compatible:
 - **A 400 declared as a string is a warning, `ATC_API_SRV002`,** on an operation that takes input while the
   ValidationFilter is on: an invalid request is answered with a `ValidationProblemDetails` (`application/problem+json`),
   which the declared string cannot carry, so a client reads only the title. Early v3 builds reported it as Info, which
-  a build does not show. *Action:* declare the 400 as `ValidationProblemDetails` (the generated result's `BadRequest`
-  then takes it), or `NoWarn` the rule where the string is what a handler answers. Under `TreatWarningsAsErrors`
-  (the ATC coding rules turn it on for Release) the warning fails the build, so do one of the two before the bump
+  a build does not show. It is reported on the operation's line in the specification. *Action:* one of three -
+  declare the 400 as `ValidationProblemDetails` (the generated result's `BadRequest` then takes it); remove the 400's
+  `content` (the 400 is then the problem); or switch the rule off where the string is what a handler answers, with
+  `x-atc-suppress: [ATC_API_SRV002]` on the operation or its path item, or `ruleSeverities` / `suppressRules` in the
+  marker for the whole project. Either of the first two changes a published client's `BadRequestContent` from
+  `string` to the problem - check what the client's consumers read before you choose. Under `TreatWarningsAsErrors`
+  (the ATC coding rules turn it on for Release) the warning fails the build, so do one of the three before the bump
   is complete.
 - **A parameters record builds with the Request Delegate Generator.** ASP.NET Core's RDG (what a Native AOT build
   binds the endpoints with) could not build a record with an optional string or list parameter (CS8639) - one step
@@ -319,10 +337,27 @@ Additive changes, source compatible:
   unchanged. *Action:* only for code that builds parameters records itself (a handler test, say): passing `null` for
   a parameter that has a default now gives the default, as an absent query value does, and a value deconstructed from
   such a position carries no nullable annotation.
+- **A stream starts at its first item.** v2's `TypedResults.Ok(stream)` serialized the stream after the status was
+  set, so an exception at the first item (a filter parsed inside the stream, a database that cannot be reached) was
+  still a problem answer. Every v3 stream result (JSON array, JSON Lines, JSON Text Sequence, `multipart/mixed`,
+  Server-Sent Events) waits up to `SequentialStreamWriter.FirstItemWait` (one second by default; a settable static in
+  `{root}.Generated.Streaming`, for the whole process) for the first item before it sends the status and the headers:
+  a stream that fails within that time is a problem answer (a 500, or the status the exception is mapped to), and a
+  quiet stream gets its headers when the time is up. A failure after that - also a first item that comes later than
+  `FirstItemWait` and then throws - is a 200 whose body is cut off, and a client sees the error only while it reads
+  the items. *Action:* check the input in the handler, before it returns the stream (parse the filter, check that the
+  entity exists), return `BadRequest` / `NotFound` from there, and declare those statuses.
+- **A client model you persist is written with string enum values.** A string enum in a v3 client carries its own
+  converter, so it is a string in every serializer - also in your own (a cache, a queue message, a file). v2's client
+  enums had none, so the same serializer with default options wrote numbers (`"roles":[2]`). An extensible enum
+  reads such a number as the member at that position; a v2 reader of a v3-written value (`"roles":["admin"]`) throws a `JsonException`. That happens during a rolling
+  deploy (old instances read what new ones wrote) and after a rollback. *Action:* version the cache key or the
+  payload (`user:v3:{id}`) when you take the v3 client into code that persists its models.
 
 ### Host wiring (new, on by default)
 
-The generated `Add{Project}Api()` / `Map{Project}Api()` now call `services.AddProblemDetails()` and
+The generated `Add{Project}Api()` / `Map{Project}Api()` are in the `{root}.Generated.Extensions` namespace
+(`using Contoso.Api.Generated.Extensions;` in `Program.cs`). They now call `services.AddProblemDetails()` and
 `app.UseStatusCodePages()`, so empty-bodied errors and framework errors get a ProblemDetails too. Both can be
 turned off:
 
@@ -336,13 +371,33 @@ working: `AddProblemDetails()` only registers what is missing, and a second stat
 response that already has a body. You can remove your own calls - keep them only if they configure something
 (`AddProblemDetails(o => o.CustomizeProblemDetails = …)`).
 
+A host that calls `UseStatusCodePages()` but **not** `AddProblemDetails()` changes on the wire: its status code
+pages wrote a `text/plain` body (`Status Code: 404; Not Found`), and with the ProblemDetails service that
+`Add{Project}Api()` registers they write `application/problem+json`. That is the point of the change, but it is a
+change its consumers see - tell them with the other error-body changes.
+
 **Without Atc.Rest.MinimalApi too.** v2 generated `Add{Project}Api()` / `Map{Project}Api()` only for a project that
 references the package; a server on the generator alone had `MapEndpoints()` and wired the rest by hand. v3 generates
 the pair for both, so the host wiring does not depend on a second package: without it `Map{Project}Api()` adds
 `UseExceptionHandler()` where the package's error handler would stand. If your `Program.cs` is
-`AddApiHandlersFromDomain()` + `MapEndpoints()`, switch to `Add{Project}Api()` + `Map{Project}Api()` - the table in
-[[Working with Error Responses]] lists what `MapEndpoints()` alone leaves out (ProblemDetails, the enum converter,
-the output cache, authentication before a user-partitioned rate limiter, the XML problem writer).
+`AddApiHandlersFrom{HandlerProject}()` + `MapEndpoints()`, replace `MapEndpoints()` with `Map{Project}Api()` and add
+`Add{Project}Api()` **next to** the handler registration - it registers no handler, so the handler project's
+`AddApiHandlersFrom{HandlerProject}()` stays (and `AddApiValidatorsFrom{HandlerProject}()` where that project has
+validators). The table in [[Working with Error Responses]] lists what `MapEndpoints()` alone leaves out
+(ProblemDetails, the enum converter, the output cache, authentication before a user-partitioned rate limiter, the
+XML problem writer).
+
+```csharp
+using Contoso.Api.Generated.Extensions;
+
+builder.Services.AddContosoApi();               // the services the specification needs
+builder.Services.AddApiHandlersFromDomain();    // the handlers, from Contoso.Api.Domain
+// ...
+app.MapContosoApi();                            // was: app.MapEndpoints();
+```
+
+The handler registration is named after the last part of the handler project's assembly name:
+`Contoso.Api.Domain` gives `AddApiHandlersFromDomain()`, `Contoso.Api.Handlers` `AddApiHandlersFromHandlers()`.
 
 **`Use{Project}Api()` is gone.** v2 generated it (with Atc.Rest.MinimalApi) to add the global error handler and nothing
 else. `Map{Project}Api()` adds that handler itself, first, with the `UseGlobalErrorHandler` switch and
@@ -373,7 +428,17 @@ app.MapMyApi(options => options.HostOwnsPipeline = true);
 `HostOwnsPipeline` leaves every middleware the host has a counterpart of to the host - the error handler, status code
 pages, authentication and authorization, whatever their own switches say, and any middleware of that kind a later
 version adds. What only the specification knows stays: the rate limiter (`x-ratelimit-*`), the output cache (it stands
-aside when the host added `UseOutputCache()` itself) and the endpoints. Each middleware also keeps a switch of its own
+aside when the host added `UseOutputCache()` itself) and the endpoints.
+
+**When to use it.** A host that adds authentication only in some environments (outside Development, say), or that
+puts middleware of its own between the error handler and the endpoints, must set it - without it,
+`Map{Project}Api()` adds authentication and its own error handler in every environment, where it is called. With it,
+the host's own `UseExceptionHandler()` / `UseGlobalErrorHandler()`, `UseStatusCodePages()`, `UseAuthentication()`
+and `UseAuthorization()` stay in `Program.cs`; remove none of them. `Map{Project}Api()` still adds `UseRateLimiter()`
+for a specification with `x-ratelimit-*`, so a host's own `UseRateLimiter()` is then redundant - and harmless: a
+second rate limiter middleware does not take a second permit. A host's own call to `AddApiRateLimiting()` is a
+different matter: `Add{Project}Api()` registers the policies already (`UseRateLimiting`), and the same policy name
+registered twice makes `RateLimiterOptions` throw - remove that call, or turn `UseRateLimiting` off. Each middleware also keeps a switch of its own
 (`UseGlobalErrorHandler`, `UseStatusCodePages`, `UseAuthentication`, ...) for a host that wants only one of them off.
 A feature switch exists only when the specification declares the feature: `UseRateLimiter` / `UseRateLimiting` with
 `x-ratelimit-*`, `UseAuthentication` / `UseAuthorization` / `UseSecurity` when the specification secures an operation,
@@ -409,8 +474,8 @@ The same name is used for `Add{Project}ApiVersioning()`, `Map{Project}Webhooks()
 old name.
 
 **`Add{Project}Handlers()` is gone** (and `Add{Project}WebhookHandlers()`). Both were public and registered nothing -
-their bodies were commented-out hints. The handlers are registered by the domain project
-(`AddApiHandlersFromDomain()`); remove a call to either.
+their bodies were commented-out hints. The handlers are registered by the handler project
+(`AddApiHandlersFrom{HandlerProject}()`, e.g. `AddApiHandlersFromDomain()`); remove a call to either.
 
 **Output caching is wired too** when the specification has `x-cache-type: output`. In v2 the policies were generated
 and attached to the endpoints, but nothing cached until the host called `AddApiOutputCaching()` and
@@ -593,7 +658,8 @@ public sealed record Pet(
 | creates a model positionally (`new Pet("x", "Rex", …)`) where the spec lists an optional property before a required one - the parameter order changed | named arguments: `new Pet(Tag: "x", Name: "Rex")` |
 | creates an operation's parameters record (`{Operation}Parameters`, client and server) positionally - an optional parameter is now `= null` and comes after the required ones, as an optional model property does | name the optional parameters you send: `new ListEventsParameters(feedId, LastEventId: id)` |
 | implements an interface with it (`long Id` for an optional `id`) | an explicit implementation, or make the property required in the spec |
-| a property the API always sends, now with `?` noise everywhere | list it in the schema's `required` - that is what the specification should say (for a schema that is **only a response**; see below) |
+| a property the API always sends, now with `?` noise everywhere | list it in the schema's `required` - that is what the specification should say (for a schema that is **only a response**; see below). Only for a value that is always there and never `null`: a host that leaves nulls out (`DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull`) sends a required but nullable property as no property at all, and a client then reads a missing required property |
+| creates a model positionally, and the spec is about to get `required` | switch to named arguments **first**: a property listed in `required` moves to the front of the constructor, and two neighbours of the same type would swap without a compiler error |
 
 **A schema that travels both ways.** `required` means *present*, in both directions. A schema that is a `GET`
 response **and** a `PUT`/`PATCH` body - a settings object, say - cannot be required one way and optional the other:
@@ -603,6 +669,13 @@ Split it: the full schema for the response (everything `required`), and a reques
 `default` on an update request to keep a property non-nullable - an absent property would then overwrite the stored
 value with the default. `readOnly` / `writeOnly` do not solve this: they say which direction a property travels in,
 not whether it must be there.
+
+Splitting has a cost for an API that publishes a client: the request type gets a new name (`UpdateSettingsRequest`
+instead of `Settings`), and every consumer that builds the body must change. Where that is too much, keep one schema
+with optional properties and check in the handler what a request must carry (`if (request.Theme is null) return
+BadRequest("theme is required.");`). And know what `required` does on a schema that is only a request: the server
+answers a body without the property with a 400, and the property moves to the front of the generated constructor,
+so code that builds the model positionally must change too.
 
 Before you split, move the schema's **inline enums and objects** to `components/schemas`. An inline enum belongs to
 the schema it is written in, so a copy in the request schema becomes a second C# type with the same values
@@ -615,7 +688,7 @@ gives it (`{Schema}{Property}`, here `SettingsTheme`), and no C# name changes.
 value, now overwrites what is stored (a password field left `""` clears the password). Send `null` - leave it out -
 for every property the client does not edit.
 
-To keep a property non-nullable, list it in `required` or give it a `default` - in Strict mode ATC_API_SCH022 (Info) lists the object schemas without a `required` list. `dotnet build` does not print an Info diagnostic (the IDE's error list shows it); to see every such schema in the build output while you migrate, raise it in `.editorconfig`: `[*.{yaml,yml}]` `dotnet_diagnostic.ATC_API_SCH022.severity = warning` (see [Analyzer Rules](Analyzer-Rules)). New, opt-in: `"strictRequiredProperties": true` in the client marker makes a response that leaves out a required property fail with a `JsonException` instead of a `null` inside a non-nullable property.
+To keep a property non-nullable, list it in `required` or give it a `default` - in Strict mode ATC_API_SCH022 (Info) lists the object schemas without a `required` list. `dotnet build` does not print an Info diagnostic (the IDE's error list shows it); to see every such schema in the build output while you migrate, raise it in the marker file: `"ruleSeverities": { "ATC_API_SCH022": "warning" }` (see [Suppressing Rules](Analyzer-Rules#-suppressing-rules)). An `.editorconfig` section for `*.yaml` does nothing here: the compiler gives severities to C# files only. SCH022 is a Strict rule; under `Standard` - the usual setting for a third-party specification - nothing reports it, and an [overlay](Working-with-Overlays) is the way to add `required` to a specification you do not own. New, opt-in: `"strictRequiredProperties": true` in the client marker makes a response that leaves out a required property fail with a `JsonException` instead of a `null` inside a non-nullable property.
 
 ---
 
@@ -631,9 +704,11 @@ To keep a property non-nullable, list it in `required` or give it a `default` - 
 - **An `allowReserved` query value keeps only the reserved characters as they are** (`:/?[]@!$&'()*+,;=`) and encodes
   everything else; a `#` is always encoded. The TypedClient wrote the value raw, so `C#` cut the URL at the fragment and
   a space made it invalid.
-- **TypedClient, a success without a body.** The Throw style returns `null` for a 204 or an empty 200 (it threw a
-  `JsonException`); an operation that declares a bodyless success beside its model (Standard mode - Strict reports
-  `ATC_API_OPR018`) returns `T?`. The Result style never throws for a success whose body is no JSON (a proxy's HTML
+- **TypedClient, a success without a body.** In the Throw style, an operation that declares a bodyless success beside
+  its model (a 204 next to the 200 - Standard mode; Strict reports several 2xx as `ATC_API_OPR018`) returns `T?`, and
+  an empty answer is `null`. An operation that declares only the model throws a `JsonException` for an empty answer
+  ("The 200 answer has no body, but the operation declares a Thing for it."), as v2 threw - never a `null` through
+  the non-nullable return type. The Result style never throws for a success whose body is no JSON (a proxy's HTML
   page) - it reports `IsSuccess: false` with the body in `Content`.
 - **TypedClient bounds.** An error's exception message carries at most 4 KB of its body (v2 read a 10 MB proxy page
   into it). `DownloadedFile.FileName` is the last segment of the name the server sent - `../../evil.txt`,
@@ -642,7 +717,7 @@ To keep a property non-nullable, list it in `required` or give it a `default` - 
   JSON Text Sequence record, multipart part and Server-Sent Event, and per line of a JSON Lines or multipart stream -
   so a JSON Lines line or an event over 16 MB, which v2 read, needs the limit raised. The TypeScript clients have the same limit as
   `streamLimits.maxRecordLength` (exported next to `ApiClient`; a `RangeError`), for every framing.
-- **A streamed operation of the EndpointPerOperation client returns its own result class.** `I{Operation}Endpoint.ExecuteAsync` returned `Task<StreamingEndpointResponse<T>>`; it returns `Task<{Operation}EndpointResult>`, a class derived from `StreamingEndpointResponse<T>` with `Is{Status}`, the typed `{Status}Content` of each declared error (a `ProblemDetails`, the declared model, the `default` model - where v2 had only the text in `ErrorContent`) and a property per declared response header. Code that awaits the call and keeps the result in a `StreamingEndpointResponse<T>` variable, or in `var`, compiles unchanged. Two things do not: a hand-written implementation of `I{Operation}Endpoint` (a test double) returns the new type - build it with `{Operation}EndpointResult.Ok(items)` or `.NotFound(model)` - and a method group or lambda converted to `Func<…, Task<StreamingEndpointResponse<T>>>` needs `async … => await …` (a `Task<T>` is not a `Task` of its base type).
+- **A streamed operation of the EndpointPerOperation client returns its own result class.** `I{Operation}Endpoint.ExecuteAsync` returned `Task<StreamingEndpointResponse<T>>`; it returns `Task<{Operation}EndpointResult>`, a class derived from `StreamingEndpointResponse<T>` with `Is{Status}`, the typed `{Status}Content` of each declared error (a `ProblemDetails`, the declared model, the `default` model - where v2 had only the text in `ErrorContent`) and a property per declared response header. Code that awaits the call and keeps the result in a `StreamingEndpointResponse<T>` variable, or in `var`, compiles unchanged. Two things do not: a hand-written implementation of `I{Operation}Endpoint` (a test double) returns the new type - build it with `{Operation}EndpointResult.Ok(items)` or `.NotFound(model)` (see [test doubles](#test-doubles-of-an-endpointperoperation-client) below) - and a method group or lambda converted to `Func<…, Task<StreamingEndpointResponse<T>>>` needs `async … => await …` (a `Task<T>` is not a `Task` of its base type). For a generic helper that alone does not compile: with `Stream<T>(Func<CancellationToken, Task<StreamingEndpointResponse<T>>> call)`, `Stream(async ct => await endpoint.ExecuteAsync(parameters, cancellationToken: ct))` is `CS0411` - `Task<T>` is invariant, so `T` is not inferred from the lambda. Pass the type argument (`Stream<Account>(async ct => await …)`), or let the helper take the result itself: every streamed result implements Atc.Rest.Client's `IStreamingEndpointResponse<T>` (`IDisposable`), from which `T` is inferred - `using var result = await endpoint.ExecuteAsync(…); await foreach (var item in Stream(result))`.
 - **The EndpointPerOperation client reads streams with Atc.Rest.Client.** The generated `…Generated.Streaming.StreamReaders` class is gone from that client (the TypedClient keeps its own), and the endpoints no longer take an `IContractSerializer`. Set the record limit with `AtcRestClientOptions.MaxStreamRecordLength` where `StreamReaders.MaxRecordLength` was set. The library's readers differ in three places: an event stream yields only unnamed events (and `message`) as items - a named event with JSON data, which v2 could read as an item with default values, is read past; a streamed JSON array with an empty body is no items (it threw a `JsonException`); an error body is read up to 1 MiB (`MaxErrorContentLength`).
 - **The test factories of a result build case-insensitive headers**, as a response from the wire has them.
 - **The C# stream readers on what stands between records.** The limit of a `multipart/mixed` part is in bytes, as
@@ -698,7 +773,8 @@ To keep a property non-nullable, list it in `required` or give it a `default` - 
 - **A `TypedClient` registered with its `Add{Client}` extension takes its serializer options from DI** - the generated
   `ApiClientJsonOptions`, starting from the client's defaults. Adjust them with the extension's new optional
   `configureJsonSerializerOptions` callback or `services.Configure<ApiClientJsonOptions>(...)`. v2 always used the
-  fixed defaults. See
+  fixed defaults. A registration of your own (`new XClient(httpClient)` in a factory, `AddHttpClient<XClient>()`)
+  does not see these options - switch it to the generated `Add{Client}` and resolve `I{Client}`. See
   [The Generated Registration and Its Serializer Options](Working-with-CSharp-Client#-the-generated-registration-and-its-serializer-options).
 - **`EndpointPerOperation`** parses what a v3 server writes. Declared `ProblemDetails` / `ValidationProblemDetails`
   map to the built-in types, a declared model / string / text to that type under any `+json` or text media type.
@@ -765,6 +841,43 @@ To keep a property non-nullable, list it in `required` or give it a `default` - 
 
 - **The clients' JSON options add no `JsonStringEnumConverter` of their own.** Every generated enum is served by the generated `EnumWireConverterFactory` (and a string enum by its own `JsonStringEnumConverter<T>`), so the options work in a trimmed or Native AOT app. *Action:* only if you reuse `ApiClientJsonOptions` for enums of your own: add `JsonStringEnumConverter<TEnum>` for them. The EndpointPerOperation serializer starts from Atc.Rest.Client's default options, which write other enums as strings while reflection-based serialization is on.
 
+### Test doubles of an EndpointPerOperation client
+
+A result has a factory per status the operation declares: `GetAccountByIdEndpointResult.Ok(account)`,
+`.NotFound(problem)`, and `ListAccountsEndpointResult.Ok(items)` for a stream. A status the operation does not declare
+(a 502 from a gateway) has no factory; build it with the constructor. The client's `ProblemDetails` and
+`ValidationProblemDetails` are records with positional parameters and no defaults (`new ProblemDetails()` is
+`CS7036`), so name every argument:
+
+```csharp
+var problem = new ProblemDetails(
+    Type: null,
+    Title: "Bad Gateway",
+    Status: 502,
+    Detail: "The upstream did not answer.",
+    Instance: null);
+
+var result = new GetAccountByIdEndpointResult(
+    new EndpointResponse(
+        isSuccess: false,
+        statusCode: HttpStatusCode.BadGateway,
+        content: string.Empty,
+        contentObject: problem,
+        headers: new Dictionary<string, IEnumerable<string>>(StringComparer.OrdinalIgnoreCase)));
+
+var invalid = GetAccountByIdEndpointResult.BadRequest(new ValidationProblemDetails(
+    Type: null,
+    Title: "One or more validation errors occurred.",
+    Status: 400,
+    Detail: null,
+    Instance: null,
+    Errors: new() { ["id"] = ["The id field is required."] }));
+```
+
+The result of a streamed operation takes a `StreamingEndpointResponse<T>` (`content:` the items,
+`errorContentObject:` the problem, `httpResponse: null`); it is `IDisposable`, so the analyzers ask for a `using`
+(`CA2000`).
+
 ---
 
 ## 🧩 Extensible enums (C# and TypeScript clients)
@@ -776,19 +889,32 @@ is on [[Working with Extensible Enums]].
 - **C# clients:** `enum DeviceStatus` becomes `readonly record struct DeviceStatus`, with the same name and
   namespace. `DeviceStatus.Online`, `==`, assignment, `ToString()` and `ToWireValue()` work as before; a `switch`
   goes over `status.Value` with the constants in `DeviceStatus.Names`, `Enum.GetValues<DeviceStatus>()` becomes
-  `DeviceStatus.KnownValues`, and `[InlineData(DeviceStatus.Online)]` becomes `MemberData`. The compiler reports
-  each place (CS9135, CS0315, CS0030). A helper constrained to `Enum` (such as Atc's `ToEnumOrDefault`) no longer
+  `DeviceStatus.KnownValues`, and `[InlineData(DeviceStatus.Online)]` becomes `MemberData` or the wire string. The
+  compiler reports each place: CS9135 (a `case`, and `x is DeviceStatus.Online` - use `==`), CS0315, CS0030, and
+  CS0182 (an attribute argument must be a constant). A helper constrained to `Enum` (such as Atc's `ToEnumOrDefault`) no longer
   takes the client's type (CS0315): convert from an enum of your own with `new DeviceStatus(mine.ToString())` when
   its member names are the wire values, and back with
   `status.Value.ToEnumOrDefault(Mine.Unknown)` (Atc's string overload, case-insensitive) or
-  `Enum.TryParse<Mine>(status.Value, out var mine)`. In v2 a
+  `Enum.TryParse<Mine>(status.Value, out var mine) && Enum.IsDefined(mine)` - `Enum.TryParse` also accepts a number
+  (`"5"` gives `(Mine)5`), so check `IsDefined` too. In v2 a
   value the client did not know made `System.Text.Json` throw, and the
   caller lost the whole response.
 - **A string becomes the enum only when written out:** `(DeviceStatus)"online"` or `new DeviceStatus("online")`
   (`DeviceStatus s = "online";` does not compile, CS0266), so `cond ? null : DeviceStatus.Online` is a
   `DeviceStatus?`. Two things compile and still need a change: `Enum.TryParse<DeviceStatus>` / `Enum.Parse` /
-  `Enum.IsDefined` throw at run time (use `DeviceStatus.TryParse` or the conversion), and a `switch` on an optional
-  property goes over `status?.Value`.
+  `Enum.IsDefined` throw at run time ([ATC_API_CLT003](Analyzer-Rules#atc_api_clt003) reports them), and a `switch`
+  on an optional property goes over `status?.Value`. Do not swap `Enum.TryParse<DeviceStatus>` for
+  `DeviceStatus.TryParse` one for one: the struct's `TryParse` accepts every value, an unlisted one too, so a
+  fallback for an unknown value never runs again. Keep it with `IsKnown`:
+  `new DeviceStatus(text) is { IsKnown: true } status ? status : DeviceStatus.Offline`.
+- **An optional enum property is a `Nullable<T>`** (`DeviceStatus?`), like every optional property. An extension
+  method on `this DeviceStatus value` cannot be called on it (a receiver takes no nullable conversion) - and it changes
+  back when the producer lists the property in `required`. `status.ToString()` of a missing value is `""`, where v2's
+  non-nullable enum gave the first member's name.
+- **An unknown value is not "not X".** `if (status != DeviceStatus.Online) MarkAsBroken()` compiles unchanged and
+  now treats every value a server adds later as broken. Treat an unknown value as *not decided yet* - skip it, retry
+  it, show it as it is - and gate on `IsKnown` first. A test for it must use a value of the type the code actually
+  handles: `new DeviceStatus("rebooting")` passed to code that has no branch for `DeviceStatus` at all proves nothing.
 - **TypeScript clients:** a union is `'online' | 'offline' | (string & {})` and a Zod enum schema accepts any
   string. A `switch` needs a `default`; a `never` check in it no longer compiles.
 - **Servers keep strict C# enums**, and integer enums stay C# enums everywhere (they already hold any number).
@@ -940,6 +1066,7 @@ file, and an XML body of a component model is a model. The full picture is on [[
 | `migrate execute` writes `"validateSpecificationStrategy": "Standard"` for a non-strict old configuration (v2 wrote `"Default"`, which the build read as standard) | nothing |
 | New client setting `extensibleEnums` (default `true`) - see [Extensible enums](#-extensible-enums-c-and-typescript-clients) | `false` keeps C# enums |
 | New setting `readEnumMemberNames` (server and client markers, default `false`): a string enum is also read by its C# member name, for a rollout next to v2 peers - see [the enum break](#behavior-changes-you-cannot-see-at-compile-time) | nothing - opt-in |
+| New setting `ruleSeverities` in every marker: the severity of a rule about the specification (`{ "ATC_API_SCH022": "warning" }`; `default`, `none`, `silent`, `suggestion`, `warning`, `error`), applied by the generator. An `.editorconfig` severity never reached these rules - see [Suppressing Rules](Analyzer-Rules#-suppressing-rules) | replace `[*.{yaml,yml}]` `dotnet_diagnostic.ATC_API_*.severity` lines with it |
 | New setting `overlays` in every marker: OpenAPI Overlay files applied to the specification before it is validated and generated - see [Working with Overlays](Working-with-Overlays) | nothing - opt-in |
 | New server setting `apiName`: the name in `Add{Project}Api()` / `Map{Project}Api()` - see [`{Project}` is the API's name](#host-wiring-new-on-by-default) | optional: set it to keep a v2 name |
 
@@ -992,7 +1119,7 @@ v2 applied one retry policy to every request of a client: path- and operation-le
 | "No retry" keeps the policy's timeout (v2: an operation-level disable had no effect at all) | nothing |
 | TS Axios: `Retry-After` now reaches the back-off (v2 dropped the header) | nothing |
 | TS: 408 and 505-599 are now retried too (v2: 500-504 and 429 only) - the same transient set as the C# client | nothing |
-| TS hooks: generated React Query queries default to `retry: false`, SWR queries to `shouldRetryOnError: false` (the ApiClient owns retry; the library's own retry multiplied the attempts and re-sent `x-retry-enabled: false` GETs). SWR query hooks gained an optional `config` parameter | nothing - a global `retry` in `QueryClient` no longer applies to generated hooks; pass `{ retry: … }` per hook to turn it back on |
+| TS hooks: in a client of a specification that declares a retry policy (`x-retry-policy` at any level), the generated React Query queries default to `retry: false` and SWR queries to `shouldRetryOnError: false` - the ApiClient owns retry then, and the library's own retry would multiply the attempts and re-send `x-retry-enabled: false` GETs. Without `x-retry-policy` the ApiClient does not retry, and the hooks leave retry to the app's `QueryClient` / `SWRConfig`. SWR query hooks gained an optional `config` parameter | with `x-retry-policy`: a global `retry` in `QueryClient` no longer applies to generated hooks; pass `{ retry: … }` per hook to turn it back on. Without it: nothing |
 | An `x-retry-*` setting no policy reads (no `x-retry-policy` in the document, or a setting below the level its policy is declared) is now an `ATC_API_RTY001` warning; v2 dropped it silently | specs that see the warning: give that level its own `x-retry-policy`, or move the setting to where the policy is declared |
 
 > ⚠️ Check specs that relied on retrying POSTs through a path- or document-level policy - for example a payment
@@ -1000,9 +1127,10 @@ v2 applied one retry policy to every request of a client: path- and operation-le
 
 ---
 
-## 🧱 Atc.Rest.MinimalApi 3.0
+## 🧱 Atc.Rest.MinimalApi 3.1.1
 
-What the package changes for errors it produces itself (the validation filter and the global error handler):
+What the package (3.0 and later; 3.1.1 is the version the generator requires) changes for errors it produces itself
+(the validation filter and the global error handler):
 
 | Change | v2 | v3 |
 |---|---|---|
@@ -1061,31 +1189,92 @@ Better than restoring: throw a domain exception mapped with `MapException`, or r
 
 ## ✅ Checklist
 
-1. Update `Atc.Rest.Api.SourceGenerator` to 3.x and, where the server references it, `Atc.Rest.MinimalApi` to 3.1.1 or
-   later with it (`ATC_API_DEP013`: a form endpoint validates its request with the package's `RequestValidation`), and
-   `Atc.Rest.Client` (for EndpointPerOperation clients and the TypedClient's Result style) to 2.7.0. Atc.Rest.MinimalApi
-   3.1 no longer depends on `Scalar.AspNetCore`: a host that maps a Scalar page references it itself (3.0.x brought it
-   along, and a host on an older Scalar failed restore with `NU1605`).
-2. Build. Fix the [source breaks](#source-breaks) the compiler reports (typically `NotFound("…")` where the spec
-   declares a model).
-3. Fix the reads of optional properties the compiler reports - they are nullable now
+Every step a migration needs, in order; each links to the details above.
+
+1. **The SDK.** Install .NET SDK 10.0.401 or later on developer machines and CI, and let a `global.json` allow it
+   ([the build needs .NET SDK 10.0.401](#-the-build-needs-net-sdk-100401-or-later)).
+2. **The packages.** Update `Atc.Rest.Api.SourceGenerator` to 3.x, and with it:
+   - **A server:** `Atc.Rest.MinimalApi` 3.1.1 or later (`ATC_API_DEP013`: a form endpoint validates its request with
+     the package's `RequestValidation`). 3.1.1 depends on `Atc` 4.0.0 or later (3.1.0 and earlier on Atc 3.0.186): a
+     project with a direct `Atc` 3.x reference - the host, or a project it references - fails restore with `NU1605`
+     before the generator runs, so raise that reference to 4.0.0 in the same step. Atc.Rest.MinimalApi 3.1 no longer
+     depends on `Scalar.AspNetCore`: a host that maps a Scalar page references it itself (3.0.x brought it along, and
+     a host on an older Scalar failed restore with `NU1605`).
+   - **An EndpointPerOperation client, or a TypedClient in the Result style:** `Atc.Rest.Client` 2.7.0
+     (`ATC_API_DEP011`). It depends on `Microsoft.Extensions.Http`, `Microsoft.Extensions.Options`,
+     `Microsoft.Extensions.DependencyInjection.Abstractions`, `Microsoft.Bcl.AsyncInterfaces` and `System.Text.Json`
+     10.0.13 or later: a project that pins one of them lower gets `NU1605` - raise the pin.
+   - **A TypedClient in the Throw style without file uploads:** it needs no `Atc.Rest.Client` at all
+     (`ATC_API_DEP014` says when it does). Remove the reference instead of updating it; reference
+     `Microsoft.Extensions.Http` directly for the generated `Add{Client}` registration.
+   - **A client project** needs no `Atc` or `Atc.Rest`. Do not take the server's Atc 4 bump into a client package you
+     publish: its package dependencies carry it to every consumer.
+3. **Named arguments before `required`.** Where code creates models or parameters records positionally, switch it to
+   named arguments **before** anyone adds `required` to the specification: a required property moves to the front of
+   the constructor, and two neighbours of the same type swap without an error
    ([C# models](#-c-models-server-and-client)).
-4. Search handler code for `Forbidden()` used as a challenge, and for exceptions thrown to get 409/401/400.
-5. Regenerate TypeScript clients; handle `clientError` and the new arms.
-6. If you use `x-retry-*`: add `x-retry-enabled: true` to the POST/PATCH operations that should still be retried,
-   and remove retry workarounds (separate clients without resilience, `retryPolicy: false` for some endpoints).
-7. Tell API consumers: errors are ProblemDetails, the message is in `detail`, validation keys are wire names.
-8. Downloads: replace `BinaryEndpointResponse` (EndpointPerOperation) and `byte[]` (TypedClient) with the generated
-   `DownloadedFile`; handle `ContentOrFile<T>` / `IsOkFile` / `Model | Blob` where a `200` declares a model and a
-   file ([files and XML](#-files-and-xml)).
-9. Browser clients that need a download's file name: expose `Content-Disposition` in the API's CORS policy.
-10. Properties and parameters declared `format: date` are `DateOnly` now: fix the code that built or read them as
+4. **Build.** Fix the [source breaks](#source-breaks) the compiler reports (typically `NotFound("…")` where the spec
+   declares a model). Build again once the errors are gone: the first build reports fewer nullable warnings than
+   there are, because the compiler does not report them on a call that has an error.
+5. Fix the reads of optional properties the compiler reports - they are nullable now
+   ([C# models](#-c-models-server-and-client)). Where a property is always sent, list it in `required` instead - only
+   for a value that is never `null`.
+6. **`ATC_API_SRV002` fails a Release build** under `TreatWarningsAsErrors`. Declare the 400 as
+   `ValidationProblemDetails`, remove its `content`, or switch the rule off for that operation (`x-atc-suppress`) -
+   and check first what a published client's consumers read from `BadRequestContent`
+   ([the warning](#behavior-changes-you-cannot-see-at-compile-time)).
+7. **Remove `SkipFirstLevelOnValidationKeys`** - it does nothing under the default key style
+   ([Atc.Rest.MinimalApi 3.1.1](#-atcrestminimalapi-311)). Remove its `ValidationFilterOptions` registration with it when
+   it set nothing else, and the `using Atc.Rest.MinimalApi.Filters.Endpoints;` that is then unused - `IDE0005` fails
+   a Release build under the ATC coding rules.
+8. **The host.** Add `using {root}.Generated.Extensions;`, replace `MapEndpoints()` with `Map{Project}Api()`, and add
+   `Add{Project}Api()` next to `AddApiHandlersFrom{HandlerProject}()` - it registers no handler. A host that orders its
+   own pipeline, or adds authentication only in some environments, sets `HostOwnsPipeline = true`
+   ([host wiring](#host-wiring-new-on-by-default)).
+9. **Handler tests.** Rewrite helpers that cast to `Ok<IAsyncEnumerable<T>>`, assert a concrete result type or read a
+   private field by reflection: read the status and the value through `IStatusCodeHttpResult` / `IValueHttpResult`
+   ([handler unit tests](#source-breaks)).
+10. **Rule severities.** Replace `[*.{yaml,yml}]` `dotnet_diagnostic.ATC_API_*.severity` lines in `.editorconfig` -
+    they never reach a rule about the specification - with the marker's `ruleSeverities` (or `suppressRules`,
+    `x-atc-suppress`) ([Suppressing Rules](Analyzer-Rules#-suppressing-rules)).
+11. Search handler code for `Forbidden()` used as a challenge, and for exceptions thrown to get 409/401/400.
+12. **Streams.** Check a stream's input in the handler before it returns the stream, and return the 400 / 404 from
+    there: a stream that fails after `FirstItemWait` (one second) is a 200 with a cut body
+    ([a stream starts at its first item](#behavior-changes-you-cannot-see-at-compile-time)).
+13. **TypeScript clients.** Update the CLI tool first - `dotnet tool update atc-rest-api-gen` where
+    `.config/dotnet-tools.json` lists it - then regenerate the clients; handle `clientError` and the new arms. Without
+    `x-retry-policy` the generated hooks now follow the app's own retry setting ([TypeScript client](#-typescript-client)).
+14. If you use `x-retry-*`: add `x-retry-enabled: true` to the POST/PATCH operations that should still be retried,
+    and remove retry workarounds (separate clients without resilience, `retryPolicy: false` for some endpoints).
+15. Tell API consumers: errors are ProblemDetails, the message is in `detail`, validation keys are wire names.
+16. Downloads: replace `BinaryEndpointResponse` (EndpointPerOperation) and `byte[]` (TypedClient) with the generated
+    `DownloadedFile`; handle `ContentOrFile<T>` / `IsOkFile` / `Model | Blob` where a `200` declares a model and a
+    file ([files and XML](#-files-and-xml)).
+17. Browser clients that need a download's file name: expose `Content-Disposition` in the API's CORS policy.
+18. Properties and parameters declared `format: date` are `DateOnly` now: fix the code that built or read them as
     `DateTimeOffset`, and tell API consumers the wire value is `yyyy-MM-dd`.
-11. Build the code that uses a generated client and fix the enum uses the compiler reports (`switch` over `.Value`
-    with `Names`, `KnownValues`); then look for the places where a value the client does not know should be handled
-    (`IsKnown`) - see [[Working with Extensible Enums]].
-12. A client or server that stays on v2 while its peer moves to v3: look for string enums whose values differ from
+19. Build the code that uses a generated client and fix the enum uses the compiler and `ATC_API_CLT003` report
+    (`switch` over `.Value` with `Names`, `KnownValues`); then look for the places where a value the client does not
+    know should be handled (`IsKnown`) - see [[Working with Extensible Enums]].
+20. **Persisted client models.** Where a client model is cached, queued or written to a file, version the key or the
+    payload: v3 writes its string enums as strings, which a v2 reader cannot read
+    ([the change](#behavior-changes-you-cannot-see-at-compile-time)).
+21. A client or server that stays on v2 while its peer moves to v3: look for string enums whose values differ from
     their member names by more than casing (`in-progress`, `user_created`). v2 wrote the member name in a JSON body,
     v3 reads the value in any casing but not such a member name - update both together, or set
     `"readEnumMemberNames": true` for the rollout
     ([the enum break](#behavior-changes-you-cannot-see-at-compile-time)).
+
+### The order across services
+
+Where one service's API is another's client, the order of the migrations decides how much work there is:
+
+1. **The producers first** - the APIs that publish a client. Each of them decides, property by property, what is
+   `required` (switching to named arguments first). A consumer that takes a producer's migrated client then gets
+   non-nullable properties where the producer said so; one that migrates against the producer's v2-era
+   specification handles `null` for every optional property, and handles it again when the producer adds
+   `required` (an extension method on `T?` must go back to `T`, a `?? fallback` becomes dead code).
+2. **Then the consumers**, against the producers' new client packages.
+3. **A server migrated before the clients it consumes** has v3 models of its own while those clients still hand out
+   v2-era types: expect nullable mismatches where the two meet (a `!` or a `??` as a bridge), and remove the bridges
+   when those clients are migrated.
