@@ -81,6 +81,7 @@ The 3.0 source generator is built against Roslyn 5.9, so the C# compiler that ru
 | any error left with an empty body | empty | ProblemDetails (host wiring below) |
 | malformed JSON / unknown route / wrong method | empty | ProblemDetails (host wiring below) |
 | a JSON body value that does not convert to its type (an invalid `uuid` or `date`) | empty | `ValidationProblemDetails` naming the value (`"errors": { "id": [...] }`) |
+| a JSON body that is not well formed or is cut short | empty | ProblemDetails 400 for the body (`detail`: "The JSON request body is invalid: …"), keyed under no member |
 
 Declared bodies are now honored for **every** status: a model `T` is written as `T` with the declared media type, a
 `text/*` string as text. In v2 the 404/409/422 factories ignored the specification and always took a `string`.

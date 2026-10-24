@@ -228,6 +228,7 @@ Each key is the name the client sent, so a client maps an error straight back to
 | A query, route or header parameter | the parameter's `name` from the specification: `limit`, `page-size` |
 | A cookie parameter | the cookie's name: `session` |
 | A JSON value that does not convert to its type (an invalid `uuid` or `date`) | its JSON path: `id`, `address.zip` |
+| JSON that is not well formed - a body cut short included (`{"entries":`) | no key: a 400 ProblemDetails for the body, `detail` "The JSON request body is invalid: …" (not keyed under the member the reader stopped at) |
 | An XML request body | the XML names (`[XmlElement]` / `[XmlAttribute]`), see [Working with XML](Working-with-XML) |
 | A missing body | the empty key `""`: `"A non-empty request body is required."` |
 | A `ValidationException` the handler throws | its failures, keyed through the JSON naming policy; no member name → `""` |
