@@ -2291,7 +2291,7 @@ Accepted values are `single` and `array` (case-insensitive). The annotation over
 | `string` | `date-time` | `DateTimeOffset` | `string` (`Date` with `--convert-dates`) |
 | `string` | `uuid`, `guid` | `Guid` | `string` |
 | `string` | `uri` | `Uri` (an absolute URI: `[ApiAbsoluteUri]`) | `string` |
-| `string` | `int32` / `int64` | `int` / `long` | `string` |
+| `string` | `int32` / `int64` (also `int` / `long`) | `int` / `long`, read from and written as the JSON string (`[JsonNumberHandling]`); a length or pattern is not validated on it | `string` |
 | `string` | `byte`, or `contentEncoding: base64` / `base64url` | `byte[]` | `string` |
 | `string` | `binary` | `IFormFile` in a form, `Stream` / a file result as a body | `Blob \| File` |
 | `array` | `items: T` | `List<T>` | `T[]` |
