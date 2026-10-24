@@ -231,7 +231,7 @@ The `x-` extensions the generator reads. Every other `x-` extension is ignored w
 | `x-ratelimit-enabled`, `-policy`, `-algorithm`, `-permit-limit`, `-window-seconds`, `-queue-limit`, `-partition`, `-partition-claim`, `-emit-retry-after` | Document, path, operation | Server | [[Working with Rate Limiting]] |
 | `x-cache-type`, `-enabled`, `-policy`, `-mode`, `-expiration-seconds`, `-sliding-expiration-seconds`, `-key-prefix`, `-tags`, `-vary-by-query`, `-vary-by-header`, `-vary-by-route`, `-shared` | Document, path, operation | Server | [[Working with Caching]] |
 | `x-retry-enabled`, `-policy`, `-max-attempts`, `-delay-seconds`, `-backoff`, `-use-jitter`, `-timeout-seconds`, `-total-timeout-seconds`, `-handle-429`, `-circuit-breaker`, `-cb-*` | Document, path, operation | C# and TypeScript clients | [[Working with Resilience]] |
-| `x-authentication-required`, `x-authentication-schemes`, `x-authorize-roles` | Document, path, operation | Server | [[Working with Security]] |
+| `x-authentication-required`, `x-authentication-schemes`, `x-authorize-roles` | Document, path, operation (on the document, the schemes and roles are the list of names there are, and apply to no operation) | Server | [[Working with Security]] |
 | `x-authentication-scheme` | Security scheme | Server | [[Working with Security]] |
 | `x-signalr-hubs` | Document | Server, C# and TypeScript clients | [[Working with SignalR Hubs]] |
 | `x-return-async-enumerable` | Operation | All | [[Working with Server Push]] |
@@ -241,7 +241,7 @@ The `x-` extensions the generator reads. Every other `x-` extension is ignored w
 | `x-operation-response-cardinality` | Operation | Rules `OPR008` / `OPR009` | [[Working with OpenAPI]] |
 | `x-implements` | Schema | C# models | [[Working with OpenAPI]] |
 | `x-enum-varnames` | Schema | C# enums | this page |
-| `x-atc-suppress` | Document, path, operation, schema | Rules (not errors) | [[Analyzer Rules]] |
+| `x-atc-suppress` | Document, path, operation, schema | Rules (not errors), under every strategy; the marker's `ruleSeverities` sets their severity | [[Analyzer Rules]] |
 | `x-multipart` | Document (base file) | CLI only (`spec merge`, `generate client-typescript`) | [[Working with Multi-Part Specs]] |
 
 ---

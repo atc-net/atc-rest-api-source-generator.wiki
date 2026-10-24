@@ -207,7 +207,10 @@ foreach (var device in devices)
 ```
 
 Think about the places where a fallback used to be implicit. A `!= DeviceStatus.Online` check is now also true for
-`rebooting`, so code like `if (status != Online) MarkAsBroken()` should probably check `IsKnown` first.
+`rebooting`, so code like `if (status != Online) MarkAsBroken()` compiles unchanged and turns every value a server
+adds later into "broken" - for good, if the decision is stored. Treat an unknown value as *not decided yet*, not as
+*not Online*: check `IsKnown` first, then skip it, try again later or show it as it is. The compiler cannot find these
+places; read the `==` and `!=` checks against one member.
 
 ### Create a value: from a string, from another enum
 
@@ -230,14 +233,25 @@ type, or through a small `switch`.
 - `new DeviceStatus(null!)` and `(DeviceStatus)(string)null!` throw `ArgumentNullException`. The conversion from a
   string is explicit, so a `null` never turns into one by accident: `condition ? null : DeviceStatus.Online` is a
   `DeviceStatus?` that is `null` (an implicit conversion took the `null` for a string and threw).
+- An optional enum property is a `DeviceStatus?` (a `Nullable<DeviceStatus>`), like every optional property. When the
+  response leaves it out, `x.Status.ToString()` is `""`; v2's property was a non-nullable enum, whose missing value
+  was the first member, so it gave that member's name. An extension method on `this DeviceStatus value` cannot be
+  called on a `DeviceStatus?` (an extension receiver takes no nullable conversion) - call it on `x.Status.Value`
+  after a null check, or write it for `DeviceStatus?`. It changes back when the property becomes `required`.
 - `Enum.TryParse<DeviceStatus>`, `Enum.Parse<DeviceStatus>` and `Enum.IsDefined` **compile** - their constraint is
-  only `struct` - and throw `ArgumentException` ("Type provided must be an Enum") at run time. Use
-  `DeviceStatus.TryParse`, `(DeviceStatus)s` or `new DeviceStatus(s)`.
+  only `struct` - and throw `ArgumentException` ("Type provided must be an Enum") at run time;
+  [ATC_API_CLT003](Analyzer-Rules#atc_api_clt003) reports each call. Keep a fallback for an unlisted value with
+  `IsKnown`: `new DeviceStatus(s) is { IsKnown: true } status ? status : DeviceStatus.Offline`. Do not swap in
+  `DeviceStatus.TryParse` one for one - it accepts every value, an unlisted one too, so the fallback would never run.
+  `Enum.IsDefined` becomes `new DeviceStatus(s).IsKnown`.
+- Back to an enum of your own: `Enum.TryParse<Mine>(status.Value, out var mine) && Enum.IsDefined(mine)`.
+  `Enum.TryParse` alone also accepts a number - `"5"` gives `(Mine)5`, which no member has.
 
 ### Tests
 
-A struct cannot be an attribute argument, so `[InlineData(DeviceStatus.Online)]` does not compile. Use
-`MemberData` with a `TheoryData<DeviceStatus>` (or a `TheoryData<string>` and convert):
+A struct cannot be an attribute argument, so `[InlineData(DeviceStatus.Online)]` does not compile (CS0182, an
+attribute argument must be a constant). Use the wire string (`[InlineData("online")]`, converted in the test) or
+`MemberData` with a `TheoryData<DeviceStatus>`:
 
 ```csharp
 public static TheoryData<DeviceStatus> AllStatuses => [.. DeviceStatus.KnownValues];
@@ -251,7 +265,9 @@ public void An_unknown_status_is_shown_as_it_is()
     => Assert.Equal("blue", ColourOf(new DeviceStatus("rebooting")));
 ```
 
-`new DeviceStatus("rebooting")` replaces `(DeviceStatus)999` - and is a value a server can actually send.
+`new DeviceStatus("rebooting")` replaces `(DeviceStatus)999` - and is a value a server can actually send. Give the
+unknown value to code that handles the type: an unknown `DeviceStatus` passed to a converter that has no branch for
+`DeviceStatus` at all ends in its default branch and passes for the wrong reason.
 
 ---
 
@@ -393,7 +409,10 @@ Everything that compares, assigns or passes a value keeps compiling. These patte
 | `case DeviceStatus.Online:` / `DeviceStatus.Online => …` | `switch (x.Value) { case DeviceStatus.Names.Online: … }` |
 | `x is DeviceStatus.Online` / `is DeviceStatus.A or DeviceStatus.B` | `x == DeviceStatus.Online` / `x.Value is DeviceStatus.Names.A or DeviceStatus.Names.B` |
 | `Enum.GetValues<DeviceStatus>()` / `Enum.GetNames<…>()` | `DeviceStatus.KnownValues` / `DeviceStatus.KnownValues.Select(v => v.Value)` |
-| `Enum.TryParse<DeviceStatus>(s, out var v)` - **compiles, throws at run time**; the build reports it, [ATC_API_CLT003](Analyzer-Rules#atc_api_clt003) | `DeviceStatus.TryParse(s, null, out var v)` or `var v = (DeviceStatus)s;`, then check `v.IsKnown` |
+| `Enum.TryParse<DeviceStatus>(s, out var v)` - **compiles, throws at run time**; the build reports it, [ATC_API_CLT003](Analyzer-Rules#atc_api_clt003) | `new DeviceStatus(s) is { IsKnown: true } v ? v : fallback` - `DeviceStatus.TryParse` accepts every value, so it keeps no fallback for an unlisted one |
+| `Enum.IsDefined(typeof(DeviceStatus), s)` | `new DeviceStatus(s).IsKnown` |
+| `x.Status.ToString()` of an optional property the response left out | `""` (the property is `DeviceStatus?`; v2 gave the first member's name) |
+| an extension method on `this DeviceStatus` called on an optional property | it takes no `DeviceStatus?`: call it on `.Value` after a null check |
 | `switch (x.Status)` on an optional (nullable) property | `switch (x.Status?.Value)` - `.Value` alone is the `Nullable<T>` value |
 | `cond ? null : DeviceStatus.Online` | unchanged, and now a `DeviceStatus?` |
 | a helper constrained `where T : struct, Enum` | relax it to `where T : struct` when it only uses `ToString()` |
@@ -403,7 +422,8 @@ Everything that compares, assigns or passes a value keeps compiling. These patte
 | an unknown value from the server throws | it is read; decide what `IsKnown == false` means |
 
 The compiler finds every place in the first group: **CS9135** ("A constant value of type 'DeviceStatus' is
-expected"), **CS0315** (`Enum.GetValues<T>()`, a helper constrained `struct, Enum`), **CS0030** (a cast). The
+expected" - a `case`, and `x is DeviceStatus.Online`), **CS0315** (`Enum.GetValues<T>()`, a helper constrained
+`struct, Enum`), **CS0030** (a cast), **CS0182** (`[InlineData(DeviceStatus.Online)]`). The
 behaviour changes in the last rows are the ones to review by hand.
 
 ### A real example: the Showcase Blazor app

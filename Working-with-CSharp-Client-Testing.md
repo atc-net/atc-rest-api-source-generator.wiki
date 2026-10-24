@@ -169,6 +169,24 @@ Each factory sets the matching `IsOk` / `IsBadRequest` / `IsUnauthorized` flag, 
 
 > ℹ️ If your spec declares its own `ProblemDetails` / `ValidationProblemDetails` schema, `EndpointPerOperation` mode ignores it in favour of the built-in type and reports `ATC_API_SCH021`. There is therefore only ever one `ProblemDetails` type in scope, and no qualification is needed at the call site. See [Error Response Formats](Marker-Files#️-error-response-formats).
 
+A status the operation does **not** declare (a 502 from a gateway in front of the API) has no factory. Build it with
+the result's constructor, and the problem with named arguments - the client's `ProblemDetails` and
+`ValidationProblemDetails` are records whose positional parameters have no defaults, so `new ProblemDetails()` is
+`CS7036`:
+
+```csharp
+var badGateway = new GetMeteringPointsEndpointResult(
+	new EndpointResponse(
+		isSuccess: false,
+		statusCode: HttpStatusCode.BadGateway,
+		content: string.Empty,
+		contentObject: new ProblemDetails(Type: null, Title: "Bad Gateway", Status: 502, Detail: null, Instance: null),
+		headers: new Dictionary<string, IEnumerable<string>>(StringComparer.OrdinalIgnoreCase)));
+```
+
+The result of a streamed operation wraps a `StreamingEndpointResponse<T>` instead (`content:` the items,
+`errorContentObject:` the problem, `httpResponse: null`); it is `IDisposable`, so dispose it in the test (`CA2000`).
+
 #### Adding test-facing members to a result
 
 `{Operation}EndpointResult` is generated as a `partial class`, so anything a test needs repeatedly can live next to it instead of in a helper:

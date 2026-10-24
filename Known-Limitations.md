@@ -136,7 +136,8 @@ default. The construct-by-construct view is the [[OpenAPI Support Matrix]].
   ([[Working with TypeScript Client]]).
 - **The build finds multi-part parts by file name only**; explicit part lists are honoured by the CLI.
 - **Rules can be switched off per scope** with `x-atc-suppress`, but an error cannot be suppressed that way
-  ([[Analyzer Rules]]).
+  ([[Analyzer Rules]]). A rule about the specification takes its severity from the marker's `ruleSeverities`, not
+  from `.editorconfig`: the compiler gives an `.editorconfig` severity to C# files only.
 
 ## 📮 Where to report
 

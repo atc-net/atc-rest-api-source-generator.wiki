@@ -161,16 +161,20 @@ the exception; `options.UseExceptionHandler = false` turns it off). Everything e
 | authentication and authorization - for a security scheme, and for access declared with `x-authorize-roles` / `x-authentication-required` alone - before a rate limiter that partitions by user | every caller is one partition |
 | the `application/problem+xml` writer (a specification with XML bodies) | problems are JSON only |
 
-So a host that called `AddApiHandlersFromDomain()` + `MapEndpoints()` in 2.x should call `Add{Project}Api()` and
-`Map{Project}Api()` instead of adding these one by one.
+So a host that called `AddApiHandlersFromDomain()` + `MapEndpoints()` in 2.x should call `Map{Project}Api()` instead
+of `MapEndpoints()`, and `Add{Project}Api()` **next to** the handler registration instead of adding these one by one.
+`Add{Project}Api()` registers no handler: the handler project's own `AddApiHandlersFrom{HandlerProject}()` (named
+after the last part of its assembly name - `Contoso.Api.Domain` gives `AddApiHandlersFromDomain()`) stays. Both
+extensions are in the `{root}.Generated.Extensions` namespace.
 
 `{Project}` is the API's name: the namespace's last segment that names it - a trailing `Contracts`, `Api` or `Server`
 is skipped, so `Contoso.IoT.Nexus.Api.Contracts` gives `AddNexusApi()` / `MapNexusApi()` - or the server marker's
 `apiName` (see [[Marker Files]]).
 
 **`Map{Project}Api()` adds its middleware where it is called**, the error handler first (so it also catches what
-authentication and the rate limiter throw), then status code pages, authentication and authorization, the rate
-limiter, the output cache and the endpoints. A host that orders its own pipeline (its own error handler outermost, then
+authentication and the rate limiter throw), then status code pages, the rate limiter and authentication and
+authorization (authentication first when a rate-limit policy partitions by user), the output cache and the
+endpoints. A host that orders its own pipeline (its own error handler outermost, then
 status code pages, CORS, authentication, authorization) calls `Map{Project}Api()` after its authorization with one
 switch:
 
@@ -180,7 +184,9 @@ app.MapMyApi(options => options.HostOwnsPipeline = true);
 
 It leaves the error handler, status code pages, authentication and authorization to the host - also any middleware of
 that kind a later version adds - and keeps what only the specification knows: the rate limiter, the output cache and
-the endpoints. Every middleware also has a switch of its own - `UseGlobalErrorHandler` (with Atc.Rest.MinimalApi) or
+the endpoints. A host that adds authentication only in some environments must use it; its own
+`UseExceptionHandler()`, `UseStatusCodePages()` and authentication stay. A `UseRateLimiter()` of the host's own is
+then redundant, and harmless. Every middleware also has a switch of its own - `UseGlobalErrorHandler` (with Atc.Rest.MinimalApi) or
 `UseExceptionHandler` (without), `UseStatusCodePages`, `UseRateLimiter`, `UseAuthentication`, `UseAuthorization`,
 `UseOutputCache` - for a host that wants only one of them off. A switch exists only when the specification declares
 the feature (`UseRateLimiter` with `x-ratelimit-*`, `UseAuthentication` / `UseAuthorization` when an operation

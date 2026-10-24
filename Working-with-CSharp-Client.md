@@ -150,7 +150,11 @@ builder.Services.AddThirdPartyApiClient(
 builder.Services.Configure<ApiClientJsonOptions>(o => o.SerializerOptions.Converters.Add(new MyDateConverter()));
 ```
 
-A client constructed by hand uses its defaults, or the `JsonSerializerOptions` passed to its second constructor.
+A client constructed by hand uses its defaults, or the `JsonSerializerOptions` passed to its second constructor. So
+does a registration of your own (`services.AddHttpClient<ContosoClient>()`, or a factory that calls
+`new ContosoClient(httpClient)`): `ApiClientJsonOptions` and its `Configure` calls reach the client only through the
+generated `Add{Client}`, and nothing warns when they are bypassed. `Add{Client}` registers the interface, so the
+code that uses the client asks for `I{Client}`.
 
 #### ✂️ Trimming and Native AOT
 
@@ -318,7 +322,9 @@ Response shapes map as follows:
 
 > ⚠️ `SuccessContent` is only populated for success responses - reading it after a failure throws `InvalidCastException`. Check `IsSuccess` (or the status code) first.
 
-Using `Result` requires a reference to the `Atc.Rest.Client` package, which supplies the envelope types. `Throw` remains the default, so existing clients are unchanged.
+Using `Result` requires a reference to the `Atc.Rest.Client` package, which supplies the envelope types. `Throw` remains the default, so existing clients are unchanged. A Throw-style client without file uploads needs no `Atc.Rest.Client` at all (`ATC_API_DEP014` says when it does).
+
+An empty success body in the `Throw` style: where the operation declares only a model for its success, it is a `JsonException` ("The 200 answer has no body, but the operation declares a Thing for it.") - never a `null` through the non-nullable `Task<Thing>`. Where it also declares a success without content (a 204 beside the 200), the method returns `Task<Thing?>` and an empty answer is `null`.
 
 ### 🔌 Network Failures, Timeouts and Cancellation
 

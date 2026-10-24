@@ -203,8 +203,9 @@ feature.
 | API versioning | if the spec has it | `UseVersioning` |
 | Authorization policies from the security schemes | if the spec has it | `UseSecurity` |
 
-It does not register your handlers or validators: call `AddApiHandlersFromDomain()` (and
-`AddApiValidatorsFromDomain()` when you have validators) from the Domain project.
+It does not register your handlers or validators: call the handler project's `AddApiHandlersFrom{HandlerProject}()`
+next to it (and `AddApiValidatorsFrom{HandlerProject}()` when that project has validators) - the suffix is the last part
+of the handler project's assembly name, so `Contoso.Api.Domain` gives `AddApiHandlersFromDomain()`.
 
 **`app.Map{Api}Api(o => ...)`** - the pipeline, in this order (`ApiMiddlewareOptions`)
 
@@ -220,7 +221,8 @@ It does not register your handlers or validators: call `AddApiHandlersFromDomain
 | 6 | `MapEndpoints()` - every endpoint | always | - |
 
 `o.HostOwnsPipeline = true` turns off the error handler, status code pages and authentication in one go, for a host
-that adds them itself; the rate limiter, the output cache and the endpoints stay. Nothing else is touched: no CORS, no
+that adds them itself - one that adds authentication only in some environments must; the rate limiter, the output
+cache and the endpoints stay (a host's own `UseRateLimiter()` next to it is redundant and harmless). Nothing else is touched: no CORS, no
 HTTPS redirection, no OpenAPI document or API browser - those stay in your `Program.cs`. Open the generated
 `UnifiedServiceCollectionExtensions` and `UnifiedWebApplicationExtensions` to see exactly what your specification
 produces (`EmitCompilerGeneratedFiles`, or F12 in the IDE).

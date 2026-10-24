@@ -446,9 +446,14 @@ public interface IListAccountsAsAsyncEnumerableHandler
 > 🫀 **A long-lived event stream** needs three things besides its items, and the Showcase's `listLivePriceEvents`
 > (`ListLivePriceEventsHandler`, `LivePriceFeed`) does all three:
 >
-> - **The headers go out at once.** The generated result sends the status and the headers (and a declared header such
->   as `X-Events-Missed`) before the first item, in every stream format - a client waits for the headers, and its
->   timeouts count until they come, so a quiet stream must not hold them back.
+> - **The headers go out with the first item, or after a second.** The generated result sends the status and the
+>   headers (and a declared header such as `X-Events-Missed`) with the first item, in every stream format - or, when
+>   the first item takes longer than `SequentialStreamWriter.FirstItemWait` (one second by default, a settable static
+>   in `{root}.Generated.Streaming`), without it: a client waits for the headers, and its timeouts count until they
+>   come, so a quiet stream must not hold them back. A stream that throws before its first item within that time is
+>   answered with a problem (a 500, or the status the exception is mapped to); once the headers are sent, an
+>   exception cuts the body off and the client sees it while it reads. Check a request's input before the handler
+>   returns the stream.
 > - **A heartbeat.** A proxy or load balancer closes a connection that is quiet for a while (often 60 seconds or less), so
 >   send something well within that - every 15 seconds is common. The event writer (`TypedResults.ServerSentEvents`,
 >   `SseFormatter`) writes items only and has no comment line (`: keep-alive`), so the heartbeat is a named event:
@@ -2198,9 +2203,9 @@ The generator supports custom `x-*` OpenAPI extensions for fine-grained control:
 | `x-retry-*` | Document, Path, Operation | various | Configures retry/resilience policies (see [Working with Resilience](Working-with-Resilience)) |
 | `x-ratelimit-*` | Document, Path, Operation | various | Configures rate limiting policies (see [Working with Rate Limiting](Working-with-Rate-Limiting)) |
 | `x-cache-*` | Document, path, operation | various | Configures caching policies (see [Working with Caching](Working-with-Caching)); `x-cache-shared: true` caches an answer that is the same for every caller also for a signed-in caller |
-| `x-authentication-required`, `x-authentication-schemes`, `x-authorize-roles` | Document, Path, Operation | `boolean`, `string[]`, `string[]` | Authorization beside the standard `security` requirements (see [Working with Security](Working-with-Security)) |
+| `x-authentication-required`, `x-authentication-schemes`, `x-authorize-roles` | Document, Path, Operation (on the document, the schemes and roles only list the names there are) | `boolean`, `string[]`, `string[]` | Authorization beside the standard `security` requirements (see [Working with Security](Working-with-Security)) |
 | `x-authentication-scheme` | securityScheme | `string` | The registered ASP.NET Core scheme name a securityScheme maps to (see [Working with Security](Working-with-Security)) |
-| `x-atc-suppress` | Document, Path, Operation, Schema | string[] | Rules about the specification switched off there, e.g. `[ATC_API_OPR003]` - an error is not (see [Suppressing Rules](Analyzer-Rules#-suppressing-rules)) |
+| `x-atc-suppress` | Document, Path, Operation, Schema | string[] | Rules about the specification switched off there, under every strategy, e.g. `[ATC_API_OPR003]` - an error is not. The marker's `ruleSeverities` sets a rule's severity for the whole project (see [Suppressing Rules](Analyzer-Rules#-suppressing-rules)) |
 | `x-signalr-hubs` | Document | object | The SignalR hubs beside the HTTP operations: their path, events and methods with their payloads. The server gets the hub contract, the C# and TypeScript clients typed hub clients (see [Working with SignalR Hubs](Working-with-SignalR-Hubs)) |
 
 > ℹ️ **Every other `x-` extension is ignored**, without a diagnostic - the OpenAPI reader keeps it, the generator never reads it. That includes extensions other tools define, such as `x-enum-descriptions`, `x-pattern-message` and `x-sunset`: a third-party specification that carries them generates the same code as one without them (patterns are validated with the generic message, a sunset date is not surfaced). `x-enum-varnames` is the exception: the C# server and clients name enum members by it; the TypeScript client does not read it.

@@ -644,7 +644,8 @@ const { data } = useQuery({ ...accountsQueries.getAccount(api, accountId), stale
 ```
 
 Each factory takes the `ApiService` first, then the same arguments as the hook. A factory sets the query key, the
-query function and `retry: false` (the client already retries as the specification says). Its query function hands
+query function and - when the specification declares an `x-retry-policy` - `retry: false` (the client already retries
+as the specification says; without one, the `QueryClient`'s retry applies). Its query function hands
 React Query's `AbortSignal` to the client. So a query React Query cancels stops its HTTP request, too. That happens
 when the last component using it unmounts, when a newer fetch replaces it, or when you call
 `queryClient.cancelQueries`.
@@ -677,7 +678,7 @@ export function useGetPetById(petId: string, query?: { expand?: boolean }, confi
   return useSWR<Pet, ApiError>(
     petId ? petsKeys.petById(petId, query) : null,
     async () => { /* api.pets.getPetById(petId, query) - unwraps `ok`, throws the ApiError */ },
-    { shouldRetryOnError: false, ...config },
+    { shouldRetryOnError: false, ...config },   // with x-retry-policy in the specification; else just config
   );
 }
 ```
@@ -843,8 +844,9 @@ interface RequestRetry {
 - "No retry" still applies the policy's per-attempt timeout (one attempt)
 - A 429 asking for a longer `Retry-After` than the policy timeout (30 s without one) is returned right away
 - `new ApiClient(url, { retryPolicy: false })` switches retry off for every request
-- Generated query hooks don't add their own retry on top: React Query `retry: false`, SWR `shouldRetryOnError: false`
-  (override per hook through `options` / `config`)
+- Generated query hooks don't add their own retry on top: with an `x-retry-policy` in the specification they set
+  React Query `retry: false`, SWR `shouldRetryOnError: false` (override per hook through `options` / `config`);
+  without one the ApiClient does not retry, and the hooks leave retry to the app's `QueryClient` / `SWRConfig`
 - Supports `AbortSignal` for cancellation during retry delays
 - Exponential backoff with optional jitter prevents thundering herd
 
@@ -1255,7 +1257,7 @@ export function useListPaginatedAccountsInfinite(query?: { pageSize?: number }) 
     },
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (lastPage) => lastPage.continuation ?? undefined,
-    retry: false,
+    retry: false,   // with x-retry-policy in the specification
   });
 }
 ```

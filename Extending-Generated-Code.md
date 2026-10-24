@@ -25,7 +25,7 @@ to the generated types. This page lists those places, and what cannot be changed
 | A namespace of your choice | `"namespace"` | [Namespace Resolution](Marker-Files#-namespace-resolution) |
 | Your own validation and error handling | `"useValidationFilter"`, `"useGlobalErrorHandler"`, `"useMinimalApiPackage"` set to `Disabled` | [[Working with Error Responses]] |
 | Where the handler stubs go, and what they do | `"generateHandlersOutput"`, `"subFolderStrategy"`, `"stubImplementation"` (handlers marker) | [[Marker Files]] |
-| A rule's severity | `"suppressRules"`, or `.editorconfig` (`dotnet_diagnostic.ATC_API_OPR014.severity = none`) | [Suppressing rules](Analyzer-Rules#-suppressing-rules) |
+| A rule's severity | `"ruleSeverities": { "ATC_API_OPR014": "none" }` or `"suppressRules"` in the marker - an `.editorconfig` severity does not reach a rule about the specification | [Suppressing rules](Analyzer-Rules#-suppressing-rules) |
 | Keep generated code out of coverage | `"excludeFromCodeCoverage": true` | [[Working with Code Coverage]] |
 
 ## 💻 In Your Code

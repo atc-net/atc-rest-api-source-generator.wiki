@@ -394,9 +394,11 @@ The `ApiClient` resolves each request with `resolveRetryPolicy(method, clientPol
 applies to hand-written `api.request('POST', ...)` calls, and `new ApiClient(url, { retryPolicy: false })` switches
 retry off for every request.
 
-The generated hooks leave retry to the ApiClient: React Query queries default to `retry: false` and SWR queries to
+In a specification that declares a retry policy (`x-retry-policy` on the document, a path or an operation), the
+generated hooks leave retry to the ApiClient: React Query queries default to `retry: false` and SWR queries to
 `shouldRetryOnError: false` - otherwise the library's own retry would multiply the attempts and re-send operations
-marked `x-retry-enabled: false`. Both can be overridden per hook (`options` / `config`).
+marked `x-retry-enabled: false`. Without `x-retry-policy` the ApiClient does not retry, and the hooks set neither:
+the app's `QueryClient` / `SWRConfig` defaults apply. Both can be overridden per hook (`options` / `config`).
 
 > ⚠️ A browser only exposes `Retry-After` to a cross-origin client when the server allows it
 > (`WithExposedHeaders("Retry-After")`); otherwise the back-off falls back to the policy delay.

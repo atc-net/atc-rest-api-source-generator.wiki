@@ -1,7 +1,8 @@
 # 📋 Analyzer Rules Reference
 
 Every diagnostic the generator reports: **167 rule ids in 19 categories** (a few numbers are unused where a rule was
-retired). Each has a severity you can change and a link from the build output to its entry here.
+retired). Each has a severity you can change - for a rule about the specification in the marker file, not in
+`.editorconfig` (see [Suppressing Rules](#-suppressing-rules)) - and a link from the build output to its entry here.
 
 ## 🔢 Rule ID Format
 
@@ -195,7 +196,7 @@ Rules validating server configuration in OpenAPI specifications.
 | Rule ID        | Severity   | Description               |
 |----------------|------------|---------------------------|
 | ATC_API_SRV001 | ❌ Error   | Invalid server URL format |
-| ATC_API_SRV002 | ⚠️ Warning | An operation takes input and declares its 400 as a string (JSON or text) while the ValidationFilter is on: an invalid request is answered with a ValidationProblemDetails, so the client reads its title as the string and the field errors are only in the response content. Declare the 400 as `ValidationProblemDetails` to keep them typed. Under `TreatWarningsAsErrors` it fails the build: declare the 400 or `NoWarn` the id |
+| ATC_API_SRV002 | ⚠️ Warning | An operation takes input and declares its 400 as a string (JSON or text) while the ValidationFilter is on: an invalid request is answered with a ValidationProblemDetails, so the client reads its title as the string and the field errors are only in the response content. Reported on the operation's line. Fix: declare the 400 as `ValidationProblemDetails` to keep them typed, or remove the 400's `content` (the 400 is then the problem) - either changes a published client's `BadRequestContent` from the string to the problem, so check what its consumers read first - or switch it off where the string is meant: `x-atc-suppress` on the operation or path item, `ruleSeverities` / `suppressRules` in the marker. Under `TreatWarningsAsErrors` it fails the build |
 
 ---
 
@@ -522,9 +523,19 @@ constraint is only `struct`), and so do the overloads that take a `typeof` - and
 `ArgumentException` at run time. The package's analyzer reports each call in your code, so the build finds them as the
 compiler finds a `case`.
 
-**Fix:** use the struct's own members - `DeviceStatus.TryParse(s, null, out var status)` or `new DeviceStatus(s)` (check
-`IsKnown`), `DeviceStatus.KnownValues` for the listed values, `DeviceStatus.Names` for their names (see
-[[Working with Extensible Enums]]).
+**Fix:** use the struct's own members; the message says which for the call it reports.
+
+- `Enum.TryParse<DeviceStatus>` / `Enum.Parse<DeviceStatus>`: keep the fallback for a value the specification does
+  not list with `IsKnown` - `new DeviceStatus(text) is { IsKnown: true } status ? status : DeviceStatus.Offline`.
+  Not `DeviceStatus.TryParse`: the struct's `TryParse` accepts every value, an unlisted one too, so swapping one
+  `TryParse` for the other silences the warning and the fallback never runs again.
+- `Enum.IsDefined`: `new DeviceStatus(text).IsKnown`.
+- `Enum.GetValues` / `Enum.GetNames`: `DeviceStatus.KnownValues` for the listed values, `DeviceStatus.Names` for
+  their names.
+
+See [[Working with Extensible Enums]]. The analyzer runs in a project that references the generator; code that
+only references a packaged client (a NuGet package built from it) is not checked - search it for `Enum.` calls on
+the client's enum types.
 
 ---
 
@@ -687,8 +698,9 @@ off or given another severity:
 | Where | Reaches | Example |
 |-------|---------|---------|
 | `x-atc-suppress` in the specification | one operation, one path item (its operations), one component schema, or the whole document | `captureSnapshot` is a GET on purpose |
-| `.editorconfig` section that matches the specification file | the rules about that file, with any severity | Strict's naming rules as suggestions |
+| `ruleSeverities` in the marker file | the rules about this project's specification, with any severity | Strict's naming rules as suggestions, SCH022 as a warning while you migrate |
 | `suppressRules` in the marker file | the rules about this project's specification | a rule the team does not follow |
+| a global analyzer config (`is_global = true`) | every rule of the project, with any severity | one severity file for many projects |
 | `<NoWarn>` in the project file | every generator rule of the project, also those about the project (`GEN`, `DEP`) | a dependency hint |
 
 An **error** stands for code the generator cannot write, and none of these switches it off.
@@ -711,29 +723,48 @@ components:
       enum: [fast_lane, slow_lane]
 ```
 
-On an operation it covers what the rules find at that operation (its operationId, parameters, tags and responses), on a
-path item that for each of its operations and the path itself, on a schema its name, properties and enum values. On the
-document it covers every place - like `suppressRules`, but written in the specification for every project that reads it.
-
-### ⚙️ In .editorconfig
-
-```ini
-[*.{yaml,yml}]
-dotnet_diagnostic.ATC_API_NAM005.severity = none
-dotnet_diagnostic.ATC_API_SCH003.severity = suggestion
-```
-
-`none` and `silent` switch the rule off; `suggestion`, `warning` and `error` set its severity; `default` keeps it. The
-compiler applies `.editorconfig` to C# files only, so the generator reads the section that matches the specification
-file itself - a global config (`.globalconfig` with `is_global = true`) works the same way.
+On an operation it covers what the rules find at that operation (its operationId, parameters, tags and responses) -
+under every validation strategy, also for `ATC_API_SRV002` - on a path item that for each of its operations and the
+path itself, on a schema its name, properties and enum values. On the document it covers every place - like
+`suppressRules`, but written in the specification for every project that reads it.
 
 ### 📋 In the marker file
 
 ```json
 {
   "validateSpecificationStrategy": "Strict",
-  "suppressRules": ["ATC_API_NAM005", "ATC_API_SCH003"]
+  "suppressRules": ["ATC_API_NAM005"],
+  "ruleSeverities": {
+    "ATC_API_SCH003": "suggestion",
+    "ATC_API_SCH022": "warning"
+  }
 }
+```
+
+`ruleSeverities` sets a rule's severity in every marker file (`.atc-rest-api-server`, `.atc-rest-api-client`,
+`.atc-rest-api-server-handlers`), for a single and a multi-part specification: `none` and `silent` switch the rule off,
+`suggestion`, `warning` and `error` set its severity, `default` keeps it. The generator applies it itself. A rule id it
+does not know, or a value that is none of these, is reported as a problem of the marker file. A rule in
+`suppressRules` is off whatever `ruleSeverities` says.
+
+### ⚙️ Not in .editorconfig
+
+An `.editorconfig` section for the specification (`[*.{yaml,yml}]` with `dotnet_diagnostic.ATC_API_SCH022.severity =
+warning`) does **nothing**: the compiler gives the severities of an `.editorconfig` section to the C# files it
+matches, never to an additional file such as the specification. Use `ruleSeverities`. A **global** analyzer config
+does reach these rules, because the compiler applies it to every diagnostic of the project. Name it in the project
+file (or in a `Directory.Build.props`), so that a project without C# files of its own gets it too:
+
+```ini
+# rules.globalconfig
+is_global = true
+dotnet_diagnostic.ATC_API_SCH022.severity = warning
+```
+
+```xml
+<ItemGroup>
+  <GlobalAnalyzerConfigFiles Include="$(MSBuildThisFileDirectory)rules.globalconfig" />
+</ItemGroup>
 ```
 
 ### 🧱 In the project file

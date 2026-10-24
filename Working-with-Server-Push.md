@@ -192,6 +192,10 @@ bodies** (an import of records the handler reads one at a time) - see [[Working 
   generator does not keep one.
 - **A heartbeat is needed** for a stream that can be quiet: proxies and load balancers close an idle connection.
   ASP.NET Core's event writer has no comment line, so send a named event (`ping`) - every generated client skips it.
+- **An error after the headers cuts the stream.** The response starts with the first item, or after
+  `SequentialStreamWriter.FirstItemWait` (one second) without it: a stream that throws before that is a problem
+  answer, one that throws later is a 200 whose body ends early. Check the request's input before the handler returns
+  the stream.
 - **One open connection per client.** Browsers allow about six HTTP/1.1 connections per server; HTTP/2 lifts that.
   Several server instances need a shared source (a message bus) so each sees every item.
 
