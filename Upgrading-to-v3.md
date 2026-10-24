@@ -349,8 +349,9 @@ Additive changes, source compatible:
   the items. *Action:* check the input in the handler, before it returns the stream (parse the filter, check that the
   entity exists), return `BadRequest` / `NotFound` from there, and declare those statuses.
 - **A client model you persist is written with string enum values.** A string enum in a v3 client carries its own
-  converter, so it is a string in every serializer - also in your own (a cache, a queue message, a file). v2's client
-  enums had none, so the same serializer with default options wrote numbers (`"roles":[2]`). An extensible enum
+  converter, so it is a string in every serializer - also in your own (a cache, a queue message, a file). A v2 client
+  enum without a converter of its own (one whose values are its member names) was written by the same serializer
+  with default options as a number (`"roles":[2]`). An extensible enum
   reads such a number as the member at that position; a v2 reader of a v3-written value (`"roles":["admin"]`) throws a `JsonException`. That happens during a rolling
   deploy (old instances read what new ones wrote) and after a rollback. *Action:* version the cache key or the
   payload (`user:v3:{id}`) when you take the v3 client into code that persists its models.
@@ -433,7 +434,7 @@ aside when the host added `UseOutputCache()` itself) and the endpoints.
 
 **When to use it.** A host that adds authentication only in some environments (outside Development, say), or that
 puts middleware of its own between the error handler and the endpoints, must set it - without it,
-`Map{Project}Api()` adds authentication and its own error handler in every environment, where it is called. With it,
+`Map{Project}Api()` adds authentication in every environment, where it is called. With it,
 the host's own `UseExceptionHandler()` / `UseGlobalErrorHandler()`, `UseStatusCodePages()`, `UseAuthentication()`
 and `UseAuthorization()` stay in `Program.cs`; remove none of them. `Map{Project}Api()` still adds `UseRateLimiter()`
 for a specification with `x-ratelimit-*`, so a host's own `UseRateLimiter()` is then redundant - and harmless: a
@@ -845,7 +846,7 @@ To keep a property non-nullable, list it in `required` or give it a `default` - 
 ### Test doubles of an EndpointPerOperation client
 
 A result has a factory per status the operation declares: `GetAccountByIdEndpointResult.Ok(account)`,
-`.NotFound(problem)`, and `ListAccountsEndpointResult.Ok(items)` for a stream. A status the operation does not declare
+`.NotFound(problem)`, and `{Operation}EndpointResult.Ok(items)` for a streamed operation. A status the operation does not declare
 (a 502 from a gateway) has no factory; build it with the constructor. The client's `ProblemDetails` and
 `ValidationProblemDetails` are records with positional parameters and no defaults (`new ProblemDetails()` is
 `CS7036`), so name every argument:

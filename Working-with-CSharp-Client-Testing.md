@@ -175,7 +175,7 @@ the result's constructor, and the problem with named arguments - the client's `P
 `CS7036`:
 
 ```csharp
-var badGateway = new GetMeteringPointsEndpointResult(
+var badGateway = new GetAccountByIdEndpointResult(
 	new EndpointResponse(
 		isSuccess: false,
 		statusCode: HttpStatusCode.BadGateway,

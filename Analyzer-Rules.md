@@ -703,7 +703,9 @@ off or given another severity:
 | a global analyzer config (`is_global = true`) | every rule of the project, with any severity | one severity file for many projects |
 | `<NoWarn>` in the project file | every generator rule of the project, also those about the project (`GEN`, `DEP`) | a dependency hint |
 
-An **error** stands for code the generator cannot write, and none of these switches it off.
+An **error** stands for code the generator cannot write: `x-atc-suppress`, `ruleSeverities` and `suppressRules` keep
+it. `NoWarn` and a global analyzer config are the compiler's, not the generator's; do not use them to hide an error -
+the code it stands for is still not generated.
 
 ### 📄 In the specification: `x-atc-suppress`
 

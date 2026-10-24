@@ -236,8 +236,8 @@ type, or through a small `switch`.
 - An optional enum property is a `DeviceStatus?` (a `Nullable<DeviceStatus>`), like every optional property. When the
   response leaves it out, `x.Status.ToString()` is `""`; v2's property was a non-nullable enum, whose missing value
   was the first member, so it gave that member's name. An extension method on `this DeviceStatus value` cannot be
-  called on a `DeviceStatus?` (an extension receiver takes no nullable conversion) - call it on `x.Status.Value`
-  after a null check, or write it for `DeviceStatus?`. It changes back when the property becomes `required`.
+  called on a `DeviceStatus?` (an extension receiver takes no nullable conversion) - call it after a
+  pattern (`if (x.Status is { } status) { status.Describe(); }`), or write it for `DeviceStatus?`. It changes back when the property becomes `required`.
 - `Enum.TryParse<DeviceStatus>`, `Enum.Parse<DeviceStatus>` and `Enum.IsDefined` **compile** - their constraint is
   only `struct` - and throw `ArgumentException` ("Type provided must be an Enum") at run time;
   [ATC_API_CLT003](Analyzer-Rules#atc_api_clt003) reports each call. Keep a fallback for an unlisted value with
@@ -412,7 +412,7 @@ Everything that compares, assigns or passes a value keeps compiling. These patte
 | `Enum.TryParse<DeviceStatus>(s, out var v)` - **compiles, throws at run time**; the build reports it, [ATC_API_CLT003](Analyzer-Rules#atc_api_clt003) | `new DeviceStatus(s) is { IsKnown: true } v ? v : fallback` - `DeviceStatus.TryParse` accepts every value, so it keeps no fallback for an unlisted one |
 | `Enum.IsDefined(typeof(DeviceStatus), s)` | `new DeviceStatus(s).IsKnown` |
 | `x.Status.ToString()` of an optional property the response left out | `""` (the property is `DeviceStatus?`; v2 gave the first member's name) |
-| an extension method on `this DeviceStatus` called on an optional property | it takes no `DeviceStatus?`: call it on `.Value` after a null check |
+| an extension method on `this DeviceStatus` called on an optional property | it takes no `DeviceStatus?`: `if (x.Status is { } status) { status.Describe(); }` |
 | `switch (x.Status)` on an optional (nullable) property | `switch (x.Status?.Value)` - `.Value` alone is the `Nullable<T>` value |
 | `cond ? null : DeviceStatus.Online` | unchanged, and now a `DeviceStatus?` |
 | a helper constrained `where T : struct, Enum` | relax it to `where T : struct` when it only uses `ToString()` |
