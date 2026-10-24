@@ -848,39 +848,25 @@ To keep a property non-nullable, list it in `required` or give it a `default` - 
 ### Test doubles of an EndpointPerOperation client
 
 A result has a factory per status the operation declares: `GetAccountByIdEndpointResult.Ok(account)`,
-`.NotFound(problem)`, and `{Operation}EndpointResult.Ok(items)` for a streamed operation. A status the operation does not declare
-(a 502 from a gateway) has no factory; build it with the constructor. The client's `ProblemDetails` and
-`ValidationProblemDetails` are records with positional parameters and no defaults (`new ProblemDetails()` is
-`CS7036`), so name every argument:
+`.NotFound(problem)`, and `{Operation}EndpointResult.Ok(items)` for a streamed operation. A status the operation does
+not declare (a 502 from a gateway) is `WithStatus(status, problem)` - the problem is optional (without one, `Problem`
+is the status's own). An operation with a `default` response has its factory for any status instead. The client's
+`ProblemDetails` and `ValidationProblemDetails` take every member as an optional argument, so name only the ones the
+test needs:
 
 ```csharp
-var problem = new ProblemDetails(
-    Type: null,
-    Title: "Bad Gateway",
-    Status: 502,
-    Detail: "The upstream did not answer.",
-    Instance: null);
-
-var result = new GetAccountByIdEndpointResult(
-    new EndpointResponse(
-        isSuccess: false,
-        statusCode: HttpStatusCode.BadGateway,
-        content: string.Empty,
-        contentObject: problem,
-        headers: new Dictionary<string, IEnumerable<string>>(StringComparer.OrdinalIgnoreCase)));
+var down = GetAccountByIdEndpointResult.WithStatus(
+    HttpStatusCode.BadGateway,
+    new ProblemDetails(Title: "Bad Gateway", Detail: "The upstream did not answer."));
 
 var invalid = GetAccountByIdEndpointResult.BadRequest(new ValidationProblemDetails(
-    Type: null,
     Title: "One or more validation errors occurred.",
     Status: 400,
-    Detail: null,
-    Instance: null,
     Errors: new() { ["id"] = ["The id field is required."] }));
 ```
 
-The result of a streamed operation takes a `StreamingEndpointResponse<T>` (`content:` the items,
-`errorContentObject:` the problem, `httpResponse: null`); it is `IDisposable`, so the analyzers ask for a `using`
-(`CA2000`).
+A streamed operation's `WithStatus` and its declared error factories need no `StreamingEndpointResponse<T>` either;
+built by hand, that response is `IDisposable`, so the analyzers ask for a `using` (`CA2000`).
 
 ---
 

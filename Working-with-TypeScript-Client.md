@@ -1317,12 +1317,19 @@ Union types are the default because they produce the simplest output and work we
 The trailing `| (string & {})` makes the union *open*: the listed values still autocomplete, and a value the server
 adds after the client was generated still type-checks - it is a `string` at run time either way. With `--zod`, the
 enum schema accepts it too (`z.union([z.enum([…]), z.string()])`), so a new value no longer turns the whole
-response into a `parseError`. Handle the unknown value in a `switch` `default`, and give lookup tables a fallback:
+response into a `parseError`. Handle the unknown value in a `switch` `default`, and give lookup tables a fallback.
+Each open union comes with a guard, `isKnown{Enum}(value)`, which narrows to the listed values:
 
 ```typescript
+export function isKnownUserRole(value: UserRole | null | undefined): value is 'Admin' | 'Manager' | 'Employee' | 'Guest' { ... }
+
 const roleLabel: Record<UserRole, string> = { Admin: 'Administrator', Manager: 'Manager', Employee: 'Employee', Guest: 'Guest' };
-const label = roleLabel[user.role] ?? user.role;   // a role this app does not know yet is shown as it is
+const label = isKnownUserRole(user.role) ? roleLabel[user.role] : user.role;   // a role this app does not know yet is shown as it is
 ```
+
+`tsc` does not report a lookup that misses: `roleLabel[user.role]` is typed `string` for a role the table has no key
+for, and reading a member of the `undefined` it returns throws at run time. Turn on `noUncheckedIndexedAccess`
+in `tsconfig.json`, so an index into a `Record` is `T | undefined` and needs the guard or a `??` fallback.
 
 `--no-extensible-enums` generates the closed union (and `z.enum`) instead. TypeScript `enum` declarations
 (`--enum-style Enum`) cannot be opened. Why this is the default, and the same feature in the C# clients:

@@ -298,6 +298,9 @@ What it means for your code:
 
 - A `switch` needs a `default` - or a function that returns from each `case` is typed `… | undefined`. A `never`
   check in `default` (`const unreachable: never = status`) no longer compiles: handle the unknown value there.
+- A lookup by the value (`Record<DeviceStatus, X>`) misses for a value the table has no key for, and `tsc` does not say
+  so: check `isKnownDeviceStatus(status)` first (every open union has its `isKnown{Enum}` guard), or turn on
+  `noUncheckedIndexedAccess` so the lookup is typed `X | undefined`.
 - A lookup table typed `Record<DeviceStatus, Colour>` still requires every listed key, but `table[status]` is typed
   `Colour` and is `undefined` at run time for an unknown value. Add a fallback: `table[status] ?? table.offline`.
 - An inline enum on a parameter (`sortOrder: { type: string, enum: [ascending, descending] }`) is open the same way
