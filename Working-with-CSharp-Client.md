@@ -153,8 +153,10 @@ builder.Services.Configure<ApiClientJsonOptions>(o => o.SerializerOptions.Conver
 A client constructed by hand uses its defaults, or the `JsonSerializerOptions` passed to its second constructor. So
 does a registration of your own (`services.AddHttpClient<ContosoClient>()`, or a factory that calls
 `new ContosoClient(httpClient)`): `ApiClientJsonOptions` and its `Configure` calls reach the client only through the
-generated `Add{Client}`, and nothing warns when they are bypassed. `Add{Client}` registers the interface, so the
-code that uses the client asks for `I{Client}`.
+generated `Add{Client}`, and nothing warns when they are bypassed. `Add{Client}` registers the interface and the
+class, both on the same named `HttpClient` and with the same options, so code that asks for `ContosoClient` gets
+the registered client too - there is no need for a registration of your own. A test that builds the client by hand
+passes the options it wants: `new ContosoClient(httpClient, provider.GetRequiredService<IOptions<ApiClientJsonOptions>>().Value.SerializerOptions)`.
 
 #### ✂️ Trimming and Native AOT
 
