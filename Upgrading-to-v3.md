@@ -1278,8 +1278,8 @@ Where one service's API is another's client, the order of the migrations decides
    `required` (an extension method on `T?` must go back to `T`, a `?? fallback` becomes dead code).
    The producer is the one who can fix a missing `required`, and the consumer is the one who pays for it, so
    make the producer's build say so: `"ruleSeverities": { "ATC_API_SCH022": "warning" }` in the producer's server
-   marker lists every object schema without a `required` list as a warning (it is Info, which `dotnet build` does not
-   print). A consumer's client marker leaves it as it is - a warning there is one its build cannot fix.
+   marker lists every object schema without a `required` list as a warning (the rule
+   runs under Strict, the default validation; it is Info, which `dotnet build` does not print). A consumer's client marker leaves it as it is - a warning there is one its build cannot fix.
 2. **Then the consumers**, against the producers' new client packages.
 3. **A server migrated before the clients it consumes** has v3 models of its own while those clients still hand out
    v2-era types: expect nullable mismatches where the two meet (a `!` or a `??` as a bridge), and remove the bridges
