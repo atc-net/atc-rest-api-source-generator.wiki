@@ -338,7 +338,7 @@ The full set of arms used by the generator:
 | `noContent`          | 204 declared                                              | (none)           |
 | `badRequest`         | 400 declared, or the operation has parameters             | `error: ValidationError` |
 | `unauthorized` / `forbidden` | 401/403 declared, or the operation is secured      | `error: ApiError` |
-| `notFound` / `conflict` / `unprocessableEntity` / `tooManyRequests` | 404/409/422/429 declared, or added by the server (path parameters, `POST`/`PUT`, rate limiting) | `error: ApiError` - `ApiError<T>` when the spec declares a body `T` |
+| `notFound` / `conflict` / `unprocessableEntity` / `tooManyRequests` | 404/409/422/429 declared, or 404/429 added by the server (path parameters, rate limiting) | `error: ApiError` - `ApiError<T>` when the spec declares a body `T` |
 | `clientError`        | Always - any other 4xx                                    | `error: ApiError` |
 | `serverError`        | Always - any 5xx                                          | `error: ApiError` |
 | `parseError`         | Always (synthetic) — the declared model did not arrive: the JSON is malformed, or a JSON operation got a body that is not JSON (`text/html` from a proxy). An empty success body is not an error: it is `data: undefined` | `error: Error`   |

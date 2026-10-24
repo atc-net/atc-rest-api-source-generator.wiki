@@ -440,12 +440,12 @@ if (result.IsDefaultError)
 }
 ```
 
-The client adds some statuses by itself (400 validation, 401/403 with security, 404, 409, 429 with rate
+The client adds some statuses by itself (400 validation, 401/403 with security, 404, 429 with rate
 limiting, 500, 504), because the framework writes those as a ProblemDetails. The handler's
 `Error(body, statusCode)` can write the same statuses with the `default` body - `Error(body)` is a 500. How
 the client tells them apart depends on the `default` schema:
 
-| `default` declares | A generator-added status (400/401/403/404/409/429/500/504) is read as |
+| `default` declares | A generator-added status (400/401/403/404/429/500/504) is read as |
 |--------------------|-------------------------------------------------------------------------|
 | a model / string / text under `application/json` or `text/*` | by media type: an `application/problem+json` body is the framework's ProblemDetails (with `errorResponseFormat: Custom`, the custom model), anything else is the `default` body |
 | a problem model of its own under `application/problem+json` (e.g. `ApiProblem`) | the `default` body: the media type cannot tell it from the framework's ProblemDetails |

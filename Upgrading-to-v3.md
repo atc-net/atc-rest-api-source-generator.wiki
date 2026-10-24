@@ -698,6 +698,10 @@ To keep a property non-nullable, list it in `required` or give it a `default` - 
 
 ## 🔌 C# client
 
+- **No 409 the specification does not declare.** v2 gave the result of every POST and PUT an `IsConflict` /
+  `ConflictContent` (and the server's endpoint metadata a 409) though nothing answers a 409 by default. They exist
+  only where the specification declares the 409 now: code that uses them elsewhere no longer compiles. Declare the 409
+  on the operations that answer one, or read it through `Problem` (`result.StatusCode == HttpStatusCode.Conflict`).
 - **Parameter values are culture-independent.** A date (`yyyy-MM-dd`), a date-time (RFC 3339, for example
   `2026-10-01T12:30:00+02:00`) and a decimal number in a path, a query string or a header are written the same on
   every machine. v2 used the current culture for several of them: under a Danish culture the EndpointPerOperation
@@ -786,7 +790,7 @@ To keep a property non-nullable, list it in `required` or give it a `default` - 
 - The `ProblemDetails` / `ValidationProblemDetails` accessors no longer throw for a plain-text or JSON-string body:
   it becomes the `Detail`.
 - **`default` responses are read:** the result gets `IsDefaultError` / `DefaultErrorContent` for every status the
-  operation does not list. A 400/404/409/500/504 that carries the `default` body (for example the handler's
+  operation does not list. A 400/404/500/504 that carries the `default` body (for example the handler's
   `Error(body)`, a 500) is now `IsDefaultError` - in v2 it was read as an empty ProblemDetails. Code that read
   such an error through `InternalServerErrorContent` should use `DefaultErrorContent`; with a plain JSON
   `default`, the framework's own ProblemDetails (sent as `application/problem+json`) still arrive in
@@ -1171,6 +1175,11 @@ builder.Services.AddSingleton(new ValidationFilterOptions
 
 Better than restoring: throw a domain exception mapped with `MapException`, or return the matching factory
 (`Conflict("…")`) from the handler.
+
+A 409 the host answers this way is one the specification does not list: declare it on the operations that can
+answer it. The clients add no 409 of their own (v2 gave every POST and PUT an `IsConflict` / `ConflictContent`, and
+the server's endpoint metadata a 409, which nothing answered by default) - so a client reads an undeclared 409
+through `Problem`, and `IsConflict` on one compiles only where the specification declares it.
 
 **Not restorable (by design):** `application/problem+json`, the framework `title`, the `type` field and the
 `traceId` rule.
