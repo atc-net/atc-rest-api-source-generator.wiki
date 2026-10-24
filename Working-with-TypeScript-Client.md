@@ -116,6 +116,12 @@ The generator maps OpenAPI types to TypeScript as follows:
 | nullable    | —                 | `T \| null`                        |
 | not in `required` | —           | `prop?: T \| null` - a .NET server writes `null` for a property without a value, so the type says so; narrow with `!= null` |
 
+**`?: T | null` is what arrives.** A .NET server writes `null` for an optional property without a value, so the
+model says both: absent (`undefined`) and `null`. There is no switch that types it `?: T` - the models serve the
+requests too, where an explicit `null` is how a `PUT` or `PATCH` clears a value. Write helpers that take a value of
+the model for `T | null | undefined` (`formatDate(value: string | null | undefined)`), and test with `!= null` (both)
+or `??` at the call site (`user.phone ?? ''`).
+
 **`int64` is a `number`.** JSON carries an integer as a number and `JSON.parse` yields a `number`, so a `bigint` or
 `string` type would describe a value the client never receives. A value above 2^53 (9,007,199,254,740,991) loses
 precision in every JavaScript client - an API whose ids need the full 64 bits should declare them `type: string`.
@@ -1318,7 +1324,8 @@ The trailing `| (string & {})` makes the union *open*: the listed values still a
 adds after the client was generated still type-checks - it is a `string` at run time either way. With `--zod`, the
 enum schema accepts it too (`z.union([z.enum([…]), z.string()])`), so a new value no longer turns the whole
 response into a `parseError`. Handle the unknown value in a `switch` `default`, and give lookup tables a fallback.
-Each open union comes with a guard, `isKnown{Enum}(value)`, which narrows to the listed values:
+Each component enum (a schema under `components`) comes with a guard, `isKnown{Enum}(value)`, which narrows to the
+listed values; an inline enum on a parameter or a property has none:
 
 ```typescript
 export function isKnownUserRole(value: UserRole | null | undefined): value is 'Admin' | 'Manager' | 'Employee' | 'Guest' { ... }

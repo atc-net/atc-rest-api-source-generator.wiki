@@ -549,12 +549,13 @@ the generators add nothing, and the analyzer checks the calls on the client's en
 extensible enum, a value the specification adds later is neither: the first condition is true for it, the second
 false. That is often what the code means, and sometimes the opposite - a device state added later is "not
 online" for good, where the code meant "wait until we know". The compiler cannot tell the two apart, so the
-rule is off by default: turn it on to go through the comparisons once.
+rule is off by default: turn it on to go through the comparisons once - as a warning, which `dotnet build` prints
+(`suggestion` shows them in the IDE only):
 
 ```ini
 # .editorconfig
 [*.cs]
-dotnet_diagnostic.ATC_API_CLT004.severity = suggestion
+dotnet_diagnostic.ATC_API_CLT004.severity = warning
 ```
 
 **Fix:** decide what an unknown value means. Read `IsKnown` in the same condition

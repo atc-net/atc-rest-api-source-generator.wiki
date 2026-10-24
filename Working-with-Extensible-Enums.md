@@ -305,7 +305,7 @@ What it means for your code:
   check in `default` (`const unreachable: never = status`) no longer compiles: handle the unknown value there.
 - A lookup table typed `Record<DeviceStatus, Colour>` still requires every listed key, but `table[status]` is typed
   `Colour` and is `undefined` at run time for an unknown value - `tsc` does not say so. Check
-  `isKnownDeviceStatus(status)` first (every open union has its `isKnown{Enum}` guard, which narrows to the listed
+  `isKnownDeviceStatus(status)` first (every component enum has its `isKnown{Enum}` guard, which narrows to the listed
   values), or add a fallback: `table[status] ?? table.offline`. `noUncheckedIndexedAccess` in `tsconfig.json` types
   the lookup `Colour | undefined`, so a missing fallback no longer compiles.
 - An inline enum on a parameter (`sortOrder: { type: string, enum: [ascending, descending] }`) is open the same way
