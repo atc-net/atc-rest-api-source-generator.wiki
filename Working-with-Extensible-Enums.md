@@ -5,6 +5,9 @@ is kept, not rejected. In C# a string enum is a small `readonly record struct` o
 of a C# `enum`; in TypeScript a union keeps its literals but also accepts any string. **Servers keep strict C#
 enums** - unless their marker sets `"extensibleEnums": true` (see [below](#️-servers-keep-strict-enums)).
 
+> 💡 An overview of the enums of every target - server, C# clients, TypeScript client - with every setting and when to
+> choose an extensible or a classic enum: [[Working with Enums]].
+
 The short version:
 
 ```csharp

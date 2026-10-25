@@ -514,7 +514,8 @@ var label = device.Status.Value switch                   // switch on the value,
 ```
 
 `DeviceStatus.KnownValues` lists the values for a drop-down. Why, everything it offers, migrating from C# enums and
-turning it off (`"extensibleEnums": false`): [[Working with Extensible Enums]].
+turning it off (`"extensibleEnums": false`): [[Working with Extensible Enums]]. How the client's enums compare with
+the server's and the TypeScript client's: [[Working with Enums]].
 
 ---
 

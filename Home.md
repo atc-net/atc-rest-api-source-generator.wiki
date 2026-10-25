@@ -37,7 +37,7 @@ front end.
 | **Client** | 🔌 **Type-Safe Client**          | Strongly-typed HTTP client with full IntelliSense                                |
 |            | 🔄 **Resilience**                | Per-operation retry/circuit breaker from `x-retry-*`; POST/PATCH never resent unasked |
 |            | 🔗 **URL Encoding**              | Automatic RFC 3986 compliant encoding - no more broken URLs                      |
-| **Models** | 🎯 **Enum Support**              | Strict C# enums on the server; [extensible enums](Working-with-Extensible-Enums) in the clients, so a value the server adds later is read instead of failing the response |
+| **Models** | 🎯 **Enum Support**              | Strict C# enums on the server; [extensible enums](Working-with-Extensible-Enums) in the clients, so a value the server adds later is read instead of failing the response - see [Working with Enums](Working-with-Enums) |
 |            | 📊 **Pagination**                | Generic `PaginatedResult<T>` from `allOf` composition                            |
 | **Data**   | 📁 **Files**                     | Upload and download any file type (PDF, Excel, images) with its media type and file name; a response can be a model **or** a file |
 |            | 🧾 **XML**                       | XML bodies mapped by the `xml` keyword, negotiated by `Accept`; `application/problem+xml` on request |

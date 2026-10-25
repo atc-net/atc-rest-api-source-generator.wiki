@@ -33,6 +33,7 @@
 - ✅ [[Working with Validations]]
 - 🚨 [[Working with Error Responses]]
 - 🕳️ [[Working with Nullability]]
+- 🔢 [[Working with Enums]]
 - 🧩 [[Working with Extensible Enums]]
 - 📎 [[Working with Files]]
 - 🧾 [[Working with XML]]

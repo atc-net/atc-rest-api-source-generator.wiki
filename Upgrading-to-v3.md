@@ -878,7 +878,8 @@ built by hand, that response is `IDisposable`, so the analyzers ask for a `using
 
 A string enum in a generated **client** is now an *extensible enum*: a value the server adds after the client was
 built is kept instead of failing the whole response. The full story - why, the generated shape, and every pattern -
-is on [[Working with Extensible Enums]].
+is on [[Working with Extensible Enums]]; every enum setting for the server, the C# clients and the TypeScript client,
+side by side, is on [[Working with Enums]].
 
 - **C# clients:** `enum DeviceStatus` becomes `readonly record struct DeviceStatus`, with the same name and
   namespace. `DeviceStatus.Online`, `==`, assignment, `ToString()` and `ToWireValue()` work as before; a `switch`

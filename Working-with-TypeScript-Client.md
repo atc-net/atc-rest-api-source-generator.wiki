@@ -1315,7 +1315,8 @@ The page type follows the wrapper schema:
 
 ## 🔢 Enum Styles
 
-The `--enum-style` flag controls how OpenAPI string enums are generated.
+The `--enum-style` flag controls how OpenAPI string enums are generated. Every enum option of every target, and when
+to choose an open or a closed enum: [[Working with Enums]].
 
 ### Union types (default: `--enum-style Union`)
 
