@@ -2208,7 +2208,57 @@ The generator supports custom `x-*` OpenAPI extensions for fine-grained control:
 | `x-atc-suppress` | Document, Path, Operation, Schema | string[] | Rules about the specification switched off there, under every strategy, e.g. `[ATC_API_OPR003]` - an error is not. The marker's `ruleSeverities` sets a rule's severity for the whole project (see [Suppressing Rules](Analyzer-Rules#-suppressing-rules)) |
 | `x-signalr-hubs` | Document | object | The SignalR hubs beside the HTTP operations: their path, events and methods with their payloads. The server gets the hub contract, the C# and TypeScript clients typed hub clients (see [Working with SignalR Hubs](Working-with-SignalR-Hubs)) |
 
-> ℹ️ **Every other `x-` extension is ignored**, without a diagnostic - the OpenAPI reader keeps it, the generator never reads it. That includes extensions other tools define, such as `x-enum-descriptions`, `x-pattern-message` and `x-sunset`: a third-party specification that carries them generates the same code as one without them (patterns are validated with the generic message, a sunset date is not surfaced). `x-enum-varnames` is the exception: the C# server and clients name enum members by it; the TypeScript client does not read it.
+> ℹ️ **Every other `x-` extension on an operation goes onto its server endpoint as metadata** (see
+> [Your own extensions on the endpoint](#-your-own-extensions-on-the-endpoint)); it changes no generated behaviour.
+> Elsewhere - on the document, a path, a schema - every other `x-` extension is ignored, without a diagnostic. That
+> includes extensions other tools define, such as `x-enum-descriptions`, `x-pattern-message` and `x-sunset`: a
+> third-party specification that carries them generates the same code as one without them (patterns are validated with
+> the generic message, a sunset date is not surfaced). `x-enum-varnames` is the exception: the C# server and clients
+> name enum members by it; the TypeScript client does not read it.
+
+### 🔖 Your own extensions on the endpoint
+
+An operation's `x-` extensions that the generator does not read itself (every one outside the table above) reach the
+server endpoint as `ApiOperationExtension` metadata. A middleware, an endpoint filter or an authorization handler can
+then act on what the specification says next to the operation - the place where its roles, rate limit and caching are
+declared too:
+
+```yaml
+paths:
+  /orders:
+    get:
+      operationId: listOrders
+      x-audit: false
+      x-owner:
+        team: billing
+```
+
+```csharp
+// Generated on the endpoint
+.WithName(global::Contoso.Generated.ApiOperations.ListOrders)
+.WithMetadata(new global::Contoso.Generated.ApiOperationExtension("x-audit", "false"))
+.WithMetadata(new global::Contoso.Generated.ApiOperationExtension("x-owner", "{\"team\":\"billing\"}"))
+```
+
+```csharp
+// A middleware that audits every operation unless the specification says x-audit: false
+app.Use(async (context, next) =>
+{
+    await next(context);
+
+    if (ApiOperationExtension.Find(context.GetEndpoint(), "x-audit") != "false")
+    {
+        // audit the request
+    }
+});
+```
+
+- A scalar is its text (`false`, `3`, `Orders`); an object or a list its compact JSON (`{"team":"billing"}`) - parse
+  it with `JsonNode.Parse` where you need its parts.
+- `ApiOperationExtension.Find(endpoint, name)` gives one value or `null`;
+  `endpoint.Metadata.GetOrderedMetadata<ApiOperationExtension>()` lists them all.
+- Only operation-level extensions, server side, webhook endpoints included. The type is generated only when an
+  operation has one.
 
 ### 📄 x-pagination Example
 
