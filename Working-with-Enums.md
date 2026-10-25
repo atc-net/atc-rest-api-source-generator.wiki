@@ -123,7 +123,7 @@ The **value** in the specification is what travels; the **member** is a C# name 
 | `in-progress`, `DARK_BLUE`, `with space` | `InProgress`, `DarkBlue`, `WithSpace` | `-`, `_`, ` ` and `:` separate words |
 | `2nd`, a C# keyword | a valid identifier (`Value2nd`) | the value stays on the wire through `[EnumMember]` |
 | `active` and `Active` | `Active` and `Active2` | two values, two members, each keeps its value |
-| `""` (empty) | `Empty` | |
+| `""` (empty) | `Empty` | travels as `""` - the generated enum converter writes and reads it (System.Text.Json takes no empty `[JsonStringEnumMemberName]`) |
 | `1`, `2` (integer enum) | `Value1`, `Value2` | or the names from `x-enum-varnames` |
 
 `ToWireValue()` gives the value for a path, a query string or a header (`Shade.DarkBlue.ToWireValue()` is
