@@ -147,7 +147,7 @@ See [Parameter Location Mapping](Working-with-OpenAPI#-parameter-location-mappin
 | Construct | Server | C# client | TypeScript | Notes / diagnostic |
 |---|---|---|---|---|
 | `application/json` (component model, list) | ✅ | ✅ | ✅ | |
-| `+json` and media types with parameters (`; charset=utf-8`) | ✅ | ✅ | ✅† | Two spellings of one media type with different schemas: `OPR040` warning |
+| `+json` and media types with parameters (`; charset=utf-8`) | ✅ | ✅ | ✅† | Two spellings of one media type with different schemas: `OPR040` warning. A success body only under a `+json` type is answered and advertised with it |
 | `application/x-www-form-urlencoded` | ✅ | ✅ | ✅ | A component model whose properties are each one value; an object field: `OPR037` |
 | `multipart/form-data` (files + fields) | ✅ | ✅ | ✅ | `IFormFile` on the server - see [[Working with Files]] |
 | `multipart/form-data` with `encoding` (JSON / XML parts) | ✅† | ✅† | ✅† | An object field whose `encoding` cannot carry it: `OPR037` |
