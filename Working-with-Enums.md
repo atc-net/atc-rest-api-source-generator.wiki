@@ -233,7 +233,9 @@ public readonly record struct OrderStatus : IParsable<OrderStatus>
 public sealed class OrderStatusJsonConverter : JsonConverter<OrderStatus> { ... }
 ```
 
-(abridged - the members with an `IFormatProvider` are left out)
+(abridged - the members with an `IFormatProvider` are left out; every member is explained in
+[What is generated (C#)](Working-with-Extensible-Enums#-what-is-generated-c), and the JSON reading - casing, a JSON
+number, a dictionary key - right below it)
 
 ```csharp
 var orders = await client.ListOrdersAsync(
@@ -255,6 +257,9 @@ The conversion from `string` is **explicit**: write `new OrderStatus(text)` or `
 is the same struct, named after its owner (`ListOrdersParametersSortOrder`). Integer enums stay C# enums - a C#
 enum already holds any number (`(Priority)7`), so an unknown number is read without an exception.
 
+Using it day to day - `switch`, `KnownValues`, `IsKnown`, `default` and `null`, tests:
+[Using it (C#)](Working-with-Extensible-Enums#️-using-it-c).
+
 ### Classic C# enum (`"extensibleEnums": false`)
 
 ```json
@@ -266,7 +271,8 @@ enum already holds any number (`(Priority)7`), so an unknown number is read with
 
 The client then generates a C# `enum` with `ToWireValue()`, like the server's (see [What is generated](#what-is-generated)).
 A value the client does not know fails the **whole response**: a `JsonException`, which the EndpointPerOperation
-client passes on as `RestClientDeserializationException`.
+client passes on as `RestClientDeserializationException`. Every place to switch it off:
+[Turning it off](Working-with-Extensible-Enums#-turning-it-off).
 
 ### The producer decides
 
@@ -313,7 +319,8 @@ switch (order.status) {
 
 A `never` exhaustiveness check in `default` no longer compiles, and `label[status]` is `undefined` at run time for an
 unknown value without `tsc` saying so - use the guard, or a `??` fallback. `noUncheckedIndexedAccess` in
-`tsconfig.json` makes such a lookup `string | undefined`.
+`tsconfig.json` makes such a lookup `string | undefined`. What changed from v2 for TypeScript code:
+[TypeScript](Working-with-Extensible-Enums#-typescript).
 
 ### The options
 
@@ -345,7 +352,7 @@ More on the TypeScript enum styles: [Enum Styles](Working-with-TypeScript-Client
 | Rule | Severity | What it reports |
 |---|---|---|
 | [ATC_API_CLT003](Analyzer-Rules#atc_api_clt003) | ⚠️ Warning | `Enum.TryParse<T>`, `Enum.Parse<T>`, `Enum.IsDefined(typeof(T), …)`, `Enum.GetValues(typeof(T))`, … on an extensible enum. They compile (the constraint is only `struct`) and throw `ArgumentException` at run time. The message says what to write instead |
-| [ATC_API_CLT004](Analyzer-Rules#atc_api_clt004) | 💡 Off by default | An extensible enum compared with one listed value (`status != OrderStatus.Shipped`). A value the specification adds later is "not Shipped" there. A condition that also reads `IsKnown` is not reported |
+| [ATC_API_CLT004](Analyzer-Rules#atc_api_clt004) | 💡 Off by default | An extensible enum compared with one listed value (`status != OrderStatus.Shipped`). A value the specification adds later is "not Shipped" there (see [Handle a value you do not know](Working-with-Extensible-Enums#handle-a-value-you-do-not-know-isknown)). A condition that also reads `IsKnown` is not reported |
 | [ATC_API_NAM005](Analyzer-Rules) | ⚠️ Warning | An enum value that is not PascalCase or UPPER_SNAKE_CASE, or one other casing used throughout the document (Strict) |
 | [ATC_API_SCH008](Analyzer-Rules) | ⚠️ Warning | An enum name not in the expected casing (Strict) |
 | [ATC_API_SCH026](Analyzer-Rules) | ⚠️ Warning | An enum lists a value twice - it is generated once |
@@ -393,7 +400,9 @@ on the day it was built. Say the server adds `cancelled` to `JobStatus`:
 - With an **extensible enum**, the response reads, `j-2` has `status.Value == "cancelled"` and
   `status.IsKnown == false`, and the application decides what an unknown value means.
 
-So adding a value on the server stops being a breaking change for clients that are already deployed.
+So adding a value on the server stops being a breaking change for clients that are already deployed. The full
+reasoning: [Why: the problem with a plain enum in a client](Working-with-Extensible-Enums#-why-the-problem-with-a-plain-enum-in-a-client);
+why it is a struct and not an `Unknown` member: [FAQ](Working-with-Extensible-Enums#-faq).
 
 ### Pros and cons
 
@@ -414,7 +423,7 @@ So adding a value on the server stops being a breaking change for clients that a
 | `IsKnown` says whether the value is listed; the value is kept, logged, sent back unchanged | `Enum.*` methods compile and throw at run time (ATC_API_CLT003 reports them) |
 | The same JSON on the wire; also a dictionary key, a path, a query and a header value | No numeric value, no constant for an attribute argument |
 | `KnownValues` for drop-downs, validation and tests | `x != JobStatus.Completed` is also true for every value added later (ATC_API_CLT004 finds them) |
-| `ToString()` is the wire value | `default(JobStatus)` has no value (`IsKnown` false) |
+| `ToString()` is the wire value | `default(JobStatus)` has no value (`IsKnown` false) - see [Default and null](Working-with-Extensible-Enums#default-and-null) |
 
 ### Before and after
 
@@ -572,7 +581,7 @@ Showcase Blazor app as a worked example: [Migrating from v2](Working-with-Extens
 | A client published as a package that other applications use | **Extensible** - you decide for all of them, and a new value must not break them |
 | A client and server released together, from one specification, always | Either - classic gives exhaustive `switch` checks, extensible costs little and survives a skipped release |
 | A server that owns the list | **Classic** - the default; a value it does not know is the caller's mistake (a 400) |
-| A server that passes values through (a gateway), or whose values come from a catalogue that grows faster than the specification | **Extensible** - `"extensibleEnums": true` in the server marker |
+| A server that passes values through (a gateway), or whose values come from a catalogue that grows faster than the specification | **Extensible** - `"extensibleEnums": true` in the server marker ([Opting a server in](Working-with-Extensible-Enums#opting-a-server-in)) |
 | An integer enum | Classic either way - a C# enum already holds any number |
 | A TypeScript app | **Open union** - the default; `--no-extensible-enums` only when the server can never add a value |
 | A TypeScript app that wants `OrderStatus.Pending` syntax | `--enum-style Enum` - it is closed, so a new value is typed wrongly; prefer `--enum-runtime-values` for drop-downs |

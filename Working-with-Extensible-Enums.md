@@ -81,7 +81,9 @@ The extensible enum keeps the value instead: known values work exactly as before
 `status.Value == "rebooting"` with `status.IsKnown == false`, the rest of the response is intact, and the
 application decides what an unknown value means (show it as it is, skip it, retry later). Adding a value on the
 server is a non-breaking change again - which is how most API guidelines treat it, and why the Azure .NET SDKs use
-the same shape for their *extensible enums*.
+the same shape for their *extensible enums*. The trade-offs side by side, and which to choose when:
+[Extensible enums vs classic enums](Working-with-Enums#️-extensible-enums-vs-classic-enums) and
+[When to use which](Working-with-Enums#-when-to-use-which).
 
 ---
 
@@ -150,7 +152,8 @@ converter - is read as the listed value at that position (`1` is `DeviceStatus.O
 any other number is kept as an unknown value (`"99"`). Path, query, header, cookie and form values, and XML, use the same value.
 
 The generated struct is the same for an inline enum (a `type: string, enum: […]` on a property or a parameter) - it
-is named after its owner, as before (`ListDevicesParametersSortOrder`).
+is named after its owner, as before (`ListDevicesParametersSortOrder`). How a value becomes a member name (`in-progress`
+→ `InProgress`, `""` → `Empty`): [Wire names and C# member names](Working-with-Enums#wire-names-and-c-member-names).
 
 ---
 
@@ -213,7 +216,8 @@ Think about the places where a fallback used to be implicit. A `!= DeviceStatus.
 `rebooting`, so code like `if (status != Online) MarkAsBroken()` compiles unchanged and turns every value a server
 adds later into "broken" - for good, if the decision is stored. Treat an unknown value as *not decided yet*, not as
 *not Online*: check `IsKnown` first, then skip it, try again later or show it as it is. The compiler cannot find these
-places; read the `==` and `!=` checks against one member.
+places; read the `==` and `!=` checks against one member. More before-and-after code (`switch`, `is` patterns,
+parsing, generic helpers, `int` casts): [Before and after](Working-with-Enums#before-and-after).
 
 ### Create a value: from a string, from another enum
 
@@ -319,6 +323,9 @@ What it means for your code:
 - The plain Fetch and Axios clients never validated enums at run time, so the change there is in the types: they now
   say what can actually arrive.
 
+Every TypeScript enum flag and what each one generates (integer enums, `--zod-runtime-validate`):
+[TypeScript client](Working-with-Enums#-typescript-client).
+
 ---
 
 ## 🖥️ Servers keep strict enums
@@ -330,7 +337,9 @@ knows every value - and a value it does not know in a request is an error the cl
 a validation message), not something to store. A listed value in another casing is not unknown: the server reads
 `OUTOFSTOCK` as `outOfStock` everywhere a value arrives (see
 [Any casing on the way in](Working-with-OpenAPI#-any-casing-on-the-way-in)). The asymmetry is deliberate: **be strict in what you accept from
-callers, tolerant in what you read from a server you do not control.**
+callers, tolerant in what you read from a server you do not control.** What a server generates for an enum, in a body
+and in each kind of parameter, and what it answers to a value it does not list:
+[Server](Working-with-Enums#️-server).
 
 ### Opting a server in
 
@@ -373,7 +382,9 @@ switch (parameters.Status.Value)
 ## 🔢 Integer enums
 
 Integer enums (`type: integer, enum: [1, 2, 3]`) stay C# enums in the clients too. A C# enum already holds any
-number - an unknown `7` is read as `(Level)7` without an exception - so there is nothing to fix there.
+number - an unknown `7` is read as `(Level)7` without an exception - so there is nothing to fix there. The TypeScript
+client types an integer enum as a closed number union; its Zod schema is open
+([The options](Working-with-Enums#the-options)).
 
 ---
 
@@ -387,6 +398,9 @@ Extensible enums are on by default. To get C# enums (and closed TypeScript union
 | `ApiGeneratorOptions.json` (CLI, written to the marker) | `"client": { "extensibleEnums": false }` |
 | `atc-rest-api-gen generate client` (written to the marker) | `--no-extensible-enums` |
 | `atc-rest-api-gen generate client-typescript` | `--no-extensible-enums` |
+
+Every other enum setting - the server marker, `readEnumMemberNames`, `inlineParameterEnums`, the TypeScript flags - is
+in [Every enum setting](Working-with-Enums#️-every-enum-setting).
 
 ```json
 {
@@ -435,7 +449,9 @@ Everything that compares, assigns or passes a value keeps compiling. These patte
 The compiler finds every place in the first group: **CS9135** ("A constant value of type 'DeviceStatus' is
 expected" - a `case`, and `x is DeviceStatus.Online`), **CS0315** (`Enum.GetValues<T>()`, a helper constrained
 `struct, Enum`), **CS0030** (a cast), **CS0182** (`[InlineData(DeviceStatus.Online)]`). The
-behaviour changes in the last rows are the ones to review by hand.
+behaviour changes in the last rows are the ones to review by hand. Each compiler error with the code before and after:
+[Before and after](Working-with-Enums#before-and-after); the analyzer rules that find the rest:
+[Analyzer rules](Working-with-Enums#-analyzer-rules).
 
 ### A real example: the Showcase Blazor app
 
@@ -493,12 +509,14 @@ values are cached instances.
 
 **Can I still use the old enum?**
 Yes - `"extensibleEnums": false` (see [Turning it off](#-turning-it-off)). Consider the trade-off first: you are back
-to clients that break when the server adds a value.
+to clients that break when the server adds a value. The pros and cons of each, and the cases where a classic enum is
+the better choice: [Pros and cons](Working-with-Enums#pros-and-cons) and
+[When to use which](Working-with-Enums#-when-to-use-which).
 
 **My server project also references the client package - which type do I get?**
 Each project generates into its own namespace (`{Project}.Generated…`), so the server project's contracts and the
 client package's models are different types: a C# enum for the server, an extensible enum for the client. Map between
 them by name (`new DeviceStatus(serverValue.ToString())`) or with a `switch`.
 
-See also [[FAQ and Troubleshooting]], [[Upgrading to v3]], [[Working with C# Client|Working-with-CSharp-Client]],
+See also [[Working with Enums]], [[FAQ and Troubleshooting]], [[Upgrading to v3]], [[Working with C# Client|Working-with-CSharp-Client]],
 [[Working with TypeScript Client]] and [[Marker Files]].
