@@ -217,12 +217,12 @@ public sealed class PetsEndpointDefinition : IEndpointDefinition
 
         pets
             .MapGet("/", ListPets)
-            .WithName("ListPets")
+            .WithName(ApiOperations.ListPets)
             .MapToApiVersion(new ApiVersion(1, 0));
 
         pets
             .MapPost("/", CreatePet)
-            .WithName("CreatePet")
+            .WithName(ApiOperations.CreatePet)
             .MapToApiVersion(new ApiVersion(1, 0));
     }
 }

@@ -602,6 +602,14 @@ An error accessor never throws for a body of an unexpected shape:
 
 ---
 
+## 🏷️ Operation Names (`ApiOperations`)
+
+Both modes generate `{Project}.Generated.ApiOperations`: one constant per operation, holding the name its server
+gives the endpoint (`ApiOperations.ListPets == "ListPets"`). Use it where client code singles out operations - a
+`DelegatingHandler`, a log scope, a metric tag - instead of repeating the names as strings. It is the same class the
+server generates ([Operation names](Working-with-Endpoint-Definitions#️-operation-names-apioperations)), without the
+webhooks.
+
 ## 📤 Values on the Wire
 
 Both modes write a parameter the same way:

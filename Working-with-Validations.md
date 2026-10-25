@@ -375,7 +375,7 @@ The `ValidationFilter<T>` from `Atc.Rest.MinimalApi` automatically:
 ```csharp
 users.MapPost("/", CreateUser)
     .AddEndpointFilter<ValidationFilter<CreateUserParameters>>()
-    .WithName("CreateUser");
+    .WithName(ApiOperations.CreateUser);
 ```
 
 **📎 A form endpoint** (`multipart/form-data`, `application/x-www-form-urlencoded`) binds its fields one by one, so

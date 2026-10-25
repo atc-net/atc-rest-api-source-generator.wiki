@@ -49,7 +49,7 @@ paths:
 ```csharp
 products
     .MapGet("/", ListProducts)
-    .WithName("ListProducts")
+    .WithName(ApiOperations.ListProducts)
     .CacheOutput(OutputCachePolicies.Products);
 ```
 

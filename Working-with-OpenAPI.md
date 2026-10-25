@@ -793,7 +793,7 @@ so non-standard verbs are registered through `MapMethods`:
 ```csharp
 resources
     .MapMethods("/", new[] { "QUERY" }, QueryResources)
-    .WithName("QueryResources")
+    .WithName(ApiOperations.QueryResources)
     .WithSummary("Query resources by id set")
     .Produces<List<Resource>>()
     .ProducesValidationProblem()
@@ -801,7 +801,7 @@ resources
 
 resources
     .MapMethods("/", new[] { "LINK" }, LinkResource)
-    .WithName("LinkResource")
+    .WithName(ApiOperations.LinkResource)
     .Produces(StatusCodes.Status204NoContent);
 ```
 

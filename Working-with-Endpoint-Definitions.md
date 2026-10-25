@@ -56,21 +56,21 @@ public sealed class PetsEndpointDefinition : IEndpointDefinition
 
         pets
             .MapGet("/", ListPets)
-            .WithName("ListPets")
+            .WithName(global::MyApi.Generated.ApiOperations.ListPets)
             .WithSummary("List all pets")
             .Produces<List<Pet>>()
             .ProducesValidationProblem();
 
         pets
             .MapGet("{petId}", GetPetById)
-            .WithName("GetPetById")
+            .WithName(global::MyApi.Generated.ApiOperations.GetPetById)
             .WithSummary("Get a pet by ID")
             .Produces<Pet>()
             .ProducesProblem(StatusCodes.Status404NotFound);
 
         pets
             .MapPost("/", CreatePet)
-            .WithName("CreatePet")
+            .WithName(global::MyApi.Generated.ApiOperations.CreatePet)
             .WithSummary("Create a pet")
             .Produces<Pet>(StatusCodes.Status201Created)
             .ProducesValidationProblem();
@@ -93,6 +93,63 @@ public sealed class PetsEndpointDefinition : IEndpointDefinition
     // ... more endpoint methods ...
 }
 ```
+
+### 🏷️ Operation names: `ApiOperations`
+
+Every endpoint is named after its operation (`.WithName(...)`, the operationId in PascalCase). The names are generated
+once, as constants, into `{Project}.Generated.ApiOperations` - and the endpoints are named with them:
+
+```csharp
+namespace MyApi.Generated;
+
+public static class ApiOperations
+{
+    /// <summary>
+    /// <c>GET /pets</c>: List all pets
+    /// </summary>
+    public const string ListPets = "ListPets";
+
+    /// <summary>
+    /// <c>GET /pets/{petId}</c>: Get a pet by ID
+    /// </summary>
+    public const string GetPetById = "GetPetById";
+
+    /// <summary>
+    /// The name of each webhook endpoint.
+    /// </summary>
+    public static class Webhooks
+    {
+        public const string OnNewPet = "onNewPet";   // a webhook keeps its operationId as written
+    }
+}
+```
+
+Use them wherever code singles out operations, instead of repeating the names as strings - a rename in the
+specification then breaks the build instead of silently changing what the code does:
+
+```csharp
+// A middleware that skips some operations
+private static readonly HashSet<string> NotAudited = [ApiOperations.ListPets, ApiOperations.GetPetById];
+
+app.Use(async (context, next) =>
+{
+    var name = context.GetEndpoint()?.Metadata.GetMetadata<IEndpointNameMetadata>()?.EndpointName;
+    if (name is null || !NotAudited.Contains(name))
+    {
+        // audit the request
+    }
+
+    await next(context);
+});
+
+// A link to an endpoint
+var url = linkGenerator.GetPathByName(ApiOperations.GetPetById, new { petId });
+```
+
+The generated C# clients (`TypedClient` and `EndpointPerOperation`) get the same class in their own
+`{Project}.Generated` namespace, so a client can name an operation the way its server does (webhooks are left out:
+a client does not call them). Deprecated operations are listed only when `includeDeprecated` is on, like their
+endpoints.
 
 ### 🗺️ Endpoint Mapping Extensions
 

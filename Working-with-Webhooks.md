@@ -213,7 +213,7 @@ public static class WebhookEndpointExtensions
                         cancellationToken);
                 })
             .WithSummary("A new pet was added")
-            .WithName("onNewPet")
+            .WithName(ApiOperations.Webhooks.OnNewPet)   // = "onNewPet"
             .AddEndpointFilter<ValidationFilter<OnNewPetWebhookParameters>>()
             .WithRequestBodyProblems()
             .Accepts<Pet>("application/json")

@@ -352,7 +352,7 @@ paths:
 ```csharp
 webhooks
     .MapPost("/", ReceiveWebhook)
-    .WithName("ReceiveWebhook")
+    .WithName(ApiOperations.ReceiveWebhook)
     .DisableRateLimiting();  // Explicitly disabled
 ```
 
