@@ -591,19 +591,18 @@ The endpoints a test does not call cost nothing: they are resolved and never use
 
 ## 🔐 Testing Auth Handlers
 
-Delegating handlers (bearer token, API key) sit between the client and the transport, so chain them onto the fake:
+Delegating handlers - the generated `ApiCredentialsHandler`, or one of your own - sit between the client and the
+transport, so chain them onto the fake:
 
 ```csharp
 [Fact]
-public async Task BearerTokenHandler_AddsAuthorizationHeader()
+public async Task ApiCredentialsHandler_AddsAuthorizationHeader()
 {
 	// Arrange
 	using var fake = new FakeHttpMessageHandler(() => HttpResponseMessageFactory.StatusCode(HttpStatusCode.OK));
 
-	var tokenProvider = Substitute.For<ITokenProvider>();
-	tokenProvider.GetTokenAsync(Arg.Any<CancellationToken>()).Returns("access-token");
-
-	var handler = new BearerTokenHandler(tokenProvider) { InnerHandler = fake };
+	var credentials = new ApiCredentials { AccessToken = _ => new ValueTask<string?>("access-token") };
+	var handler = new ApiCredentialsHandler(credentials) { InnerHandler = fake };
 	using var client = new HttpClient(handler) { BaseAddress = new Uri("https://localhost") };
 
 	var sut = new MyApiClient(client);

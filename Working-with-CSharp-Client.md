@@ -624,60 +624,92 @@ Both modes write a parameter the same way:
 
 ## 🔐 Adding Authentication
 
-Do **not** set the token on `DefaultRequestHeaders` at registration time. `IHttpClientFactory` pools and reuses handlers, so a token written once at startup cannot be rotated afterwards. Use a `DelegatingHandler` that reads the current token per request instead. This keeps the generated code free of auth concerns and works identically in both modes.
+Both modes generate the credentials per operation from the specification's `security`. Add them to the client's
+`IHttpClientBuilder` with `AddApiCredentials`:
 
 ```csharp
-internal sealed class BearerTokenProvider
+builder.Services
+    .AddHttpClient(Constants.HttpClientName, ConfigureClient)   // TypedClient: AddHttpClient<OrdersClient>(...)
+    .AddApiCredentials((services, credentials) =>
+    {
+        var tokens = services.GetRequiredService<TokenStore>();
+        credentials.AccessToken = cancellationToken => tokens.GetAccessTokenAsync(cancellationToken);
+        credentials.ApiKeys["deviceKey"] = _ => new ValueTask<string?>(configuration["Devices:ApiKey"]);
+
+        // Optional: a read answered with 401 renews the token and is sent once more
+        credentials.RenewAccessToken = cancellationToken => tokens.RenewAsync(cancellationToken);
+    });
+```
+
+The generated `ApiCredentialsHandler` sends, per request, what the operation's `security` asks for:
+
+| The operation's security | What is sent |
+|---|---|
+| a bearer, OAuth2 or OpenID Connect scheme | `Authorization: Bearer {AccessToken}` |
+| an `apiKey` scheme | `ApiKeys["{scheme name}"]` in the header, query parameter or cookie the scheme declares |
+| several schemes (`security: [a, b]`) | each one there is a value for |
+| `security: []`, or no requirement in a specification that declares security | nothing - sign-in and setup calls carry no token |
+| the specification declares no security at all | the access token, when there is one |
+
+- Each value is read per request, so a renewed token is used by the next call; `IHttpClientFactory`'s pooled handlers
+  never hold a stale one.
+- `RenewAccessToken` runs after a 401 to a read (GET, HEAD, OPTIONS) that was sent with a token; when it returns
+  `true` the read is sent once more. A write is answered with its 401 - its body is not sent twice.
+- An `http basic` scheme has no credential here: set its `Authorization` header with a handler of your own (below).
+- The handler is trim- and Native AOT-safe.
+
+### Every request names its operation
+
+Each generated request carries its operation and the credentials it accepts in `HttpRequestMessage.Options`. A
+`DelegatingHandler` of your own can act per operation without guessing from the URL:
+
+```csharp
+internal sealed class AuditHandler : DelegatingHandler
 {
-	public string? Token { get; set; }
+    protected override Task<HttpResponseMessage> SendAsync(
+        HttpRequestMessage request,
+        CancellationToken cancellationToken)
+    {
+        var operation = ApiRequest.OperationOf(request);      // "ListOrders" - ApiOperations.ListOrders
+        var security = ApiRequest.SecurityOf(request);        // null when the specification declares no security
+        if (security is { IsAnonymous: true })
+        {
+            // sign-in, setup: no credentials
+        }
+
+        return base.SendAsync(request, cancellationToken);
+    }
+}
+```
+
+`ApiOperationSecurities.{Operation}` lists the schemes of one operation (`ApiOperationSecurities.CreateSession.IsAnonymous`).
+
+### A handler of your own
+
+Do **not** set the token on `DefaultRequestHeaders` at registration time. `IHttpClientFactory` pools and reuses
+handlers, so a token written once at startup cannot be rotated afterwards. Where `AddApiCredentials` does not fit (an
+`http basic` scheme, a signature over the request), write a `DelegatingHandler` that reads the current value per
+request:
+
+```csharp
+internal sealed class BasicAuthHandler(BasicCredentials credentials)
+    : DelegatingHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(
+        HttpRequestMessage request,
+        CancellationToken cancellationToken)
+    {
+        request.Headers.Authorization = new AuthenticationHeaderValue("Basic", credentials.Encoded);
+        return base.SendAsync(request, cancellationToken);
+    }
 }
 
-internal sealed class BearerTokenHandler(BearerTokenProvider tokenProvider)
-	: DelegatingHandler
-{
-	protected override Task<HttpResponseMessage> SendAsync(
-		HttpRequestMessage request,
-		CancellationToken cancellationToken)
-	{
-		if (!string.IsNullOrWhiteSpace(tokenProvider.Token))
-		{
-			request.Headers.Authorization =
-				new AuthenticationHeaderValue("Bearer", tokenProvider.Token);
-		}
-
-		return base.SendAsync(request, cancellationToken);
-	}
-}
-```
-
-Register it against whichever client shape you chose:
-
-```csharp
-builder.Services.AddSingleton<BearerTokenProvider>();
-builder.Services.AddTransient<BearerTokenHandler>();
-
-// TypedClient
 builder.Services
-	.AddHttpClient<ThirdPartyApiClient>(ConfigureClient)
-	.AddHttpMessageHandler<BearerTokenHandler>();
-
-// EndpointPerOperation
-builder.Services
-	.AddHttpClient(Constants.HttpClientName, ConfigureClient)
-	.AddHttpMessageHandler<BearerTokenHandler>();
+    .AddHttpClient(Constants.HttpClientName, ConfigureClient)
+    .AddHttpMessageHandler<BasicAuthHandler>();
 ```
 
-Because the provider is a mutable singleton, a token swap is immediately visible to every subsequent call — which is what makes a two-step flow work:
-
-```csharp
-// 1. Authenticate with the long-lived refresh token.
-tokenProvider.Token = refreshToken;
-
-var tokenResponse = await client.GetThirdpartyapiApiTokenAsync(new());
-
-// 2. Swap in the short-lived access token for everything that follows.
-tokenProvider.Token = tokenResponse.Result;
-```
+An OAuth2 client-credentials flow has its own generated token provider and handler (`AddOAuthAuthentication`).
 
 ---
 
@@ -692,8 +724,8 @@ Handlers compose, so resilience stacks on top of authentication:
 ```csharp
 builder.Services
 	.AddHttpClient<ThirdPartyApiClient>(ConfigureClient)
-	.AddHttpMessageHandler<BearerTokenHandler>()
-	.AddStandardResilienceHandler();
+	.AddStandardResilienceHandler()
+	.AddApiCredentials(c => c.AccessToken = tokens.GetAccessTokenAsync);   // inside the retries: each attempt reads the token
 ```
 
 See [[Working with Resilience]] for spec-driven `x-retry-*` configuration.

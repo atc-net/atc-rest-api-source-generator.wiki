@@ -118,8 +118,8 @@ default. The construct-by-construct view is the [[OpenAPI Support Matrix]].
 
 ## 🔌 Clients
 
-- **C# client credentials** → an OAuth2 token provider and handler are generated; for `bearer` tokens you hold,
-  `apiKey`, `openIdConnect` and `http basic`, add your own `DelegatingHandler` ([[Working with CSharp Client]]).
+- **C# client credentials for `http basic`** → `AddApiCredentials` sends bearer tokens and API keys per operation;
+  for a basic scheme add your own `DelegatingHandler` ([Adding Authentication](Working-with-CSharp-Client#-adding-authentication)).
 - **TypeScript and `http basic`** → no credentials are sent for a basic (or other non-bearer `http`) scheme → add the
   `Authorization` header with a request interceptor (`requestInterceptors` in `ApiClientOptions`) or
   `defaultHeaders` ([[Working with TypeScript Client]]).

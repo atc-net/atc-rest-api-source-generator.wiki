@@ -210,12 +210,12 @@ See [Parameter Location Mapping](Working-with-OpenAPI#-parameter-location-mappin
 | `servers[0].url` path as base path | ✅ | ✅ | ✅ | `useServersBasePath` (default `true`) |
 | Several `servers` | ✅ | ✅ | ✅† | The first one's path is the base path; TypeScript lists them all |
 | Server `variables` | ✅† | ✅† | ✅† | Replaced by their `default`; `enum` is not read. Undefined variable: `SRV001` (Strict) |
-| `security` / `securitySchemes` | ✅ | — | ✅ | Server: an authorization policy per requirement; the host registers the authentication handlers. Unknown scheme: `SEC012` error |
-| `http` `bearer` | ✅ | ⚠️ | ✅ | C#: attach the token in your own `DelegatingHandler` |
-| `apiKey` (header, query, cookie) | ✅ | ⚠️ | ✅ | C#: your own `DelegatingHandler`. TypeScript: a cookie key is Node only |
+| `security` / `securitySchemes` | ✅ | ✅ | ✅ | Server: an authorization policy per requirement; the host registers the authentication handlers. Clients: the credentials go only to the operations whose security asks for them (C#: `AddApiCredentials`). Unknown scheme: `SEC012` error |
+| `http` `bearer` | ✅ | ✅ | ✅ | C#: `AddApiCredentials(c => c.AccessToken = …)`, with an optional renewal after a 401 |
+| `apiKey` (header, query, cookie) | ✅ | ✅ | ✅ | C#: `AddApiCredentials(c => c.ApiKeys["{scheme}"] = …)`. TypeScript: a cookie key is Node only |
 | `oauth2` | ✅ | ✅ | ✅ | C#: a generated token provider and `DelegatingHandler` (client credentials, authorization code). Scopes become policies |
-| `openIdConnect` | ✅ | ⚠️ | ✅ | C#: your own `DelegatingHandler` |
-| `http` `basic` (and other `http` schemes) | ⚠️ | ⚠️ | ❌ | Server: the scheme key is the authentication scheme name; ASP.NET Core has no basic handler of its own. `x-authentication-scheme` names a registered scheme instead. TypeScript: no credentials are sent |
+| `openIdConnect` | ✅ | ✅ | ✅ | C#: the access token of `AddApiCredentials` |
+| `http` `basic` (and other `http` schemes) | ⚠️ | ⚠️ | ❌ | Server: the scheme key is the authentication scheme name; ASP.NET Core has no basic handler of its own. `x-authentication-scheme` names a registered scheme instead. C#: your own `DelegatingHandler`. TypeScript: no credentials are sent |
 | `mutualTLS` | ✅† | ❌ | ❌ | `SEC011` info: a policy constant; no client certificate is attached |
 | `security: []` (anonymous) | ✅ | ✅ | ✅ | |
 | `x-authentication-*`, `x-authorize-roles` | ✅ | — | — | See [[Working with Security]] |

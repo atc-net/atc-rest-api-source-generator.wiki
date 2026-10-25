@@ -448,6 +448,11 @@ webhooks.MapPost("/", ReceiveWebhook)
         .RequireAuthenticatedUser());
 ```
 
+**🔌 The clients send the key** only to the operations whose security names the scheme: in C#
+`.AddApiCredentials(c => c.ApiKeys["api_key"] = _ => new ValueTask<string?>(key))` on the client's `IHttpClientBuilder`
+([Adding Authentication](Working-with-CSharp-Client#-adding-authentication)), in TypeScript `apiKeys: { api_key: key }`
+([[Working with TypeScript Client]]).
+
 ---
 
 ## ✅ Best Practices
