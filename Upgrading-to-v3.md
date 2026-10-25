@@ -23,7 +23,7 @@
 | **Who is affected** | Nearly every API: v3 changes the error responses of every server, and the generated code of every client |
 | **Effort** | Per service: update three packages, build, fix what the compiler reports (mostly error factories and nullable reads), regenerate the TypeScript clients. The work grows with the handlers that built v2's error shapes by hand and the consumers that parse them |
 | **Your API's consumers see** | Error bodies become RFC 9457 ProblemDetails (`application/problem+json`, the message in `detail`); `format: date` values are `yyyy-MM-dd`; validation errors name fields as they are sent. Tell them before you deploy |
-| **Rollout** | Upgrade a server and its clients together. Where that is not possible: `"readEnumMemberNames": true` for enums during the rollout, and the [restore switches](#restoring-v2-behavior-where-you-need-it) for the error handling. Across several services, migrate the producers (the APIs that publish a client) first - see the [order](#the-order-across-services) |
+| **Rollout** | Upgrade a server and its clients together. Enums need it only where a value differs from its C# member name by more than casing (`in-progress` / `InProgress`) - [the enum break](#behavior-changes-you-cannot-see-at-compile-time). Where that is not possible: `"readEnumMemberNames": true` for enums during the rollout, and the [restore switches](#restoring-v2-behavior-where-you-need-it) for the error handling. Across several services, migrate the producers (the APIs that publish a client) first - see the [order](#the-order-across-services) |
 | **Prerequisites** | .NET SDK 10.0.401+, `Atc.Rest.MinimalApi` 3.1.1+, `Atc.Rest.Client` 2.7+ |
 | **The steps** | The [checklist](#-checklist) at the end of this page |
 
@@ -284,15 +284,20 @@ Additive changes, source compatible:
   a path, a query string or a header as its number (`?level=3`, v2: `?level=High`). *Action:* a host that relied on
   its `JsonStringEnumConverter` to write integer enums as names, or a naming policy on it to rewrite string enum
   values, gets the specification's values now.
-- **A string enum whose values are not its member names: v2 and v3 do not understand each other.** Most
-  specifications write their values in lowercase or camelCase (`enum: [rtsp, http]`, `[topLeft, bottomRight]`,
-  `[in-progress, done]`). v2 wrote such a value in a JSON body as the C# member name (`Rtsp`, `TopLeft`,
-  `InProgress`) - against the specification. v3 writes the value, and reads the value in any casing only one listed
-  value has - so `Rtsp` and `TopLeft` are still read, as `rtsp` and `topLeft`. A member name that differs from the
-  value by more than casing (`InProgress` for `in-progress`) is not:
+- **A string enum whose values differ from its member names by more than casing: v2 and v3 do not understand each
+  other.** Most specifications write their values in lowercase or camelCase (`enum: [rtsp, http]`,
+  `[topLeft, bottomRight]`, `[in-progress, done]`). v2 wrote such a value in a JSON body as the C# member name (`Rtsp`,
+  `TopLeft`, `InProgress`) - against the specification. v3 writes the value, and reads the value in any casing only
+  one listed value has.
+
+  **Where every value differs from its member name only in casing** (`rtsp` / `Rtsp`, `topLeft` / `TopLeft`), v2 and
+  v3 mix both ways with no setting: v3 reads v2's `Rtsp` as `rtsp`, and v2 reads v3's `rtsp` as `Rtsp` (v2's
+  `JsonStringEnumConverter` ignores casing when it reads). Such a specification needs no coordinated release for its
+  enums. A member name that differs from the value by more than casing (`InProgress` for `in-progress`) breaks both
+  ways:
   - **a v2 client against a v3 server:** a body the v2 client sends with `"jobState": "InProgress"` is a **400**
-    ("Failed to read parameter … from the request body as JSON"). It may still read what the server writes, but it
-    cannot save;
+    ("Failed to read parameter … from the request body as JSON"), and a response with `"jobState": "in-progress"`
+    fails the v2 client's whole response (a `JsonException`);
   - **a v3 client against a v2 server:** `"jobState": "InProgress"` in a response **fails the whole response** with
     `"extensibleEnums": false` (`RestClientDeserializationException` in the EndpointPerOperation client, a
     `JsonException` in the TypedClient). An extensible enum takes `InProgress` as a value it does not know
@@ -300,7 +305,9 @@ Additive changes, source compatible:
 
   Parameters in the path, the query string, a header or a cookie are not affected: the server binds the member name
   there too. Neither is a request that only differs in casing (`OUTOFSTOCK` for `outOfStock`): every v3 server reads a
-  listed value in any casing (see [Any casing on the way in](Working-with-OpenAPI#-any-casing-on-the-way-in)). *Action:* update servers and clients together. Where that is not possible - a desktop client installed
+  listed value in any casing (see [Any casing on the way in](Working-with-OpenAPI#-any-casing-on-the-way-in)). *Action:* look for string enums with a value
+  that differs from its member name by more than casing (a `-`, `_`, space or `:` in it, or a leading digit); if there
+  are none, nothing to do. If there are, update servers and clients together. Where that is not possible - a desktop client installed
   apart from its server - set `"readEnumMemberNames": true` in the server marker (and in the client's, for a server
   still on v2) for the rollout: a JSON body may then also carry the member name, in any casing when only one member
   has it, and the value is still what is written. Remove it once every peer is on v3 - each build says it is on

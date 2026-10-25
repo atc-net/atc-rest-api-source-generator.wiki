@@ -61,7 +61,7 @@ components:
 | `--enum-style <Union\|Enum>` | `atc-rest-api-gen generate client-typescript` | `Union` | `Enum` generates TypeScript `enum` declarations (always closed) |
 | `--enum-runtime-values` | `atc-rest-api-gen generate client-typescript` | off | Adds a `{Enum}Values` `as const` array next to each Union enum |
 | `--zod` / `--zod-runtime-validate` | `atc-rest-api-gen generate client-typescript` | off | Adds a Zod schema per enum - open unless `--no-extensible-enums`; `--zod-runtime-validate` also checks each response against it |
-| `readEnumMemberNames` | `.atc-rest-api-server`, `.atc-rest-api-client` | `false` | Also read a string enum by its C# member name (`InProgress` for `in-progress`) - for a rollout next to a peer built on 2.x. Reports `ATC_API_GEN023` while it is on |
+| `readEnumMemberNames` | `.atc-rest-api-server`, `.atc-rest-api-client` | `false` | Also read a string enum by its C# member name (`InProgress` for `in-progress`) - for a rollout next to a peer built on 2.x. Needed only for a value that differs from its member name by more than casing - `rtsp` / `Rtsp` mix with 2.x without it ([the enum break](Upgrading-to-v3#behavior-changes-you-cannot-see-at-compile-time)). Reports `ATC_API_GEN023` while it is on |
 | `inlineParameterEnums` | `.atc-rest-api-server` | `"Enum"` | `"String"` keeps an inline enum on a path, query or header parameter a plain `string` (the shape before `1.0.252`) |
 | `x-enum-varnames` | the specification, on an enum schema | - | Names the C# members by position (TypeScript does not read it) |
 
