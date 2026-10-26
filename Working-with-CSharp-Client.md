@@ -330,7 +330,7 @@ An empty success body in the `Throw` style: where the operation declares only a 
 
 ### 🔌 Network Failures, Timeouts and Cancellation
 
-Both styles describe *responses*. When no response arrives, every generated C# client throws: EndpointPerOperation, and TypedClient in both the `Throw` and the `Result` style.
+Both styles describe *responses*. When no response arrives, every generated C# client throws by default: EndpointPerOperation, and TypedClient in both the `Throw` and the `Result` style. An EndpointPerOperation client can answer it with a result instead (`"transportFailure": "result"`, [below](#server-unreachable-as-a-result-transportfailure)).
 
 | What happened | Exception |
 |---|---|
@@ -363,6 +363,39 @@ catch (HttpRequestException ex) when (ex.StatusCode is null)
     // no response: the connection failed
 }
 ```
+
+#### "Server unreachable" as a result (`transportFailure`)
+
+An app for people - a Blazor page, a WPF view - does not want a try/catch around every call for a server that is
+away. In an EndpointPerOperation client marker:
+
+```json
+{
+  "generationMode": "EndpointPerOperation",
+  "transportFailure": "result"
+}
+```
+
+A request that got no answer - the connection failed, a timeout the caller did not ask for (`HttpClient.Timeout`, the
+policy's `TimeoutRejectedException`), a resilience pipeline that rejected it (an open circuit) - is then the operation's
+result instead of an exception:
+
+```csharp
+var result = await listCamerasEndpoint.ExecuteAsync(cancellationToken: cancellationToken);
+if (result.IsTransportFailure)
+{
+    banner.Show("The server cannot be reached");   // result.TransportException has the details
+    return;
+}
+```
+
+- The result is a 503 whose problem says so (`The server could not be reached: …`), so code that shows any refusal
+  (`result.Problem?.ToDisplayText()`) shows it too; `IsTransportFailure` tells it from a 503 the server answered.
+- Your own cancellation still throws `OperationCanceledException` - it is not a failure of the server.
+- A streamed download (`x-return-stream`) keeps throwing; a stream whose connection breaks after the headers throws
+  while it is read (for an event stream, `ReadResumingAsync` reconnects).
+- `{Operation}EndpointResult.TransportFailure(exception)` builds one in a test. The TypedClient has no result to
+  carry it (its methods return the model) and always throws.
 
 A handler that throws a `ValidationException` (FluentValidation or DataAnnotations) answers 400. The clients expose it like any other 400: `IsBadRequest` / `BadRequestContent`, `StatusCode` 400 in the Result style, an `ApiException` with status 400 in the Throw style. The body is the same validation problem the ValidationFilter writes: its failures are in `errors`, keyed through the app's JSON naming policy (`Lines[2].Sku` is `lines[2].sku`), so `BadRequestContent.Errors` names the fields. A DataAnnotations exception without a member name is under the `""` key; a FluentValidation exception built from a message only keeps it in `detail`. A `[JsonPropertyName]` that differs from the naming policy is not followed here, because the middleware does not know the validated type: throw with the wire name in `PropertyName` for such a field.
 
