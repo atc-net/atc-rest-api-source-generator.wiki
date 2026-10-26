@@ -600,6 +600,22 @@ An error accessor never throws for a body of an unexpected shape:
 
 `result.Content` always holds the raw body. See [[Working with Error Responses]] for the full rules per status.
 
+#### A problem's text for people: `ToDisplayText()`
+
+`result.Problem?.ToDisplayText()` gives the text to show a user for any refusal:
+
+1. the field messages of a validation problem, one per line (`Name is required.`);
+2. else the problem's `detail` (`The camera is in use.`);
+3. else its `title` - unless that only names the status (`Service Unavailable`, as a problem made from the status
+   alone has);
+4. else `null`: the problem says nothing beyond its status, so word that yourself, in your own language.
+
+```csharp
+var message = result.Problem?.ToDisplayText() ?? Texts.ForStatus(result.StatusCode);
+```
+
+The TypeScript client's `ApiError.message` follows the same order (`detail`, `title`, then the status text).
+
 ---
 
 ## 🏷️ Operation Names (`ApiOperations`)
