@@ -440,10 +440,11 @@ public interface IListAccountsAsAsyncEnumerableHandler
 > yield return new SseItem<PriceTick>(tick) { EventId = tick.Sequence.ToString(CultureInfo.InvariantCulture) };
 > ```
 >
-> No client reconnects by itself. The EndpointPerOperation client hands out the id of the last event read
-> (`result.LastEventId`) and the TypeScript clients tell it per item (`onEvent`), so a caller whose stream dropped
-> calls the operation again with it as the `Last-Event-ID` header - declare that header parameter on the operation;
-> see [Resuming an event stream](Working-with-CSharp-Client#-consuming-streaming-responses-iasyncenumerablet). A `multipart/mixed` stream whose `Content-Type` names no `boundary` is
+> Declare the `Last-Event-ID` header parameter on the operation: the EndpointPerOperation client then gets
+> `ReadResumingAsync`, which reads the items across reconnects - sending the id of the last event read, waiting the
+> server's `retry:` - until the server answers 204 (see
+> [Resuming an event stream](Working-with-CSharp-Client#-consuming-streaming-responses-iasyncenumerablet)). The
+> TypeScript clients tell the id per item (`onEvent`), for a caller that calls again with it. A `multipart/mixed` stream whose `Content-Type` names no `boundary` is
 > an error (C#: `InvalidDataException`), not an empty stream; a part needs no headers of its own.
 >
 > 🫀 **A long-lived event stream** needs three things besides its items, and the Showcase's `listLivePriceEvents`

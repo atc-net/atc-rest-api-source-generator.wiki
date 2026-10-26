@@ -168,7 +168,7 @@ get:
 |------|--------------|
 | Server | `IListOrderUpdatesHandler` returning `Task<ListOrderUpdatesResult>`; `ListOrderUpdatesResult.Ok(IAsyncEnumerable<OrderStatusUpdate>)` writes each item as an event, `Ok(IAsyncEnumerable<SseItem<OrderStatusUpdate>>)` lets you set each event's id, name and retry time |
 | C# client (TypedClient) | `IAsyncEnumerable<OrderStatusUpdate> ListOrderUpdatesAsync(…)` - `await foreach`; the Result style returns a `StreamingEndpointResponse<T>` with `LastEventId` |
-| C# client (EndpointPerOperation) | `ListOrderUpdatesEndpointResult` - the items are `Content`, errors are typed, `LastEventId` is the id of the last event read |
+| C# client (EndpointPerOperation) | `ListOrderUpdatesEndpointResult` - the items are `Content`, errors are typed, `LastEventId` / `EventName` / `Retry` say what the last event said; with `Last-Event-ID` declared, `ReadResumingAsync` reads across reconnects |
 | TypeScript client | `api.orders.listOrderUpdates(…, { 'Last-Event-ID': id }, signal, onEvent)` - an `AsyncGenerator`; `onEvent` hands out each event's `lastEventId` |
 | React Query / SWR | `useListOrderUpdatesStream(…)` → `{ items, status, error, cancel, reset }` |
 
@@ -185,9 +185,11 @@ bodies** (an import of records the handler reads one at a time) - see [[Working 
 - One direction is often all a screen needs.
 
 **❌ Cons and things to watch**
-- **No client reconnects by itself.** The generated clients read the stream with `HttpClient` / `fetch`, not the
-  browser's `EventSource`; when a stream drops, the caller calls the operation again with the last event id. The
-  `use…Stream` hooks give the items only - for a resume, use the client method.
+- **Reconnecting is the C# EndpointPerOperation client's (`ReadResumingAsync`) or the caller's.** The generated
+  clients read the stream with `HttpClient` / `fetch`, not the browser's `EventSource`. An operation that declares
+  `Last-Event-ID` gets `ReadResumingAsync` in the EndpointPerOperation client; elsewhere the caller calls the
+  operation again with the last event id. The `use…Stream` hooks give the items only - for a resume, use the client
+  method.
 - **The replay is yours to build.** The server needs a bounded buffer of recent items keyed by event id; the
   generator does not keep one.
 - **A heartbeat is needed** for a stream that can be quiet: proxies and load balancers close an idle connection.
@@ -343,7 +345,7 @@ Details: [[Working with Webhooks]], and for 3.0 callbacks
 | Raw WebSocket endpoints (`app.UseWebSockets()` / your own protocol) | a SignalR hub, or hand-written code next to the generated endpoints |
 | gRPC and gRPC streaming | not part of this generator (OpenAPI describes HTTP APIs) |
 | Long polling as an operation pattern (a GET that waits for a change) | a stream; a handler can wait before answering, but nothing is generated for it |
-| A client that reconnects a stream by itself, or resumes inside the `use…Stream` hooks | the resume loop around the client method |
+| A TypeScript or TypedClient client that reconnects a stream by itself, or resumes inside the `use…Stream` hooks | the resume loop around the client method (the C# EndpointPerOperation client has `ReadResumingAsync`) |
 | A replay buffer, fan-out or heartbeat on the server | the handler's own code (the Showcase's `LivePriceFeed`) |
 | SignalR hub streaming members, groups or users in the spec | hand-written on the hub; `Clients.Group(…)` works with the generated typed interface |
 | An access token on the generated TypeScript hub connection | build the `HubConnection` yourself |

@@ -435,37 +435,41 @@ What ends an idle stream is outside the client: a proxy's or a load balancer's i
 
 **Options for one call.** The last parameter of a streamed `ExecuteAsync` is `StreamReadOptions? streamReadOptions = null`: a limit on one record for this operation, and for an event stream `OnEvent`, called before each item with the last event id, the event's name and the `retry:` time the server last asked for.
 
-**Resuming an event stream.** The result of a Server-Sent Events operation has `LastEventId`: the `id:` of the last event read so far (it follows the enumeration, and a heartbeat with an id advances it too). Nothing reconnects by itself - when a stream drops, call the operation again and send that id as `Last-Event-ID`, a header parameter the operation declares like any other. The Showcase's Live Streams page does exactly this (its API drops the stream after five events on request):
+**What the stream said.** The result of a Server-Sent Events operation has `LastEventId` (the `id:` of the last event
+read so far - it follows the enumeration, and a heartbeat with an id advances it too), `EventName` (the last event's
+`event:`, null for the unnamed one) and `Retry` (the `retry:` time the server last asked for).
+
+**Resuming an event stream: `ReadResumingAsync`.** An operation that declares a `Last-Event-ID` header parameter gets
+an extension method that reads its items across reconnects. Each call sends the id of the last event read, so the
+server goes on after it:
 
 ```csharp
-string? lastEventId = null;
-for (var attempt = 1; attempt <= 3; attempt++)
+var policy = new ServerSentEventReconnectPolicy
 {
-    using var result = await listPriceEventsEndpoint.ExecuteAsync(
-        new ListPriceEventsParameters(Count: 12, Closed: false, DropAfter: 5, LastEventId: lastEventId),
-        cancellationToken: cancellationToken);
-    if (!result.IsOk)
-    {
-        return;
-    }
+    // The waits before each reconnect after a failure, the last one repeated (default: 1, 2, 5, 10, 30 s)
+    Delays = [TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30)],
+    OnConnected = () => status.Set("Live"),
+    OnDisconnected = (error, statusCode) => status.Set("Reconnecting…"),
+};
 
-    try
-    {
-        await foreach (var tick in result.Content!.WithCancellation(cancellationToken))
-        {
-            Show(tick);
-        }
-
-        return;   // the server ended the stream
-    }
-    catch (Exception) when (result.LastEventId is { Length: > 0 } id && id != lastEventId)
-    {
-        lastEventId = id;   // the connection dropped: go on after the last event that was read
-    }
+await foreach (var tick in listPriceEventsEndpoint.ReadResumingAsync(new ListPriceEventsParameters(), policy, cancellationToken: cancellationToken))
+{
+    Show(tick);
 }
 ```
 
-The TypedClient's Result style returns a `StreamingEndpointResponse<T>` for an event stream with the same `LastEventId` (it reads the stream with Atc.Rest.Client's `ServerSentEventReader`), so the loop above works with it. Its Throw style returns the items only: when a resume matters there, make the id a property of the item (as the Showcase's `PriceTick.sequence` is) and send the last one read.
+- After the stream ends, the server's `retry:` is waited (or the first wait); after a failure - a broken connection,
+  a 5xx, a 408 or a 429 - the policy's waits, never shorter than the server's `retry:`.
+- A **204** ends the reading (the server says there is nothing more), as does any other **4xx** (a 401 or a 404 is not
+  going to change by calling again). `MaxConsecutiveFailures` ends it after that many failures in a row, with the
+  last one's exception.
+- Cancel the token, or `break` out of the `await foreach`, to stop - a stream the server ends normally is opened
+  again, as a feed that lasts is.
+- The parameters' own `LastEventId` is where the first call starts.
+
+The Showcase's Live Streams page reads its prices this way (its API drops the stream after five events on request).
+
+The TypedClient's Result style returns a `StreamingEndpointResponse<T>` for an event stream with the same `LastEventId` (it reads the stream with Atc.Rest.Client's `ServerSentEventReader`): resume it with a loop of your own that calls again with that id. Its Throw style returns the items only: when a resume matters there, make the id a property of the item (as the Showcase's `PriceTick.sequence` is) and send the last one read.
 
 In a test, build a result without a server: `ListPriceEventsEndpointResult.Ok(items)`, `ListPriceEventsEndpointResult.ServiceUnavailable(problem)`. The example is the Showcase sample's `listPriceEvents` operation (its Live Streams page reads the same prices in all five formats).
 

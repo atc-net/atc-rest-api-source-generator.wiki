@@ -124,7 +124,8 @@ default. The construct-by-construct view is the [[OpenAPI Support Matrix]].
   `Authorization` header with a request interceptor (`requestInterceptors` in `ApiClientOptions`) or
   `defaultHeaders` ([[Working with TypeScript Client]]).
 - **Webhooks** → neither client generates a sender (the payload models are generated).
-- **Streams do not reconnect by themselves** → the caller calls again (with `Last-Event-ID` for SSE)
+- **Only the C# EndpointPerOperation client reconnects a stream** (`ReadResumingAsync`, for an SSE operation that
+  declares `Last-Event-ID`) → elsewhere the caller calls again with the last event id
   ([[Working with Server Push]]).
 - **SignalR hub streaming members, groups and users** are not described in `x-signalr-hubs`; the TypeScript hub
   connection takes no access token → build the `HubConnection` yourself where one is needed
