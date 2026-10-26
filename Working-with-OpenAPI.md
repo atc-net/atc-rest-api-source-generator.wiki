@@ -245,7 +245,7 @@ public interface IGetPetByIdHandler
 }
 
 // Result: factory methods for the declared responses only (abridged)
-public sealed class GetPetByIdResult : IResult, INestedHttpResult, IStatusCodeHttpResult, IValueHttpResult
+public sealed class GetPetByIdResult : IResult, INestedHttpResult, IStatusCodeHttpResult, IValueHttpResult, IApiResult
 {
     private GetPetByIdResult(IResult innerResult) { ... }   // no other way to make one
 

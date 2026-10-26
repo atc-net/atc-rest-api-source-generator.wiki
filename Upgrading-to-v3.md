@@ -171,8 +171,18 @@ result.Headers["ETag"].Should().Be("\"v1\"");
 ```
 
 No cast and no helper to copy: v2's tests cast to the framework's types (`BeOfType<NotFound<string>>()`) or read the
-private `innerResult` by reflection. The result is also an `IStatusCodeHttpResult` and an `IValueHttpResult`, so a
-helper shared by all handler tests can take any operation's result as one of those. Where a test needs the
+private `innerResult` by reflection. Every operation and webhook result is an `{root}.Generated.IApiResult` - `StatusCode`,
+`Value`, `Problem`, `Location` and `Headers` - so a helper shared by the handler tests of every tag takes that one type:
+
+```csharp
+public static void ShouldBeCreatedAt(this IApiResult result, string location)
+{
+    result.StatusCode.Should().Be(StatusCodes.Status201Created);
+    result.Location.Should().Be(location);
+}
+```
+
+A webhook result has no location or headers (both empty). Where a test needs the
 framework's typed result itself, `Result` is it (an `INestedHttpResult`): `result.Result.Should().BeOfType<Created<Thing>>()`,
 unwrapping a wrapper with headers or a location once more through its own `INestedHttpResult.Result`.
 

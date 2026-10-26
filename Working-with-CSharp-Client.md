@@ -508,7 +508,9 @@ await foreach (var tick in listPriceEventsEndpoint.ReadResumingAsync(new ListPri
 - Cancel the token, or `break` out of the `await foreach`, to stop - a stream the server ends normally is opened
   again, as a feed that lasts is.
 - An event whose data cannot be read (not JSON, or longer than the read options allow) ends its connection, not the
-  reading: `OnDisconnected` gets the exception and the next call sends that event's id, so it is skipped.
+  reading: `OnDisconnected` gets the exception and the next call sends the last id read. When the bad event carries
+  its own `id:` and is not JSON, that is its id, so it is skipped; an event without an id, or one too long to be read
+  to its end, is sent again by the server. Set `MaxConsecutiveFailures` when a server might keep sending one.
 - Every `OnConnected` is followed by one `OnDisconnected` - also when you stop reading, with both arguments null. A
   204 or a 4xx that ends the reading, and an error answer (5xx, 408, 429), call `OnDisconnected` with the status.
 - The waits run on the policy's `TimeProvider`: a test passes a fake one (for example `FakeTimeProvider` from
@@ -724,9 +726,10 @@ The generated `ApiCredentialsHandler` sends, per request, what the operation's `
 - `RenewAccessToken` runs after a 401 to a read (GET, HEAD, OPTIONS) that was sent with a token, and gets that
   token; when it returns `true` the read is sent once more. A write is answered with its 401 - its body is not sent
   twice.
-- Reads in flight together renew once: when `AccessToken` already gives another token than the refused one (an
-  earlier 401 renewed it), the read is sent again with it, without calling `RenewAccessToken`. A store that renews
-  in the background can compare the refused token with its current one too.
+- A renewal is not repeated: when `AccessToken` already gives another token than the refused one (an earlier 401
+  renewed it), the read is sent again with it, without calling `RenewAccessToken`. Two 401s that arrive while
+  neither renewal has finished both call it: compare the refused token with your current one there (or renew once
+  behind a lock) so the second call does not renew again.
 - An `http basic` scheme has no credential here: set its `Authorization` header with a handler of your own (below).
 - The handler is trim- and Native AOT-safe.
 
