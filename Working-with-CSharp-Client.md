@@ -389,8 +389,9 @@ if (result.IsTransportFailure)
 }
 ```
 
-- The result is a 503 whose problem says so (`The server could not be reached: …`), so code that shows any refusal
-  (`result.Problem?.ToDisplayText()`) shows it too; `IsTransportFailure` tells it from a 503 the server answered.
+- The result is a 503 whose problem has no text of its own: `result.Problem?.ToDisplayText()` is null, so an app
+  words it in its own language, as for any status without a detail. `IsTransportFailure` tells it from a 503 the
+  server answered.
 - Your own cancellation still throws `OperationCanceledException` - it is not a failure of the server.
 - A streamed download (`x-return-stream`) keeps throwing; a stream whose connection breaks after the headers throws
   while it is read (for an event stream, `ReadResumingAsync` reconnects).
@@ -481,7 +482,15 @@ var policy = new ServerSentEventReconnectPolicy
 {
     // The waits before each reconnect after a failure, the last one repeated (default: 1, 2, 5, 10, 30 s)
     Delays = [TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30)],
-    OnConnected = () => status.Set("Live"),
+    // Each connection's result: its response headers, or cast it to the operation's result type
+    OnConnected = result =>
+    {
+        status.Set("Live");
+        if (result.Headers.ContainsKey("X-Contoso-Reset"))
+        {
+            ReloadAll();   // the server lost what it had, so the ids before this connection mean nothing now
+        }
+    },
     OnDisconnected = (error, statusCode) => status.Set("Reconnecting…"),
 };
 
@@ -498,6 +507,12 @@ await foreach (var tick in listPriceEventsEndpoint.ReadResumingAsync(new ListPri
   last one's exception.
 - Cancel the token, or `break` out of the `await foreach`, to stop - a stream the server ends normally is opened
   again, as a feed that lasts is.
+- An event whose data cannot be read (not JSON, or longer than the read options allow) ends its connection, not the
+  reading: `OnDisconnected` gets the exception and the next call sends that event's id, so it is skipped.
+- Every `OnConnected` is followed by one `OnDisconnected` - also when you stop reading, with both arguments null. A
+  204 or a 4xx that ends the reading, and an error answer (5xx, 408, 429), call `OnDisconnected` with the status.
+- The waits run on the policy's `TimeProvider`: a test passes a fake one (for example `FakeTimeProvider` from
+  Microsoft.Extensions.TimeProvider.Testing) and asserts the waits without waiting them.
 - The parameters' own `LastEventId` is where the first call starts.
 
 The Showcase's Live Streams page reads its prices this way (its API drops the stream after five events on request).
@@ -689,8 +704,8 @@ builder.Services
         credentials.AccessToken = cancellationToken => tokens.GetAccessTokenAsync(cancellationToken);
         credentials.ApiKeys["deviceKey"] = _ => new ValueTask<string?>(configuration["Devices:ApiKey"]);
 
-        // Optional: a read answered with 401 renews the token and is sent once more
-        credentials.RenewAccessToken = cancellationToken => tokens.RenewAsync(cancellationToken);
+        // Optional: a read answered with 401 renews the token (given the one that was refused) and is sent once more
+        credentials.RenewAccessToken = (refusedToken, cancellationToken) => tokens.RenewAsync(refusedToken, cancellationToken);
     });
 ```
 
@@ -706,8 +721,12 @@ The generated `ApiCredentialsHandler` sends, per request, what the operation's `
 
 - Each value is read per request, so a renewed token is used by the next call; `IHttpClientFactory`'s pooled handlers
   never hold a stale one.
-- `RenewAccessToken` runs after a 401 to a read (GET, HEAD, OPTIONS) that was sent with a token; when it returns
-  `true` the read is sent once more. A write is answered with its 401 - its body is not sent twice.
+- `RenewAccessToken` runs after a 401 to a read (GET, HEAD, OPTIONS) that was sent with a token, and gets that
+  token; when it returns `true` the read is sent once more. A write is answered with its 401 - its body is not sent
+  twice.
+- Reads in flight together renew once: when `AccessToken` already gives another token than the refused one (an
+  earlier 401 renewed it), the read is sent again with it, without calling `RenewAccessToken`. A store that renews
+  in the background can compare the refused token with its current one too.
 - An `http basic` scheme has no credential here: set its `Authorization` header with a handler of your own (below).
 - The handler is trim- and Native AOT-safe.
 

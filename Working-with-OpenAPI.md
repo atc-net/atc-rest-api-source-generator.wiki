@@ -253,6 +253,8 @@ public sealed class GetPetByIdResult : IResult, INestedHttpResult, IStatusCodeHt
     public int? StatusCode { get; }                          // what a handler test asserts: 200, 404
     public object? Value { get; }                            // the Pet, or the problem
     public ProblemDetails? Problem { get; }                  // the problem of a refusal, else null
+    public string? Location { get; }                         // the Location header it writes, else null
+    public IReadOnlyDictionary<string, string> Headers { get; }  // every header it writes: declared, Location, Retry-After
 
     public static GetPetByIdResult Ok(Pet response) => ...
     public static GetPetByIdResult NotFound(string? message = null) => ...   // a ProblemDetails, `detail` = message
