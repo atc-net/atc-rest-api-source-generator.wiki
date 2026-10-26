@@ -245,11 +245,14 @@ public interface IGetPetByIdHandler
 }
 
 // Result: factory methods for the declared responses only (abridged)
-public sealed class GetPetByIdResult : IResult, INestedHttpResult
+public sealed class GetPetByIdResult : IResult, INestedHttpResult, IStatusCodeHttpResult, IValueHttpResult
 {
     private GetPetByIdResult(IResult innerResult) { ... }   // no other way to make one
 
     public IResult Result { get; }                           // the ASP.NET Core result it writes
+    public int? StatusCode { get; }                          // what a handler test asserts: 200, 404
+    public object? Value { get; }                            // the Pet, or the problem
+    public ProblemDetails? Problem { get; }                  // the problem of a refusal, else null
 
     public static GetPetByIdResult Ok(Pet response) => ...
     public static GetPetByIdResult NotFound(string? message = null) => ...   // a ProblemDetails, `detail` = message

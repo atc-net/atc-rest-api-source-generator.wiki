@@ -148,52 +148,29 @@ property that type drops (`code`, `traceId`) or a field of another type.
 | any of them with a declared response header or a location (`Ok(model, eTag: …)`, `Created(model, location: …)`) | a generated wrapper around the result above: its status code and value are the wrapped result's, and it is an `INestedHttpResult` whose `Result` is the wrapped result |
 | a stream (`Ok(items)`) | a generated stream result in `{root}.Generated.Streaming`: `JsonArrayResult<T>` (a JSON array), `JsonLinesResult<T>`, `JsonSequenceResult<T>`, `MultipartMixedResult<T>`, or `StartedStreamResult<T>` around the framework's result (Server-Sent Events). Each is an `IStatusCodeHttpResult` and an `IValueHttpResult` whose `Value` is the items (the `IAsyncEnumerable<T>` the handler returned); `StartedStreamResult<T>` is an `INestedHttpResult` too. v2's `Ok<IAsyncEnumerable<T>>` is gone |
 
-Assert what the response says instead of which class says it - it holds for every row, and for the next change:
+Assert what the response says instead of which class says it - it holds for every row, and for the next change.
+Every generated `{Operation}Result` (and webhook result) has `StatusCode`, `Value` and `Problem`, forwarded to the
+result it writes through any wrapper (a location, a response header, a stream):
 
 ```csharp
 var result = await handler.ExecuteAsync(parameters, cancellationToken);
 
-var inner = result.Result;
-((IStatusCodeHttpResult)inner).StatusCode.Should().Be(StatusCodes.Status404NotFound);
-((IValueHttpResult)inner).Value.Should().BeOfType<ProblemDetails>().Which.Detail.Should().Be("No such camera");
+result.StatusCode.Should().Be(StatusCodes.Status404NotFound);
+result.Problem!.Detail.Should().Be("No such camera");
 
-// The framework's typed result, also when the result carries headers or a location
-var created = inner is INestedHttpResult wrapper ? wrapper.Result : inner;
-created.Should().BeOfType<Created<Thing>>();
-```
-
-**One helper for every operation.** Every generated `{Operation}Result` (and webhook result) is an
-`INestedHttpResult` itself, whose `Result` is what it writes - so a test helper shared by all handler tests takes an
-`IResult` and unwraps any level, without reflection over a private field (as 2.x helpers did with `innerResult`):
-
-```csharp
-// Down to the first result that has a value: a wrapper with headers carries its inner result's value, and a
-// Server-Sent Events result has the items while the framework's result inside it has none
-public static IResult Unwrap(this IResult result)
-    => result is INestedHttpResult nested and not IValueHttpResult
-        ? nested.Result.Unwrap()
-        : result;
-
-public static T ValueOf<T>(
-    this IResult result,
-    int statusCode)
-{
-    var inner = result.Unwrap();
-    ((IStatusCodeHttpResult)inner).StatusCode.Should().Be(statusCode);
-    return ((IValueHttpResult)inner).Value.Should().BeAssignableTo<T>().Subject;
-}
+// A success: the model (or, for a stream of any format, the IAsyncEnumerable<T> the handler returned)
+result.StatusCode.Should().Be(StatusCodes.Status201Created);
+result.Value.Should().BeOfType<Thing>();
 
 // A 400: the validation problem, whichever factory made it
-var problem = result.ValueOf<ValidationProblemDetails>(StatusCodes.Status400BadRequest);
-
-// A stream, of any format: the items the handler returned, to enumerate
-var items = result.ValueOf<IAsyncEnumerable<Account>>(StatusCodes.Status200OK);
+result.Problem.Should().BeOfType<HttpValidationProblemDetails>().Which.Errors.Should().ContainKey("name");
 ```
 
-The parameters of `ValueOf` stand on lines of their own: under the ATC coding rules a signature with several
-parameters on one line is `ATC202`, an error in a Release build. A test helper that cast to
-`Ok<IAsyncEnumerable<T>>`, or read v2's private `innerResult` field by reflection, takes the stream the same way:
-`((IValueHttpResult)((INestedHttpResult)result).Result).Value` is the `IAsyncEnumerable<T>` for every stream format.
+No cast and no helper to copy: v2's tests cast to the framework's types (`BeOfType<NotFound<string>>()`) or read the
+private `innerResult` by reflection. The result is also an `IStatusCodeHttpResult` and an `IValueHttpResult`, so a
+helper shared by all handler tests can take any operation's result as one of those. Where a test needs the
+framework's typed result itself, `Result` is it (an `INestedHttpResult`): `result.Result.Should().BeOfType<Created<Thing>>()`,
+unwrapping a wrapper with headers or a location once more through its own `INestedHttpResult.Result`.
 
 **A host test for the validation keys.** The keys of a validation 400 are the wire names now (`lines`, not
 `Request.Lines` or `Lines`, see [Atc.Rest.MinimalApi 3.1.1](#-atcrestminimalapi-311)); they are what a UI maps errors
