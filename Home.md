@@ -55,6 +55,8 @@ front end.
 
 ## 🤖 Built for AI Agents - Spec-Driven, Deterministic
 
+*Spec-driven* here means driven by the **OpenAPI specification** of the API - not by GitHub Spec Kit or a similar prose-spec workflow (those can sit on top: they decide what the API should do, this generator turns its OpenAPI file into code).
+
 Ask an AI agent (Claude Code, GitHub Copilot, Cursor) for the same endpoint twice and you get two different endpoints: other routes, other status codes, another error body, validation in one and not the other, a client that disagrees with the server in the corners. With this generator the agent does not make those choices:
 
 | | AI agent on its own | AI agent + this generator |
