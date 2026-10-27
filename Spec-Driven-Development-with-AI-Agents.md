@@ -6,7 +6,7 @@ This generator takes those choices away from the agent. The OpenAPI specificatio
 
 > **In one line:** the agent edits a short YAML file and a handler; the build writes everything in between - the same way every time.
 
-> **Which "spec"?** On this page the spec is the **OpenAPI specification** - the YAML file that describes the API's
+> 💡 **Which "spec"?** 💡 On this page the spec is the **OpenAPI specification** - the YAML file that describes the API's
 > routes, models, status codes and errors, and from which the build generates the server and the clients. It is not
 > GitHub Spec Kit, Kiro or another spec-driven workflow, where a written specification and plan in prose guide an
 > agent that then writes all the code. The two work at different levels and fit together: such a workflow can decide
