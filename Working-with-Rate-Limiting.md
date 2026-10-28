@@ -443,7 +443,7 @@ private sealed class ApiRateLimitingMarker
 }
 ```
 
-> `AddApiRateLimiting()` is idempotent (from 3.0.2): the policies are registered once, however often it is called. A repeat call registers no policy again and only applies its own `configure` (through `services.Configure<RateLimiterOptions>`, so it still runs after the generated setup). Without the guard the second call would register every policy name again, and `RateLimiterOptions` throws on a name it already has - the host would never start.
+> `AddApiRateLimiting()` is idempotent (from 3.1.0): the policies are registered once, however often it is called. A repeat call registers no policy again and only applies its own `configure` (through `services.Configure<RateLimiterOptions>`, so it still runs after the generated setup). Without the guard the second call would register every policy name again, and `RateLimiterOptions` throws on a name it already has - the host would never start.
 
 > `OnRejected` is emitted by default (opt out with `x-ratelimit-emit-retry-after: false`) and `configure` is invoked last — see the 🎛️ Customizing the options and ⏱️ Retry-After sections below for details. Note the handler only produces a `Retry-After` header for `fixed` and `token-bucket` policies; `sliding` and `concurrency` do not carry the value (see ⏱️ Retry-After).
 

@@ -1978,7 +1978,7 @@ One record type serves requests and responses. What happens to a `readOnly` prop
 | requests and responses (or a request only) | **optional**: `T? Name = null` | a client must be able to leave it out of the request |
 | no operation at all | **optional**: `T? Name = null` | the direction is unknown |
 
-"Used" means reachable from a request body (any media type, form parts included) or a parameter, and from a response body or a response header - directly or through properties, array items, dictionary values and `allOf`/`oneOf`/`anyOf`. What a webhook or a callback references counts as used both ways. A schema derives its use from its `allOf` bases too, so a derived record and its base always agree on an inherited property. (From 3.0.2; before, such a property was always optional.)
+"Used" means reachable from a request body (any media type, form parts included) or a parameter, and from a response body or a response header - directly or through properties, array items, dictionary values and `allOf`/`oneOf`/`anyOf`. What a webhook or a callback references counts as used both ways. A schema derives its use from its `allOf` bases too, so a derived record and its base always agree on an inherited property. (From 3.1.0; before, such a property was always optional.)
 
 When a required `readOnly` property is generated optional because the schema is used both ways, [`ATC_API_SCH029`](Analyzer-Rules) (Warning) says so. A schema no operation uses reports nothing.
 

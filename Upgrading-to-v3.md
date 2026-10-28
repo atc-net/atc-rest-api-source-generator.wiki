@@ -45,7 +45,7 @@
 | A TypedClient that uploads a file (or uses the Result style) in a project without `Atc.Rest.Client` | compile errors in generated code | `ATC_API_DEP014` names the package; a TypedClient without files needs no `Atc.Rest.Client` at all |
 | An OpenAPI 2.0 document under `Standard` / `None` | generated from, untested | `ATC_API_VAL002`, nothing generated |
 
-**Breaking-build note (3.0.2).** From 3.0.2, [`ATC_API_SCH022`](Analyzer-Rules) (an object schema without a `required`
+**Breaking-build note (3.1.0).** From 3.1.0, [`ATC_API_SCH022`](Analyzer-Rules) (an object schema without a `required`
 list) is a warning under every validation strategy, and [`ATC_API_SCH029`](Analyzer-Rules) (a required
 `readOnly`/`writeOnly` property generated optional) is a warning too. A Release build with `TreatWarningsAsErrors`
 that was clean on 3.0.1 can fail on them. The fix is in the specification (list `required`, split the request and
@@ -258,7 +258,7 @@ Additive changes, source compatible:
 - **A parameter that wraps an enum in `allOf` binds on the server.** `allOf: [$ref: State, {}]` (how OpenAPI 3.0 adds `nullable` or a description to a reference, as springdoc writes it) was an `object` on the server's parameters record, and the endpoint failed when it was mapped. It is the referenced type now, bound by its wire value, as the C# clients already typed it. *Action:* handler code reads the enum instead of an `object`.
 - **An inline enum named like a component schema gets an `Enum` suffix.** The inline enum of a property is named `{Model}{Property}`; when a component schema already has that name (`Thing.type` next to a component `ThingType`), both were generated as `ThingType`: in one namespace one of them was lost, across namespaces a reference was ambiguous (CS0104). The inline one is `ThingTypeEnum` now. *Action:* only for such a collision, rename the inline enum's type in your code.
 - **`includePaths` / `excludePaths` no longer stick.** Removing a path filter from a marker brings the paths back on the next build (v2 kept them filtered until the specification changed or the compiler process restarted). The handler-scaffold generator applies the filter too (v2 scaffolded every operation, so a filtered server left scaffolds implementing interfaces it never generated).
-- **A path filter filters the diagnostics too** (3.0.2). The rules about paths and operations judge only the operations `includePaths` / `excludePaths` keep: until 3.0.1 they judged the whole specification, so a left-out operation reported warnings about code that is never generated, and an error there - an unbindable parameter (`ATC_API_OPR037`) is one to a server - stopped the generation of everything. A left-out file upload no longer asks a TypedClient for Atc.Rest.Client (`ATC_API_DEP014`), and a class with `[EndpointRegistration]` no longer names the endpoints of left-out operations (it did not compile). The rules about the component schemas (`ATC_API_SCH022` among them) still judge every schema, as every one is generated. *Action:* none. See [[Analyzer Rules]].
+- **A path filter filters the diagnostics too** (3.1.0). The rules about paths and operations judge only the operations `includePaths` / `excludePaths` keep: until 3.0.1 they judged the whole specification, so a left-out operation reported warnings about code that is never generated, and an error there - an unbindable parameter (`ATC_API_OPR037`) is one to a server - stopped the generation of everything. A left-out file upload no longer asks a TypedClient for Atc.Rest.Client (`ATC_API_DEP014`), and a class with `[EndpointRegistration]` no longer names the endpoints of left-out operations (it did not compile). The rules about the component schemas (`ATC_API_SCH022` among them) still judge every schema, as every one is generated. *Action:* none. See [[Analyzer Rules]].
 - **Content-Type** of errors is `application/problem+json`. Clients that compare the header to `application/json`
   exactly must compare the media type and accept `+json`.
 - **A 404/409/422 body is an object**, not a string. A client that read `"Item not found"` now reads
@@ -466,7 +466,7 @@ the host's own `UseExceptionHandler()` / `UseGlobalErrorHandler()`, `UseStatusCo
 and `UseAuthorization()` stay in `Program.cs`; remove none of them. `Map{Project}Api()` still adds `UseRateLimiter()`
 for a specification with `x-ratelimit-*`, so a host's own `UseRateLimiter()` is then redundant - and harmless: a
 second rate limiter middleware does not take a second permit. A host's own call to `AddApiRateLimiting()` is
-redundant too: `Add{Project}Api()` registers the policies already (`UseRateLimiting`). From 3.0.2 it is harmless -
+redundant too: `Add{Project}Api()` registers the policies already (`UseRateLimiting`). From 3.1.0 it is harmless -
 `AddApiRateLimiting()` registers the policies once, however often it is called, and a repeat call only applies its
 own `configure`, so `builder.Services.AddApiRateLimiting(o => o.RejectionStatusCode = 503)` next to
 `Add{Project}Api()` still takes effect, in either order. Removing the call is still the clean option. (In 3.0.0 and
@@ -704,9 +704,9 @@ Split it: the full schema for the response (everything `required`), and a reques
 value with the default. `readOnly` / `writeOnly` do not solve this: they say which direction a property travels in,
 not whether it must be there.
 
-**A required `readOnly` property of a response-only schema is required (3.0.2).** Up to 3.0.1 a property listed in
+**A required `readOnly` property of a response-only schema is required (3.1.0).** Up to 3.0.1 a property listed in
 `required` and marked `readOnly` or `writeOnly` was always generated optional (`long? Id = null`), even in a
-schema only responses use - so the client read a nullable value the server always sends. From 3.0.2 a required
+schema only responses use - so the client read a nullable value the server always sends. From 3.1.0 a required
 `readOnly` property of a schema only responses use, and a required `writeOnly` one of a schema only requests use, is
 generated required: `[property: Required] long Id` (non-nullable, no default, among the required parameters
 at the front of the constructor). A schema used both ways (or by no operation) is unchanged - with `includePaths` /
@@ -734,7 +734,7 @@ gives it (`{Schema}{Property}`, here `SettingsTheme`), and no C# name changes.
 value, now overwrites what is stored (a password field left `""` clears the password). Send `null` - leave it out -
 for every property the client does not edit.
 
-To keep a property non-nullable, list it in `required` or give it a `default`. [`ATC_API_SCH022`](Analyzer-Rules) lists the object schemas without a `required` list: from 3.0.2 it is a **warning under every validation strategy** (3.0.0 and 3.0.1 reported it as an Info under `Strict` only, which `dotnet build` does not print). Its message also says what listing a property in `required` does to code: the property moves ahead of the optional parameters in the record's constructor, so construct models with named arguments. A schema whose properties are all optional on purpose (a patch request, a filter) says so with an explicit `required: []` in an OpenAPI 3.1 or 3.2 document (OpenAPI 3.0 asks for at least one name in `required`, so there use `x-atc-suppress: [ATC_API_SCH022]`):
+To keep a property non-nullable, list it in `required` or give it a `default`. [`ATC_API_SCH022`](Analyzer-Rules) lists the object schemas without a `required` list: from 3.1.0 it is a **warning under every validation strategy** (3.0.0 and 3.0.1 reported it as an Info under `Strict` only, which `dotnet build` does not print). Its message also says what listing a property in `required` does to code: the property moves ahead of the optional parameters in the record's constructor, so construct models with named arguments. A schema whose properties are all optional on purpose (a patch request, a filter) says so with an explicit `required: []` in an OpenAPI 3.1 or 3.2 document (OpenAPI 3.0 asks for at least one name in `required`, so there use `x-atc-suppress: [ATC_API_SCH022]`):
 
 ```yaml
 # OpenAPI 3.1 / 3.2: every property optional on purpose - no ATC_API_SCH022
@@ -1324,7 +1324,7 @@ Every step a migration needs, in order; each links to the details above.
    almost always orders its own pipeline (its own error handler, status code pages, authentication only in some
    environments): start with `Map{Project}Api(o => o.HostOwnsPipeline = true)` and keep those calls
    ([a host that orders its own pipeline](#host-wiring-new-on-by-default)). A host's own `AddApiRateLimiting()` call
-   can go - from 3.0.2 it is harmless next to `Add{Project}Api()`.
+   can go - from 3.1.0 it is harmless next to `Add{Project}Api()`.
 9. **Handler tests.** Assertions on v2's concrete result types (`BeOfType<NotFound<string>>()`,
    `Ok<IAsyncEnumerable<T>>` casts, reflection on a private field) no longer hold. Assert on the generated `IApiResult`
    every handler result implements - `result.StatusCode`, `result.Value`, `result.Problem.Detail`, `result.Location`,
@@ -1371,7 +1371,7 @@ Where one service's API is another's client, the order of the migrations decides
    specification handles `null` for every optional property, and handles it again when the producer adds
    `required` (an extension method on `T?` must go back to `T`, a `?? fallback` becomes dead code).
    The producer is the one who can fix a missing `required`, and the consumer is the one who pays for it - and
-   from 3.0.2 the producer's build says so: `ATC_API_SCH022` warns about every object schema without a `required`
+   from 3.1.0 the producer's build says so: `ATC_API_SCH022` warns about every object schema without a `required`
    list, under every validation strategy. A consumer's client marker that reads a producer's specification it cannot
    change switches it off (`"suppressRules": ["ATC_API_SCH022"]`) - a warning there is one its build cannot fix.
 2. **Then the consumers**, against the producers' new client packages. A consumer still on a v2-generated client
