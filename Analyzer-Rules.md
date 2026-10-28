@@ -14,6 +14,39 @@ All rule IDs follow the pattern: `ATC_API_[CAT][NNN]`
 
 A rule about the specification is reported **where it applies**: a rule about an operation on the operation's method key (`get:`), one about a path item on the path (`/pets/{id}:`), one about a component schema on its name - in YAML and JSON, and in the part file of a multi-part specification that declares it - so the IDE's error list takes you there. A rule about the document as a whole stays on its first line.
 
+### 🧭 With `includePaths` / `excludePaths`
+
+With a path filter in the marker, a rule about a path or an operation judges **only the operations the filter keeps** -
+the ones that are generated - for a single file and a multi-part specification alike, under every strategy. An
+operation the filter leaves out reports nothing, and an error there no longer stops the generation of the rest (an
+unbindable parameter, `ATC_API_OPR037`, is an error to a server). This covers the operation, parameter, response,
+path-template, security-requirement, naming, rate-limit, retry, streaming and caching rules, a `$ref` or a constraint
+an operation declares inline, a path without its leading `/` (`ATC_API_PTH001`), and the generator's own
+`ATC_API_SRV002`, `ATC_API_OPR035` and `ATC_API_DEP014` (a file upload on a left-out path does not need
+Atc.Rest.Client).
+
+```json
+{ "excludePaths": ["/admin/**"] }
+```
+
+```yaml
+paths:
+  /things:            # generated, and judged
+    get: ...
+  /admin/things:      # left out: not judged - no ATC_API_OPR037, the server is generated
+    get:
+      parameters:
+        - name: filter
+          in: query
+          schema: { type: object, properties: { name: { type: string } } }
+```
+
+A rule about the document itself still judges all of it: the component schemas (every one is generated, whatever the
+filter keeps - so `ATC_API_SCH022` reports a schema only a left-out operation uses, and its model is generated), the
+servers, the webhooks, `x-signalr-hubs`, the reader's own errors and warnings, the spec-version rules (VER, which read
+the specification's text) and `ATC_API_PTH002` (a document without operations - a filter that keeps none does not make
+it one). `ATC_API_SCH029` judges the directions a schema is used in by the generated operations, as its model does.
+
 ## 📑 Categories
 
 | Category        | Code   | Description                                  |
@@ -196,7 +229,7 @@ Rules validating server configuration in OpenAPI specifications.
 | Rule ID        | Severity   | Description               |
 |----------------|------------|---------------------------|
 | ATC_API_SRV001 | ❌ Error   | Invalid server URL format |
-| ATC_API_SRV002 | ⚠️ Warning | An operation takes input and declares its 400 as a string (JSON or text) while the ValidationFilter is on: an invalid request is answered with a ValidationProblemDetails, so the client reads its title as the string and the field errors are only in the response content. Reported on the operation's line. Fix: declare the 400 as `ValidationProblemDetails` to keep them typed, or remove the 400's `content` (the 400 is then the problem) - either changes a published client's `BadRequestContent` from the string to the problem, so check what its consumers read first - or switch it off where the string is meant: `x-atc-suppress` on the operation or path item, `ruleSeverities` / `suppressRules` in the marker. Under `TreatWarningsAsErrors` it fails the build |
+| ATC_API_SRV002 | ⚠️ Warning | An operation takes input and declares its 400 as a string (JSON or text) while the ValidationFilter is on. The string cannot carry the field errors of the ValidationProblemDetails the filter answers an invalid request with. **Recommended fix:** remove the 400 response's `content` - the 400 is then a ProblemDetails (`application/problem+json`) with the field errors, and a handler's `BadRequest("...")` puts its text in `detail`. This changes the client's 400 content type: a published client's `BadRequestContent` becomes the problem instead of the string, so check what its consumers read first. (Declaring the 400 as `ValidationProblemDetails` keeps the field errors typed too.) To keep the string body, switch the rule off where it is meant: `x-atc-suppress: [ATC_API_SRV002]` on the operation or path item, `ruleSeverities` / `suppressRules` in the marker. Reported on the operation's line. Under `TreatWarningsAsErrors` it fails the build |
 
 ---
 
@@ -227,13 +260,14 @@ Rules validating schema definitions in OpenAPI specifications.
 | ATC_API_SCH019 | ⚠️ Warning | `components.mediaTypes` entry wraps an anonymous inline schema — use a named `$ref` instead |
 | ATC_API_SCH020 | ⚠️ Warning | Polymorphic schema has a `discriminator:` block but `propertyName` is absent |
 | ATC_API_SCH021 | ⚠️ Warning | Spec defines `ProblemDetails` / `ValidationProblemDetails` while in `EndpointPerOperation` mode with a property the built-in type drops (`code`, `traceId`) or a field of another type — the built-in type is used and the spec schema is ignored. RFC 9457's shape (`type`, `title`, `status`, `detail`, `instance`, and `errors` on a `ValidationProblemDetails`) is not reported: nothing of it is lost |
-| ATC_API_SCH022 | ℹ️ Info | An object schema has properties but no `required` list - every property is optional and generated nullable with a `= null` default. Usually a specification gap: list the properties the API always sends in `required` (Strict mode only) |
+| ATC_API_SCH022 | ⚠️ Warning | An object schema has properties but no `required` list - every property is optional and generated nullable with a `= null` default. Usually a specification gap: list the properties the API always sends in `required`. A property added to `required` moves ahead of the optional parameters in the generated record's constructor, so construct the record with named arguments. A schema whose properties are all optional on purpose (a patch request, a filter) says so with an explicit empty `required: []` (OpenAPI 3.1 and later, in YAML and JSON, in a part file too - OpenAPI 3.0's `required` must name at least one property, so there the list is no way to say it) or with `x-atc-suppress: [ATC_API_SCH022]`; an absent `required` is still reported. For a specification you do not own, use `suppressRules` in the marker or an [overlay](Working-with-Overlays) that adds `required`. `"ruleSeverities": { "ATC_API_SCH022": "suggestion" }` brings back the Info of 3.0.1. Every strategy, `None` included (until 3.0.2 an Info under `Strict` only) |
 | ATC_API_SCH023 | ❌ Error | A component schema contains itself - through `allOf` (it inherits itself), a bare `$ref` (it aliases itself) or the `items` of an array alias (it lists itself). The generators inline those three, so the schema cannot be generated; the message names the cycle (`A -> B -> A`). A schema that refers to itself from a property is a tree and is fine. Every strategy, `None` included |
 | ATC_API_SCH024 | ❌ Error | A component schema's type is only `null` (`type: ['null']` in OpenAPI 3.1): it has no values and no C# type, so nothing is generated for it while every property that references it names a type that does not exist. A nullable type (`['string', 'null']`) is fine. Every strategy, `None` included |
 | ATC_API_SCH025 | ❌ Error | A constraint the generated code cannot carry: `minLength` past `maxLength`, `minimum` past `maximum`, `minItems` past `maxItems`, a bound that is no finite number (`minimum: abc`, `maximum: 1e400`), a `pattern` that is no regular expression, an integer enum with a member that is no integer (`enum: [1, 2.5]`), an enum with no member but `null`. The generated `[Range]`/`[RegularExpression]` would throw at run time, or a type be named that is never generated. The message names the schema and the property. Every strategy, `None` included |
 | ATC_API_SCH026 | ⚠️ Warning | An enum lists a value twice (`enum: [active, archived, archived]`; JSON Schema says the values SHOULD be unique). The value is generated once - two members with one wire value could not both be read back. Values that differ in case only (`active`, `Active`) are two values, each a member that keeps its value. Every strategy, `None` included |
 | ATC_API_SCH027 | ❌ Error | A reference in a form the generators cannot follow: to another file or a URL (`other.yaml#/components/schemas/Pet`), a pointer into a component (`#/components/schemas/Pet/properties/name`), or an OpenAPI 3.1 `$dynamicRef`. Only `#/components/{section}/{name}` references are generated - bundle the document first. Reported instead of SCH013, which named only the pointer's last segment. Every strategy, `None` included |
 | ATC_API_SCH028 | ℹ️ Info | A `pattern` without `^...$` (`pattern: '[A-Z]{2}\d{4}'`). JSON Schema matches a pattern anywhere in the value; the generated server (`ApiRegularExpression`) and clients (Zod, which anchors it) match the whole value, as a form-field pattern means. Anchor the pattern to say so (`'^[A-Z]{2}\d{4}$'`), or widen it (`'.*...'`) where a match inside the value is meant. Reported for component schemas, parameters and request bodies, every strategy |
+| ATC_API_SCH029 | ⚠️ Warning | A property listed in `required` is `readOnly` (or `writeOnly`), but its schema is used in requests and responses alike (or a readOnly one in requests only), so it is generated optional - `T? Name = null` - because one record serves both directions. A `readOnly` property stays required in a schema only responses use, a `writeOnly` one in a schema only requests use: split the request and response schemas to keep it required. The message names the schema and the property (`'User.id'`), and the base through which a derived schema is used. A schema no operation uses reports nothing (its direction is unknown). With `includePaths` / `excludePaths` in the marker, the directions are those of the path-filtered document the models are generated from: a schema used in a request only on an excluded path is a response-only schema there, and keeps its readOnly property required. Honours `x-atc-suppress` on the schema, `ruleSeverities` and `suppressRules`. Every strategy, `None` included |
 
 ---
 
@@ -724,7 +758,7 @@ off or given another severity:
 | Where | Reaches | Example |
 |-------|---------|---------|
 | `x-atc-suppress` in the specification | one operation, one path item (its operations), one component schema, or the whole document | `captureSnapshot` is a GET on purpose |
-| `ruleSeverities` in the marker file | the rules about this project's specification, with any severity | Strict's naming rules as suggestions, SCH022 as a warning while you migrate |
+| `ruleSeverities` in the marker file | the rules about this project's specification, with any severity | Strict's naming rules as suggestions, SCH022 as a suggestion until the `required` lists are written |
 | `suppressRules` in the marker file | the rules about this project's specification | a rule the team does not follow |
 | a global analyzer config (`is_global = true`) | every rule of the project, with any severity | one severity file for many projects |
 | `<NoWarn>` in the project file | every generator rule of the project, also those about the project (`GEN`, `DEP`) | a dependency hint |
@@ -764,21 +798,22 @@ path itself, on a schema its name, properties and enum values. On the document i
   "suppressRules": ["ATC_API_NAM005"],
   "ruleSeverities": {
     "ATC_API_SCH003": "suggestion",
-    "ATC_API_SCH022": "warning"
+    "ATC_API_SCH022": "suggestion"
   }
 }
 ```
 
 `ruleSeverities` sets a rule's severity in every marker file (`.atc-rest-api-server`, `.atc-rest-api-client`,
 `.atc-rest-api-server-handlers`), for a single and a multi-part specification: `none` and `silent` switch the rule off,
-`suggestion`, `warning` and `error` set its severity, `default` keeps it. The generator applies it itself. A rule id it
-does not know, or a value that is none of these, is reported as a problem of the marker file. A rule in
+`suggestion`, `warning` and `error` set its severity, `default` keeps it - there is no `info`: an Info is
+`suggestion`. The generator applies it itself. A rule id it does not know, or a value that is none of these, is
+reported as a problem of the marker file (`ATC_API_GEN014`). A rule in
 `suppressRules` is off whatever `ruleSeverities` says.
 
 ### ⚙️ Not in .editorconfig
 
 An `.editorconfig` section for the specification (`[*.{yaml,yml}]` with `dotnet_diagnostic.ATC_API_SCH022.severity =
-warning`) does **nothing**: the compiler gives the severities of an `.editorconfig` section to the C# files it
+suggestion`) does **nothing**: the compiler gives the severities of an `.editorconfig` section to the C# files it
 matches, never to an additional file such as the specification. Use `ruleSeverities`. A **global** analyzer config
 does reach these rules, because the compiler applies it to every diagnostic of the project. Name it in the project
 file (or in a `Directory.Build.props`), so that a project without C# files of its own gets it too:
@@ -786,7 +821,7 @@ file (or in a `Directory.Build.props`), so that a project without C# files of it
 ```ini
 # rules.globalconfig
 is_global = true
-dotnet_diagnostic.ATC_API_SCH022.severity = warning
+dotnet_diagnostic.ATC_API_SCH022.severity = suggestion
 ```
 
 ```xml
@@ -809,13 +844,17 @@ dotnet_diagnostic.ATC_API_SCH022.severity = warning
 
 ## ⚖️ Validation Strategies
 
-The source generator supports different validation strategies:
+The source generator supports different validation strategies. Each one runs the rules of the one above it, plus its
+own:
 
-| Strategy      | Description                                  |
-|---------------|----------------------------------------------|
-| 🚫 `None`     | No validation rules are applied              |
-| 📋 `Standard` | Only error-level rules are enforced          |
-| 🔒 `Strict`   | All rules (errors and warnings) are enforced |
+| Strategy      | Runs |
+|---------------|------|
+| 🚫 `None`     | The rules about what the generated code could not carry or would get wrong, marked "Every strategy, `None` included" in the tables above: a document the reader could not read as one (a value of the wrong kind, a schema that contains itself), two names that become one C# name (SCH018, OPR032), a reference to nothing (SCH013, SCH027, SEC012), a parameter or a path template the code cannot carry (OPR012, OPR033, OPR036-038, PTH001), constraints it cannot carry (SCH024-026), status ranges and HEAD content (OPR034, OPR039), a media type declared twice (OPR040), response `links` (OPR035), a document without operations (PTH002), and the schemas whose properties are generated nullable (SCH022, SCH029). The server's ATC_API_SRV002 is reported whatever the strategy |
+| 📋 `Standard` | The above, plus the reader's (Microsoft.OpenApi) errors and warnings, the rules about media-type components and discriminators (SCH019, SCH020), streaming (STREAM001-003), rate limiting (RL001-008), retry settings (RTY001), mutual TLS (SEC011), and a missing operationId as a warning (OPR001) |
+| 🔒 `Strict`   | The above, plus the style and design rules: naming (NAM), security configuration (SEC), schemas (SCH001-017), operations (OPR), servers (SRV001), webhooks, and the spec-version rules (VER). A missing operationId is an error here |
+
+Every rule but an error that stops generation can be switched off or given another severity, whatever the strategy -
+see [Suppressing Rules](#-suppressing-rules).
 
 **⚙️ Configure via marker file:**
 

@@ -386,6 +386,19 @@ public static IServiceCollection AddApiRateLimiting(
     this IServiceCollection services,
     Action<RateLimiterOptions>? configure = null)
 {
+    // A repeat call (a host's own call beside the generated Add...Api()) adds no policy twice - it only applies its configure
+    if (services.Any(d => d.ServiceType == typeof(ApiRateLimitingMarker)))
+    {
+        if (configure is not null)
+        {
+            services.Configure(configure);
+        }
+
+        return services;
+    }
+
+    services.AddSingleton<ApiRateLimitingMarker>();
+
     services.AddRateLimiter(options =>
     {
         options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -423,17 +436,46 @@ public static IServiceCollection AddApiRateLimiting(
 
     return services;
 }
+
+// A private marker type in the same class
+private sealed class ApiRateLimitingMarker
+{
+}
 ```
+
+> `AddApiRateLimiting()` is idempotent (from 3.0.2): the policies are registered once, however often it is called. A repeat call registers no policy again and only applies its own `configure` (through `services.Configure<RateLimiterOptions>`, so it still runs after the generated setup). Without the guard the second call would register every policy name again, and `RateLimiterOptions` throws on a name it already has - the host would never start.
 
 > `OnRejected` is emitted by default (opt out with `x-ratelimit-emit-retry-after: false`) and `configure` is invoked last — see the 🎛️ Customizing the options and ⏱️ Retry-After sections below for details. Note the handler only produces a `Retry-After` header for `fixed` and `token-bucket` policies; `sliding` and `concurrency` do not carry the value (see ⏱️ Retry-After).
 
 ### 📝 Program.cs Usage
 
+The generated `Add{Project}Api()` calls `AddApiRateLimiting()` (switch: `UseRateLimiting`) and `Map{Project}Api()`
+adds `UseRateLimiter()` (switch: `UseRateLimiter`), so a host that uses them writes nothing for rate limiting:
+
 ```csharp
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddApiRateLimiting();  // ✅ Register rate limiter policies
+builder.Services.AddMyApi();  // ✅ Registers the rate limiter policies (AddApiRateLimiting)
 builder.Services.AddApiHandlersFromDomain();
+
+var app = builder.Build();
+
+app.MapMyApi();  // ✅ Adds the rate limiting middleware (UseRateLimiter) and maps the endpoints
+app.Run();
+```
+
+To customize the options, call `AddApiRateLimiting(configure)` as well, before or after `Add{Project}Api()`. The
+policies are still registered once; the second call only applies its `configure`:
+
+```csharp
+builder.Services.AddMyApi();
+builder.Services.AddApiRateLimiting(options => options.RejectionStatusCode = StatusCodes.Status503ServiceUnavailable);
+```
+
+A host that wires the pipeline itself (`MapEndpoints()` without `Map{Project}Api()`) calls both:
+
+```csharp
+builder.Services.AddApiRateLimiting();  // ✅ Register rate limiter policies
 
 var app = builder.Build();
 
@@ -447,7 +489,7 @@ app.Run();
 
 ## 🎛️ Customizing the options (`configure` callback)
 
-`AddApiRateLimiting` accepts an optional `Action<RateLimiterOptions>? configure` parameter. It is invoked **last**, inside the same `AddRateLimiter(options => { ... })` lambda the generator builds — after `RejectionStatusCode`, the generated `OnRejected` (if any), and every policy limiter have already been registered — so it can add to, remove from, or override anything the generator set up.
+`AddApiRateLimiting` accepts an optional `Action<RateLimiterOptions>? configure` parameter. It is invoked **last**, inside the same `AddRateLimiter(options => { ... })` lambda the generator builds — after `RejectionStatusCode`, the generated `OnRejected` (if any), and every policy limiter have already been registered — so it can add to, remove from, or override anything the generator set up. When the generated `Add{Project}Api()` has already called `AddApiRateLimiting()`, a host's own `AddApiRateLimiting(configure)` registers no policy again; its `configure` is added through `services.Configure<RateLimiterOptions>` and still runs after the generated setup, so it works the same before or after `Add{Project}Api()`.
 
 ```csharp
 public static IServiceCollection AddApiRateLimiting(

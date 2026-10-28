@@ -82,7 +82,7 @@ public sealed record Account(
 
 - `sealed record` by default (use `generatePartialModels: true` for `partial record`)
 - Optional properties are nullable with `?` (unless the schema gives a `default`); required ones only with `nullable`
-- `readOnly` / `writeOnly` properties are nullable with `null` default
+- `readOnly` / `writeOnly` properties are nullable with `null` default - except a `required` readOnly one in a schema only responses use, or a `required` writeOnly one in a schema only requests use, which stays required
 - `[Required]`, `[Range]`, `[ApiMinLength]`/`[ApiMaxLength]` validation attributes from OpenAPI constraints
 - `/// <summary>` from schema `description`, `/// <example>` from schema `example`
 

@@ -45,6 +45,24 @@
 | A TypedClient that uploads a file (or uses the Result style) in a project without `Atc.Rest.Client` | compile errors in generated code | `ATC_API_DEP014` names the package; a TypedClient without files needs no `Atc.Rest.Client` at all |
 | An OpenAPI 2.0 document under `Standard` / `None` | generated from, untested | `ATC_API_VAL002`, nothing generated |
 
+**Breaking-build note (3.0.2).** From 3.0.2, [`ATC_API_SCH022`](Analyzer-Rules) (an object schema without a `required`
+list) is a warning under every validation strategy, and [`ATC_API_SCH029`](Analyzer-Rules) (a required
+`readOnly`/`writeOnly` property generated optional) is a warning too. A Release build with `TreatWarningsAsErrors`
+that was clean on 3.0.1 can fail on them. The fix is in the specification (list `required`, split the request and
+response schemas, or - for a schema optional on purpose - `required: []` (OpenAPI 3.1+) or `x-atc-suppress`); to build while you get there, lower
+both in the marker file:
+
+```json
+{
+  "ruleSeverities": {
+    "ATC_API_SCH022": "suggestion",
+    "ATC_API_SCH029": "suggestion"
+  }
+}
+```
+
+`suggestion` is the Info severity (there is no `info` value); `none` switches a rule off.
+
 **Silent changes** - nothing fails to compile, the behaviour or the wire changes:
 
 | Area | v2 | v3 |
@@ -240,6 +258,7 @@ Additive changes, source compatible:
 - **A parameter that wraps an enum in `allOf` binds on the server.** `allOf: [$ref: State, {}]` (how OpenAPI 3.0 adds `nullable` or a description to a reference, as springdoc writes it) was an `object` on the server's parameters record, and the endpoint failed when it was mapped. It is the referenced type now, bound by its wire value, as the C# clients already typed it. *Action:* handler code reads the enum instead of an `object`.
 - **An inline enum named like a component schema gets an `Enum` suffix.** The inline enum of a property is named `{Model}{Property}`; when a component schema already has that name (`Thing.type` next to a component `ThingType`), both were generated as `ThingType`: in one namespace one of them was lost, across namespaces a reference was ambiguous (CS0104). The inline one is `ThingTypeEnum` now. *Action:* only for such a collision, rename the inline enum's type in your code.
 - **`includePaths` / `excludePaths` no longer stick.** Removing a path filter from a marker brings the paths back on the next build (v2 kept them filtered until the specification changed or the compiler process restarted). The handler-scaffold generator applies the filter too (v2 scaffolded every operation, so a filtered server left scaffolds implementing interfaces it never generated).
+- **A path filter filters the diagnostics too** (3.0.2). The rules about paths and operations judge only the operations `includePaths` / `excludePaths` keep: until 3.0.1 they judged the whole specification, so a left-out operation reported warnings about code that is never generated, and an error there - an unbindable parameter (`ATC_API_OPR037`) is one to a server - stopped the generation of everything. A left-out file upload no longer asks a TypedClient for Atc.Rest.Client (`ATC_API_DEP014`), and a class with `[EndpointRegistration]` no longer names the endpoints of left-out operations (it did not compile). The rules about the component schemas (`ATC_API_SCH022` among them) still judge every schema, as every one is generated. *Action:* none. See [[Analyzer Rules]].
 - **Content-Type** of errors is `application/problem+json`. Clients that compare the header to `application/json`
   exactly must compare the media type and accept `+json`.
 - **A 404/409/422 body is an object**, not a string. A client that read `"Item not found"` now reads
@@ -320,14 +339,22 @@ Additive changes, source compatible:
 - **A 400 declared as a string is a warning, `ATC_API_SRV002`,** on an operation that takes input while the
   ValidationFilter is on: an invalid request is answered with a `ValidationProblemDetails` (`application/problem+json`),
   which the declared string cannot carry, so a client reads only the title. Early v3 builds reported it as Info, which
-  a build does not show. It is reported on the operation's line in the specification. *Action:* one of three -
-  declare the 400 as `ValidationProblemDetails` (the generated result's `BadRequest` then takes it); remove the 400's
-  `content` (the 400 is then the problem); or switch the rule off where the string is what a handler answers, with
-  `x-atc-suppress: [ATC_API_SRV002]` on the operation or its path item, or `ruleSeverities` / `suppressRules` in the
-  marker for the whole project. Either of the first two changes a published client's `BadRequestContent` from
-  `string` to the problem - check what the client's consumers read before you choose. Under `TreatWarningsAsErrors`
-  (the ATC coding rules turn it on for Release) the warning fails the build, so do one of the three before the bump
-  is complete.
+  a build does not show. It is reported on the operation's line in the specification. *Action (recommended):* remove
+  the 400 response's `content`. The 400 is then a ProblemDetails with the field errors, and a handler's
+  `BadRequest("...")` still compiles - the generated result puts the text in `detail`:
+
+  ```csharp
+  public static CreateThingResult BadRequest(string message)
+      => new(TypedResults.Problem(detail: message, statusCode: 400));
+  ```
+
+  *Client impact:* the 400's content type changes from the string to `application/problem+json`, so a published
+  client's `BadRequestContent` becomes the problem - check what the client's consumers read first. (Declaring the 400
+  as `ValidationProblemDetails` changes the client the same way and keeps the field errors typed.) *Escape hatch:* where
+  the string body is what the API must keep, switch the rule off with `x-atc-suppress: [ATC_API_SRV002]` on the
+  operation or its path item, or `ruleSeverities` / `suppressRules` in the marker for the whole project. Under
+  `TreatWarningsAsErrors` (the ATC coding rules turn it on for Release) the warning fails the build, so do one of these
+  before the bump is complete.
 - **A parameters record builds with the Request Delegate Generator.** ASP.NET Core's RDG (what a Native AOT build
   binds the endpoints with) could not build a record with an optional string or list parameter (CS8639) - one step
   towards a Native AOT server, which is not supported yet. Such a
@@ -411,9 +438,11 @@ authentication and authorization (the rate limiter before them, or after them wh
 output cache, the endpoints. The error handler is first, so an exception from authentication (a token authority that
 cannot be reached) or from the rate limiter is a ProblemDetails too; early v3 builds added it last.
 
-**A host that orders its own pipeline.** `Map{Project}Api()` adds its middleware where it is called. A host that
-already has the error handler outermost, status code pages, authentication and authorization in an order of its own
-says so with one switch and calls `Map{Project}Api()` after its authorization:
+**A host that orders its own pipeline - the usual case for a migrated host.** `Map{Project}Api()` adds its middleware
+where it is called. A host that already has the error handler outermost, status code pages, authentication and
+authorization in an order of its own says so with one switch and calls `Map{Project}Api()` after its authorization.
+Most hosts that come from 2.x are this case - they wired that pipeline themselves, often with authentication only
+outside Development - so start a migration here; the generated pipeline (no switch) is the default for a new host:
 
 ```csharp
 app.UseGlobalErrorHandler();   // the host's own, outermost
@@ -436,9 +465,12 @@ puts middleware of its own between the error handler and the endpoints, must set
 the host's own `UseExceptionHandler()` / `UseGlobalErrorHandler()`, `UseStatusCodePages()`, `UseAuthentication()`
 and `UseAuthorization()` stay in `Program.cs`; remove none of them. `Map{Project}Api()` still adds `UseRateLimiter()`
 for a specification with `x-ratelimit-*`, so a host's own `UseRateLimiter()` is then redundant - and harmless: a
-second rate limiter middleware does not take a second permit. A host's own call to `AddApiRateLimiting()` is a
-different matter: `Add{Project}Api()` registers the policies already (`UseRateLimiting`), and the same policy name
-registered twice makes `RateLimiterOptions` throw - remove that call, or turn `UseRateLimiting` off. Each middleware also keeps a switch of its own
+second rate limiter middleware does not take a second permit. A host's own call to `AddApiRateLimiting()` is
+redundant too: `Add{Project}Api()` registers the policies already (`UseRateLimiting`). From 3.0.2 it is harmless -
+`AddApiRateLimiting()` registers the policies once, however often it is called, and a repeat call only applies its
+own `configure`, so `builder.Services.AddApiRateLimiting(o => o.RejectionStatusCode = 503)` next to
+`Add{Project}Api()` still takes effect, in either order. Removing the call is still the clean option. (In 3.0.0 and
+3.0.1 the second call registered every policy name again and `RateLimiterOptions` threw at startup.) Each middleware also keeps a switch of its own
 (`UseGlobalErrorHandler`, `UseStatusCodePages`, `UseAuthentication`, ...) for a host that wants only one of them off.
 A feature switch exists only when the specification declares the feature: `UseRateLimiter` / `UseRateLimiting` with
 `x-ratelimit-*`, `UseAuthentication` / `UseAuthorization` / `UseSecurity` when the specification secures an operation,
@@ -672,6 +704,18 @@ Split it: the full schema for the response (everything `required`), and a reques
 value with the default. `readOnly` / `writeOnly` do not solve this: they say which direction a property travels in,
 not whether it must be there.
 
+**A required `readOnly` property of a response-only schema is required (3.0.2).** Up to 3.0.1 a property listed in
+`required` and marked `readOnly` or `writeOnly` was always generated optional (`long? Id = null`), even in a
+schema only responses use - so the client read a nullable value the server always sends. From 3.0.2 a required
+`readOnly` property of a schema only responses use, and a required `writeOnly` one of a schema only requests use, is
+generated required: `[property: Required] long Id` (non-nullable, no default, among the required parameters
+at the front of the constructor). A schema used both ways (or by no operation) is unchanged - with `includePaths` /
+`excludePaths` in the marker, "used" means used by the paths that are generated - and
+[`ATC_API_SCH029`](Analyzer-Rules) (Warning) now names each such property. *Action:* code that compared such a
+property with `null`, used `.Value` / `??` on it, or built the model positionally or without it must change; the
+compiler finds each place. To keep the old shape, nothing in the specification needs to change for a schema used
+both ways; to get the new one there, split the request and response schemas.
+
 Splitting has a cost for an API that publishes a client: the request type gets a new name (`UpdateSettingsRequest`
 instead of `Settings`), and every consumer that builds the body must change. Where that is too much, keep one schema
 with optional properties and check in the handler what a request must carry (`if (request.Theme is null) return
@@ -690,7 +734,50 @@ gives it (`{Schema}{Property}`, here `SettingsTheme`), and no C# name changes.
 value, now overwrites what is stored (a password field left `""` clears the password). Send `null` - leave it out -
 for every property the client does not edit.
 
-To keep a property non-nullable, list it in `required` or give it a `default` - in Strict mode ATC_API_SCH022 (Info) lists the object schemas without a `required` list. `dotnet build` does not print an Info diagnostic (the IDE's error list shows it); to see every such schema in the build output while you migrate, raise it in the marker file: `"ruleSeverities": { "ATC_API_SCH022": "warning" }` (see [Suppressing Rules](Analyzer-Rules#-suppressing-rules)). An `.editorconfig` section for `*.yaml` does nothing here: the compiler gives severities to C# files only. SCH022 is a Strict rule; under `Standard` - the usual setting for a third-party specification - nothing reports it, and an [overlay](Working-with-Overlays) is the way to add `required` to a specification you do not own. New, opt-in: `"strictRequiredProperties": true` in the client marker makes a response that leaves out a required property fail with a `JsonException` instead of a `null` inside a non-nullable property.
+To keep a property non-nullable, list it in `required` or give it a `default`. [`ATC_API_SCH022`](Analyzer-Rules) lists the object schemas without a `required` list: from 3.0.2 it is a **warning under every validation strategy** (3.0.0 and 3.0.1 reported it as an Info under `Strict` only, which `dotnet build` does not print). Its message also says what listing a property in `required` does to code: the property moves ahead of the optional parameters in the record's constructor, so construct models with named arguments. A schema whose properties are all optional on purpose (a patch request, a filter) says so with an explicit `required: []` in an OpenAPI 3.1 or 3.2 document (OpenAPI 3.0 asks for at least one name in `required`, so there use `x-atc-suppress: [ATC_API_SCH022]`):
+
+```yaml
+# OpenAPI 3.1 / 3.2: every property optional on purpose - no ATC_API_SCH022
+ThingFilter:
+  type: object
+  required: []
+  properties:
+    name: { type: string }
+    color: { type: string }
+```
+
+```csharp
+public record ThingFilter(
+    string? Name = null,
+    string? Color = null);
+```
+
+For a specification you do not own, add `required` with an [overlay](Working-with-Overlays), or switch the rule off in that project's marker: `"suppressRules": ["ATC_API_SCH022"]`. To build while you write the `required` lists, lower it: `"ruleSeverities": { "ATC_API_SCH022": "suggestion" }` (see [Suppressing Rules](Analyzer-Rules#-suppressing-rules)). An `.editorconfig` section for `*.yaml` does nothing here: the compiler gives severities to C# files only.
+
+What `required` does to a generated record - without a `required` list every property is optional, generated nullable
+with a default (`Tag: { id, name }`):
+
+```csharp
+public sealed record Tag(
+    long? Id = null,
+    string? Name = null);
+```
+
+With `required: [id, name]` (`Pet: { id, name, tag }`), the required properties are non-nullable, without a default,
+and come first; the optional ones follow:
+
+```csharp
+public sealed record Pet(
+    [property: Required, JsonRequired, global::System.ComponentModel.DataAnnotations.Display(Name = "id")] long Id,
+    [property: Required, JsonRequired, global::System.ComponentModel.DataAnnotations.Display(Name = "name")] string Name,
+    string? Tag = null);
+```
+
+Code that builds the record with named arguments (`new Pet(Id: 1, Name: "Rex")`) keeps compiling whatever the order.
+Positional code depends on the order: when a property declared after an optional one is listed in `required`, it moves
+ahead of that optional one, and a positional call breaks - or silently swaps two neighbours of the same type.
+
+New, opt-in: `"strictRequiredProperties": true` in the client marker makes a response that leaves out a required property fail with a `JsonException` instead of a `null` inside a non-nullable property.
 
 ---
 
@@ -1059,7 +1146,7 @@ file, and an XML body of a component model is a model. The full picture is on [[
 | `migrate execute` writes `"validateSpecificationStrategy": "Standard"` for a non-strict old configuration (v2 wrote `"Default"`, which the build read as standard) | nothing |
 | New client setting `extensibleEnums` (default `true`) - see [Extensible enums](#-extensible-enums-c-and-typescript-clients) | `false` keeps C# enums |
 | New setting `readEnumMemberNames` (server and client markers, default `false`): a string enum is also read by its C# member name, for a rollout next to v2 peers - see [the enum break](#behavior-changes-you-cannot-see-at-compile-time) | nothing - opt-in |
-| New setting `ruleSeverities` in every marker: the severity of a rule about the specification (`{ "ATC_API_SCH022": "warning" }`; `default`, `none`, `silent`, `suggestion`, `warning`, `error`), applied by the generator. An `.editorconfig` severity never reached these rules - see [Suppressing Rules](Analyzer-Rules#-suppressing-rules) | replace `[*.{yaml,yml}]` `dotnet_diagnostic.ATC_API_*.severity` lines with it |
+| New setting `ruleSeverities` in every marker: the severity of a rule about the specification (`{ "ATC_API_SCH022": "suggestion" }`; `default`, `none`, `silent`, `suggestion`, `warning`, `error`), applied by the generator. An `.editorconfig` severity never reached these rules - see [Suppressing Rules](Analyzer-Rules#-suppressing-rules) | replace `[*.{yaml,yml}]` `dotnet_diagnostic.ATC_API_*.severity` lines with it |
 | New setting `overlays` in every marker: OpenAPI Overlay files applied to the specification before it is validated and generated - see [Working with Overlays](Working-with-Overlays) | nothing - opt-in |
 | New server setting `apiName`: the name in `Add{Project}Api()` / `Map{Project}Api()` - see [`{Project}` is the API's name](#host-wiring-new-on-by-default) | optional: set it to keep a v2 name |
 
@@ -1205,32 +1292,43 @@ Every step a migration needs, in order; each links to the details above.
    - **A TypedClient in the Throw style without file uploads:** it needs no `Atc.Rest.Client` at all
      (`ATC_API_DEP014` says when it does). Remove the reference instead of updating it; reference
      `Microsoft.Extensions.Http` directly for the generated `Add{Client}` registration.
-   - **A client project** needs no `Atc` or `Atc.Rest`. Do not take the server's Atc 4 bump into a client package you
-     publish: its package dependencies carry it to every consumer.
-3. **Named arguments before `required`.** Where code creates models or parameters records positionally, switch it to
-   named arguments **before** anyone adds `required` to the specification: a required property moves to the front of
-   the constructor, and two neighbours of the same type swap without an error
-   ([C# models](#-c-models-server-and-client)).
+   - **A client project** needs no `Atc` or `Atc.Rest`: the generated client code uses neither. Remove the references
+     a v2-era client project still has (no diagnostic reports them - the generator cannot tell a direct reference
+     from one that comes through another package), and do not take the server's Atc 4 bump into a client package you
+     publish: its package dependencies carry it to every consumer. A published client that drops them is a major
+     version for its consumers only if they used those packages through it.
+3. **Named arguments, then `required` on every object schema.** Where code creates models or parameters records
+   positionally, switch it to named arguments **first**: a property added to `required` moves ahead of the optional
+   parameters in the constructor, and two neighbours of the same type swap without an error. Then list in `required`
+   the properties each object schema always carries - `ATC_API_SCH022` warns about every object schema without a
+   `required` list, and fails a Release build under `TreatWarningsAsErrors`. Mark a schema that is optional on purpose
+   with `required: []` (OpenAPI 3.1+) or `x-atc-suppress: [ATC_API_SCH022]`, or lower the rule while you work
+   (`"ruleSeverities": { "ATC_API_SCH022": "suggestion" }`) - see the [breaking-build note](#-breaking-changes-at-a-glance)
+   and [C# models](#-c-models-server-and-client).
 4. **Build.** Fix the [source breaks](#source-breaks) the compiler reports (typically `NotFound("…")` where the spec
    declares a model). Build again once the errors are gone: the first build reports fewer nullable warnings than
    there are, because the compiler does not report them on a call that has an error.
 5. Fix the reads of optional properties the compiler reports - they are nullable now
    ([C# models](#-c-models-server-and-client)). Where a property is always sent, list it in `required` instead - only
    for a value that is never `null`.
-6. **`ATC_API_SRV002` fails a Release build** under `TreatWarningsAsErrors`. Declare the 400 as
-   `ValidationProblemDetails`, remove its `content`, or switch the rule off for that operation (`x-atc-suppress`) -
-   and check first what a published client's consumers read from `BadRequestContent`
-   ([the warning](#behavior-changes-you-cannot-see-at-compile-time)).
+6. **`ATC_API_SRV002` fails a Release build** under `TreatWarningsAsErrors`. Remove the 400's `content` (recommended:
+   the 400 is a ProblemDetails, a handler's `BadRequest("...")` text is its `detail`) - after checking what a published
+   client's consumers read from `BadRequestContent`, whose content type changes - or keep the string body with
+   `x-atc-suppress: [ATC_API_SRV002]` on the operation ([the warning](#behavior-changes-you-cannot-see-at-compile-time)).
 7. **Remove `SkipFirstLevelOnValidationKeys`** - it does nothing under the default key style
    ([Atc.Rest.MinimalApi 3.1.1](#-atcrestminimalapi-311)). Remove its `ValidationFilterOptions` registration with it when
    it set nothing else, and the `using Atc.Rest.MinimalApi.Filters.Endpoints;` that is then unused - `IDE0005` fails
    a Release build under the ATC coding rules.
 8. **The host.** Add `using {root}.Generated.Extensions;`, replace `MapEndpoints()` with `Map{Project}Api()`, and add
-   `Add{Project}Api()` next to `AddApiHandlersFrom{HandlerProject}()` - it registers no handler. A host that orders its
-   own pipeline, or adds authentication only in some environments, sets `HostOwnsPipeline = true`
-   ([host wiring](#host-wiring-new-on-by-default)).
-9. **Handler tests.** Rewrite helpers that cast to `Ok<IAsyncEnumerable<T>>`, assert a concrete result type or read a
-   private field by reflection: read the status and the value through `IStatusCodeHttpResult` / `IValueHttpResult`
+   `Add{Project}Api()` next to `AddApiHandlersFrom{HandlerProject}()` - it registers no handler. An existing host
+   almost always orders its own pipeline (its own error handler, status code pages, authentication only in some
+   environments): start with `Map{Project}Api(o => o.HostOwnsPipeline = true)` and keep those calls
+   ([a host that orders its own pipeline](#host-wiring-new-on-by-default)). A host's own `AddApiRateLimiting()` call
+   can go - from 3.0.2 it is harmless next to `Add{Project}Api()`.
+9. **Handler tests.** Assertions on v2's concrete result types (`BeOfType<NotFound<string>>()`,
+   `Ok<IAsyncEnumerable<T>>` casts, reflection on a private field) no longer hold. Assert on the generated `IApiResult`
+   every handler result implements - `result.StatusCode`, `result.Value`, `result.Problem.Detail`, `result.Location`,
+   `result.Headers` - and put shared assertions in one extension method on `IApiResult`
    ([handler unit tests](#source-breaks)).
 10. **Rule severities.** Replace `[*.{yaml,yml}]` `dotnet_diagnostic.ATC_API_*.severity` lines in `.editorconfig` -
     they never reach a rule about the specification - with the marker's `ruleSeverities` (or `suppressRules`,
@@ -1272,11 +1370,14 @@ Where one service's API is another's client, the order of the migrations decides
    non-nullable properties where the producer said so; one that migrates against the producer's v2-era
    specification handles `null` for every optional property, and handles it again when the producer adds
    `required` (an extension method on `T?` must go back to `T`, a `?? fallback` becomes dead code).
-   The producer is the one who can fix a missing `required`, and the consumer is the one who pays for it, so
-   make the producer's build say so: `"ruleSeverities": { "ATC_API_SCH022": "warning" }` in the producer's server
-   marker lists every object schema without a `required` list as a warning (the rule
-   runs under Strict, the default validation; it is Info, which `dotnet build` does not print). A consumer's client marker leaves it as it is - a warning there is one its build cannot fix.
-2. **Then the consumers**, against the producers' new client packages.
+   The producer is the one who can fix a missing `required`, and the consumer is the one who pays for it - and
+   from 3.0.2 the producer's build says so: `ATC_API_SCH022` warns about every object schema without a `required`
+   list, under every validation strategy. A consumer's client marker that reads a producer's specification it cannot
+   change switches it off (`"suppressRules": ["ATC_API_SCH022"]`) - a warning there is one its build cannot fix.
+2. **Then the consumers**, against the producers' new client packages. A consumer still on a v2-generated client
+   does not crash on a v3 server's errors in the meantime: an error body it cannot read (a ProblemDetails where v2
+   sent a text) is kept as raw text by Atc.Rest.Client 2.3.0 or later rather than thrown - only the string enums of
+   step 21 need both sides together.
 3. **A server migrated before the clients it consumes** has v3 models of its own while those clients still hand out
    v2-era types: expect nullable mismatches where the two meet (a `!` or a `??` as a bridge), and remove the bridges
    when those clients are migrated.

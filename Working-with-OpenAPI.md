@@ -1887,7 +1887,7 @@ public sealed record Pet(
     int? Age = null);                   // nullable, may be omitted - not in required array
 ```
 
-> 💡 **Note**: Every non-required property is nullable - value types (`int?`, `bool?`, `Guid?`, an enum `?`) and reference types (`string?`, a model `?`, `List<T>?`) - so a property the JSON leaves out is `null` rather than `0` / `false` or a `null` behind a "never null" type. A property with a `default` keeps its type: the default is the value of an absent property. A **required** property is nullable only when the schema says `nullable: true` (or `type: [..., "null"]`). To avoid `?` on a property the API always sends, list it in `required` - in Strict mode, ATC_API_SCH022 points at object schemas with properties but no `required` list. A required property is enforced by the server's validation (a missing one is a 400 with field errors); a C# client enforces it when reading responses with `"strictRequiredProperties": true` in its marker file (`[JsonRequired]`).
+> 💡 **Note**: Every non-required property is nullable - value types (`int?`, `bool?`, `Guid?`, an enum `?`) and reference types (`string?`, a model `?`, `List<T>?`) - so a property the JSON leaves out is `null` rather than `0` / `false` or a `null` behind a "never null" type. A property with a `default` keeps its type: the default is the value of an absent property. A **required** property is nullable only when the schema says `nullable: true` (or `type: [..., "null"]`). To avoid `?` on a property the API always sends, list it in `required` - ATC_API_SCH022 (a warning under every validation strategy) points at object schemas with properties but no `required` list, and a property added to `required` moves ahead of the optional parameters in the constructor, so construct models with named arguments. A required property is enforced by the server's validation (a missing one is a 400 with field errors); a C# client enforces it when reading responses with `"strictRequiredProperties": true` in its marker file (`[JsonRequired]`).
 
 ### 🔒 Nullable vs Non-Nullable
 
@@ -1970,11 +1970,19 @@ public sealed record Settings(
 
 `readOnly: true` marks properties that are **set by the server** and should never be sent by the client (e.g., `id`, `createdAt`, `age` calculated from date of birth).
 
-The generator makes `readOnly` properties **optional with `null` default**, so the same record type works in both directions:
-- **Response context** (GET): Server includes the value — property is populated
-- **Request context** (POST/PUT): Client omits the field — property defaults to `null`
+One record type serves requests and responses. What happens to a `readOnly` property listed in `required` depends on where the schema is used:
 
-**📄 OpenAPI YAML:**
+| The schema is used in | A required `readOnly` property is generated | Why |
+|---|---|---|
+| responses only | **required**: `[property: Required] T Name` (non-nullable, no default) | the server always sends it |
+| requests and responses (or a request only) | **optional**: `T? Name = null` | a client must be able to leave it out of the request |
+| no operation at all | **optional**: `T? Name = null` | the direction is unknown |
+
+"Used" means reachable from a request body (any media type, form parts included) or a parameter, and from a response body or a response header - directly or through properties, array items, dictionary values and `allOf`/`oneOf`/`anyOf`. What a webhook or a callback references counts as used both ways. A schema derives its use from its `allOf` bases too, so a derived record and its base always agree on an inherited property. (From 3.0.2; before, such a property was always optional.)
+
+When a required `readOnly` property is generated optional because the schema is used both ways, [`ATC_API_SCH029`](Analyzer-Rules) (Warning) says so. A schema no operation uses reports nothing.
+
+**📄 OpenAPI YAML (used both ways):**
 
 ```yaml
 User:
@@ -2008,18 +2016,66 @@ public sealed record User(
     int? Age = null);                    // readOnly: optional
 ```
 
-| Without `readOnly` | With `readOnly: true` |
+```text
+warning ATC_API_SCH029: 'User.createdAt' is listed in 'required' but is readOnly and 'User' is used in requests too,
+so it is generated optional (nullable, = null). Split the request and response schemas to keep it required.
+```
+
+**📄 OpenAPI YAML (split: `User` only in responses, `CreateUserRequest` in requests):**
+
+```yaml
+paths:
+  /users:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateUserRequest'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+components:
+  schemas:
+    CreateUserRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+    User:
+      type: object
+      required: [id, name, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        createdAt: { type: string, format: date-time, readOnly: true }
+```
+
+**⚙️ Generated Code:**
+
+```csharp
+public sealed record User(
+    [property: Required] Guid Id,
+    [property: Required] string Name,
+    [property: Required] DateTimeOffset CreatedAt);   // readOnly, but User is only in responses: required
+```
+
+| `User` used both ways | `User` used in responses only |
 |--------------------|-----------------------|
-| `[property: Required] DateTimeOffset CreatedAt` | `DateTimeOffset? CreatedAt = null` |
-| Client MUST provide value | Client can omit (defaults to `null`) |
+| `DateTimeOffset? CreatedAt = null` + `ATC_API_SCH029` | `[property: Required] DateTimeOffset CreatedAt` |
+| Client can omit it in a request | Always there; the client reads a non-nullable value |
 
 ### ✏️ WriteOnly Properties
 
 `writeOnly: true` marks properties that the **client sends but the server never returns** (e.g., `password`, `secret`, `confirmPassword`).
 
-Same behavior as `readOnly` — the property becomes optional so the response-side record doesn't need to include it.
+The mirror image of `readOnly`: a required `writeOnly` property stays **required** when the schema is used in **requests only**, and becomes optional (`T? Name = null`, plus `ATC_API_SCH029` when the schema is also in a response) otherwise, so the response-side record doesn't need to include it.
 
-**📄 OpenAPI YAML:**
+**📄 OpenAPI YAML (used in requests only):**
 
 ```yaml
 CreateUserRequest:
@@ -2040,14 +2096,16 @@ CreateUserRequest:
 ```csharp
 public sealed record CreateUserRequest(
     [property: Required] string Email,
-    string? Password = null);           // writeOnly: optional despite being in required
+    [property: Required] string Password);   // writeOnly, but only requests carry it: required
 ```
 
-> 💡 **Tip**: Both `readOnly` and `writeOnly` produce the same C# pattern (nullable + null default). The difference is semantic — it communicates intent to API consumers about which direction the property flows.
+Were `CreateUserRequest` also returned in a response, `Password` would be `string? Password = null` and `ATC_API_SCH029` would report it.
+
+> 💡 **Tip**: Keep request and response schemas apart when a `readOnly`/`writeOnly` property should stay required: a schema used in one direction only gets exactly the contract its `required` list states.
 
 ### 🔀 Combined Example
 
-A complete model using all property behaviors:
+A complete model using all property behaviors, used both in requests and responses (so its required `readOnly`/`writeOnly` properties are optional, and `ATC_API_SCH029` reports `id` and `password`):
 
 **📄 OpenAPI YAML:**
 

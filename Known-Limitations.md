@@ -55,9 +55,11 @@ default. The construct-by-construct view is the [[OpenAPI Support Matrix]].
   errors (Strict) → move the object to `components/schemas` and `$ref` it. Inline objects in responses are generated.
 - **A schema that contains itself** through `allOf`, a bare `$ref` or an array alias's `items` → `SCH023` error,
   every strategy → break the cycle; a self-reference through a property (a tree) is supported.
-- **`readOnly` / `writeOnly` in C#** → one record serves both directions, so such a property is `T? = null` even
-  when it is `required`; TypeScript generates a separate `{Name}Writable` request interface → the generated record
-  binds a `readOnly` value a client sends, so the handler must ignore it.
+- **`readOnly` / `writeOnly` in C#** → one record serves both directions, so in a schema used in requests and
+  responses such a property is `T? = null` even when it is `required` (`SCH029` warning); TypeScript generates a
+  separate `{Name}Writable` request interface → the generated record binds a `readOnly` value a client sends, so the
+  handler must ignore it. Split the request and response schemas: a required `readOnly` property of a schema only
+  responses use (a `writeOnly` one only requests use) is generated required.
 - **`nullable: true` with no `type` in a 3.0 document** → no effect (`VER001`, Strict) → wrap the `$ref` in
   `allOf`, or move to 3.1 type arrays ([[Working with Nullability]]).
 - **`exclusiveMinimum`/`exclusiveMaximum` in Zod** → not read by the Zod schemas (the C# `[Range]` honours them).

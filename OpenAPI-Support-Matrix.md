@@ -79,7 +79,7 @@ table. `format: decimal` is `decimal`; a format the table does not name stays `s
 | `discriminator` without `propertyName` (3.0 / 3.1) | ⚠️ | ⚠️ | ⚠️ | `SCH020` warning (Standard and Strict) |
 | `prefixItems` (tuples, 3.1) | ✅ | ✅ | ✅ | C# record with a converter; TypeScript tuple type |
 | `const` | ⚠️ | ⚠️ | ⚠️ | Generated as its type; the value is not enforced. `SCH016` info (Strict) |
-| `readOnly` / `writeOnly` | ✅ | ✅ | ✅ | C#: one record; such a property is `T? = null` even when `required`. TypeScript: the response interface drops `writeOnly`, a `{Name}Writable` request interface drops `readOnly` |
+| `readOnly` / `writeOnly` | ✅ | ✅ | ✅ | C#: one record; a `required` readOnly property stays required in a schema only responses use (writeOnly: only requests), else it is `T? = null` (`SCH029` warning). TypeScript: the response interface drops `writeOnly`, a `{Name}Writable` request interface drops `readOnly` |
 | `default` | ✅ | ✅ | ✅ | C# parameter default |
 | `deprecated` (schema, property) | ✅ | ✅ | ✅† | Deprecated schemas are left out unless `includeDeprecated: true`; what is generated is `[Obsolete]` / `@deprecated` |
 | Recursive and mutually recursive schemas | ✅ | ✅ | ✅† | Zod uses `z.lazy()` |

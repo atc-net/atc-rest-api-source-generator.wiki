@@ -203,7 +203,16 @@ The items are read by the item model's element name, so `<pets><pet>…</pet></p
 
 When the specification has XML, `Add{Project}Api()` registers the generated `XmlProblemDetailsWriter` ahead of the JSON
 writer (see [errors](#-errors-problemxml-and-xml-error-models)), as part of its ProblemDetails wiring - on by
-default, off with `options.UseProblemDetails = false`. Nothing else is needed.
+default, off with `options.UseProblemDetails = false`. Nothing else is needed. It is registered once, however often
+`Add{Project}Api()` runs; a host that registered it itself as an (unkeyed) `IProblemDetailsWriter` keeps its own
+registration, and keyed registrations in the host's service collection are skipped:
+
+```csharp
+if (!services.Any(d => d.ServiceType == typeof(global::Microsoft.AspNetCore.Http.IProblemDetailsWriter) && !d.IsKeyedService && d.ImplementationType == typeof(global::PetStoreFull.Generated.XmlProblemDetailsWriter)))
+{
+    services.Insert(0, ServiceDescriptor.Singleton<global::Microsoft.AspNetCore.Http.IProblemDetailsWriter, global::PetStoreFull.Generated.XmlProblemDetailsWriter>());
+}
+```
 
 ---
 
