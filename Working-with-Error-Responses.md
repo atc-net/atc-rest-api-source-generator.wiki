@@ -127,7 +127,7 @@ A handler is only one of four producers. All of them end up as ProblemDetails:
 ### Host wiring (`AddProblemDetails` + `UseStatusCodePages`)
 
 With `Atc.Rest.MinimalApi` referenced (and the marker's `useGlobalErrorHandler` not switched off), the generated `Add{Project}Api()` calls `services.AddProblemDetails()`
-and `Map{Project}Api()` calls `app.UseStatusCodePages()` first in the pipeline. Together they give every error
+and `Use{Project}Api()` calls `app.UseStatusCodePages()` right after the error handler. Together they give every error
 response that has **no body** a ProblemDetails - framework 400/404/405, an empty `NotFound()`, a 401 from the
 authentication handler.
 
@@ -141,60 +141,84 @@ Both are on by default and can be turned off:
 
 ```csharp
 builder.Services.AddPetStoreApi(options => options.UseProblemDetails = false);
-app.MapPetStoreApi(options => options.UseStatusCodePages = false);
+app.UsePetStoreApi(options => options.UseStatusCodePages = false);
 ```
 
 `UseStatusCodePages` is only applied when ProblemDetails is registered: on its own it writes `text/plain`.
 
-`Add{Project}Api()` / `Map{Project}Api()` are generated **with or without `Atc.Rest.MinimalApi`**. Without the
-package there is no ValidationFilter and no global error handler, and `Map{Project}Api()` adds the framework's
+`Add{Project}Api()` / `Use{Project}Api()` / `Map{Project}Api()` are generated **with or without
+`Atc.Rest.MinimalApi`**. Without the package there is no ValidationFilter and no global error handler, and
+`Use{Project}Api()` adds the framework's
 `UseExceptionHandler()` in the error handler's place (outside Development, where the developer exception page shows
 the exception; `options.UseExceptionHandler = false` turns it off). Everything else is the same in both:
 
-| Wired by `Add…Api()` / `Map…Api()` | Without it |
+| Wired by `Add…Api()` / `Use…Api()` | Without it |
 |---|---|
 | `AddProblemDetails()` and `UseStatusCodePages()` | an error without a body, and a framework error (a 404 for no route, a 401, a 429), is an empty response |
 | an unhandled exception as a ProblemDetails 500 | an empty 500 |
 | the generated enum converter, first in the HTTP JSON options | an enum converter the host registers decides how the specification's enums are written |
-| `AllowOutOfOrderMetadataProperties` | a polymorphic body is read only when its discriminator is the first property |
+| `AllowOutOfOrderMetadataProperties` (a spec with a polymorphic schema) | a polymorphic body is read only when its discriminator is the first property |
 | the output cache policies and middleware (`x-cache-type: output`) | the policies are attached, nothing is cached |
 | authentication and authorization - for a security scheme, and for access declared with `x-authorize-roles` / `x-authentication-required` alone - before a rate limiter that partitions by user | every caller is one partition |
 | the `application/problem+xml` writer (a specification with XML bodies) | problems are JSON only |
 
-So a host that called `AddApiHandlersFromDomain()` + `MapEndpoints()` in 2.x should call `Map{Project}Api()` instead
-of `MapEndpoints()`, and `Add{Project}Api()` **next to** the handler registration instead of adding these one by one.
+So a host that called `AddApiHandlersFromDomain()` + `MapEndpoints()` in 2.x should call `Use{Project}Api()` +
+`Map{Project}Api()` instead of `MapEndpoints()`, and `Add{Project}Api()` **next to** the handler registration
+instead of adding these one by one.
 `Add{Project}Api()` registers no handler: the handler project's own `AddApiHandlersFrom{HandlerProject}()` (named
-after the last part of its assembly name - `Contoso.Api.Domain` gives `AddApiHandlersFromDomain()`) stays. Both
+after the last part of its assembly name - `Contoso.Api.Domain` gives `AddApiHandlersFromDomain()`) stays. The
 extensions are in the `{root}.Generated.Extensions` namespace.
 
 `{Project}` is the API's name: the namespace's last segment that names it - a trailing `Contracts`, `Api` or `Server`
-is skipped, so `Contoso.IoT.Nexus.Api.Contracts` gives `AddNexusApi()` / `MapNexusApi()` - or the server marker's
+is skipped, so `Contoso.IoT.Nexus.Api.Contracts` gives `AddNexusApi()` / `UseNexusApi()` / `MapNexusApi()` - or the server marker's
 `apiName` (see [[Marker Files]]).
 
-**`Map{Project}Api()` adds its middleware where it is called**, the error handler first (so it also catches what
-authentication and the rate limiter throw), then status code pages, the rate limiter and authentication and
-authorization (authentication first when a rate-limit policy partitions by user), the output cache and the
-endpoints. A host that orders its own pipeline (its own error handler outermost, then
-status code pages, CORS, authentication, authorization) calls `Map{Project}Api()` after its authorization with one
-switch:
+**`Use{Project}Api()` adds the middleware where it is called; `Map{Project}Api()` maps the endpoints and adds
+none** - it throws an `InvalidOperationException` at startup when `Use{Project}Api()` was not called first. The middleware comes in this order: the error handler first (so it also catches what authentication and the
+rate limiter throw), status code pages, the host's own middleware from `AfterErrorHandling`, the rate limiter and
+authentication and authorization (authentication first when a rate-limit policy partitions by user), and the output
+cache. The usual host calls the two and puts its own middleware - CORS, HSTS, HTTPS redirection - in with
+`AfterErrorHandling`:
 
 ```csharp
-app.MapMyApi(options => options.HostOwnsPipeline = true);
+app.UsePetStoreApi(options => options.AfterErrorHandling = pipeline => pipeline.UseCors());
+app.MapPetStoreApi();
 ```
 
-It leaves the error handler, status code pages, authentication and authorization to the host - also any middleware of
-that kind a later version adds - and keeps what only the specification knows: the rate limiter, the output cache and
-the endpoints. A host that adds authentication only in some environments must use it; its own
-`UseExceptionHandler()`, `UseStatusCodePages()` and authentication stay. A `UseRateLimiter()` of the host's own is
-then redundant, and harmless. Every middleware also has a switch of its own - `UseGlobalErrorHandler` (with Atc.Rest.MinimalApi) or
+There, what the host's middleware throws is a ProblemDetails 500, what it answers empty gets a ProblemDetails body, and
+CORS runs before authentication as ASP.NET requires.
+
+Every middleware has a switch of its own - `UseGlobalErrorHandler` (with Atc.Rest.MinimalApi) or
 `UseExceptionHandler` (without), `UseStatusCodePages`, `UseRateLimiter`, `UseAuthentication`, `UseAuthorization`,
-`UseOutputCache` - for a host that wants only one of them off. A switch exists only when the specification declares
+`UseOutputCache` - for a host that adds that one itself. A switch exists only when the specification declares
 the feature (`UseRateLimiter` with `x-ratelimit-*`, `UseAuthentication` / `UseAuthorization` when an operation
 requires a caller, `UseOutputCache` with `x-cache-type: output`); its doc comment says why it was generated. The same
 goes for `ApiServiceOptions` (`UseRateLimiting`, `UseSecurity`, `UseVersioning`, `UseOutputCaching`).
 
-Or the host keeps `MapEndpoints()` and calls `Add{Project}Api()` for the services only; the table above is then what it
-wires itself.
+A host that orders its own pipeline (its own error handler outermost, then status code pages, CORS, authentication,
+authorization - a host that adds authentication only in some environments must) has two ways:
+
+- Keep its own middleware and call `Use{Project}Api()` after its `UseAuthorization()` with what it adds itself turned
+  off (set the switches your specification has). The generator then adds only what the specification knows - the
+  rate limiter and the output cache - at that spot:
+
+  ```csharp
+  app.UsePetStoreApi(options =>
+  {
+      options.UseGlobalErrorHandler = false;   // UseExceptionHandler = false without Atc.Rest.MinimalApi
+      options.UseStatusCodePages = false;
+      options.UseAuthentication = false;
+      options.UseAuthorization = false;
+  });
+  app.MapPetStoreApi();
+  ```
+
+- Or not call `Use{Project}Api()` at all and add every middleware itself - `UseRateLimiter()` and `UseOutputCache()`
+  too when the specification declares rate limits or output caching - then `Map{Project}Api(requireUse: false)`,
+  which skips the check that `Use{Project}Api()` ran.
+
+A host that keeps `MapEndpoints()` and calls `Add{Project}Api()` for the services only is the second way; the table
+above is then what it wires itself.
 
 > ⚠️ A host that still calls `app.MapEndpoints()` alone gets none of the above. The least it has to add itself:
 >
@@ -250,7 +274,7 @@ wires itself.
 Map your own domain exceptions in the error-handling options:
 
 ```csharp
-app.MapMyApi(options => options.ConfigureErrorHandling = errors =>
+app.UsePetStoreApi(options => options.ConfigureErrorHandling = errors =>
     errors.MapException<ItemConflictException>(HttpStatusCode.Conflict));
 ```
 

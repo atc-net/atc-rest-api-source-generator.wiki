@@ -176,11 +176,11 @@ always wins over the file.
 
 | Setting | Type | Default | CLI flag | Description |
 |---------|------|---------|----------|-------------|
-| `projectStructure` | enum | `ThreeProjects` | `--project-structure` | `SingleProject`, `TwoProjects` (host + contracts, domain) or `ThreeProjects` (host, contracts, domain) |
+| `projectStructure` | enum | `ThreeProjects` | `--project-structure` | `SingleProject`, `TwoProjects` (host, contracts + domain) or `ThreeProjects` (host, contracts, domain) |
 | `noCodingRules` | bool | `false` | `--no-coding-rules` | Do not add the ATC coding rules files |
 | `targetFramework` | string | `net10.0` | – | Target framework of the generated projects |
-| `hostProjectName` | string | `{Name}.Api` | `--host-project` | Host project name (`ThreeProjects`) |
-| `contractsProjectName` | string | `{Name}.Api.Contracts` (`{Name}.Api` for one or two projects) | `--contracts-project` | Contracts project name |
+| `hostProjectName` | string | `{Name}.Api` | `--host-project` | Host project name (`TwoProjects`, `ThreeProjects`) |
+| `contractsProjectName` | string | `{Name}.Api.Contracts` (`{Name}.Api` for one project) | `--contracts-project` | Contracts project name (`SingleProject`, `ThreeProjects`; `TwoProjects` keeps the contracts in the domain project) |
 | `domainProjectName` | string | `{Name}.Domain` | `--domain-project` | Domain project name (`TwoProjects`, `ThreeProjects`) |
 | `hostNamespace` | string | the project name | `--host-namespace` | `RootNamespace` of the host project |
 | `contractsNamespace` | string | see [Namespaces](#️-namespaces) | `--contracts-namespace` | Namespace written to the server marker |

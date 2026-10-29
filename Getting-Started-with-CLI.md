@@ -177,6 +177,19 @@ petstore-api/
         └── PetStore.Tests.csproj
 ```
 
+The host's `Program.cs` is wired with the three generated calls - services, middleware, endpoints:
+
+```csharp
+builder.Services.AddPetStoreApi();            // 1. services: ProblemDetails, JSON options, the spec's policies
+builder.Services.AddApiHandlersFromDomain();  //    your handlers (Domain project)
+
+var app = builder.Build();
+
+app.UsePetStoreApi();                         // 2. middleware: error handling, status code pages, auth, ...
+// app.MapOpenApi() and the API browser (Development only)
+app.MapPetStoreApi();                         // 3. endpoints
+```
+
 > 💡 The specification is kept in one place; the projects include it with a relative path. A specification that is
 > already inside the output folder stays where it is. `Directory.Build.props` and the `.editorconfig` files are added
 > by the [ATC coding rules](https://github.com/atc-net/atc-coding-rules-updater) tool when it is installed
@@ -193,7 +206,7 @@ atc-rest-api-gen generate server \
   -n PetStore \
   --project-structure SingleProject
 
-# Two projects (the host and the contracts in one project, plus the Domain project)
+# Two projects (the host, plus one Domain project with the contracts and the handlers)
 atc-rest-api-gen generate server \
   -s PetStore.yaml \
   -o ./petstore-api \
@@ -213,8 +226,8 @@ dotnet build
 The source generator runs during the build:
 
 - **In the Contracts project, in memory**: the `Pet` record, `ListPetsParameters`, `ListPetsResult`, the handler
-  interfaces (`IListPetsHandler`, ...), the endpoints and the `AddPetStoreApi()` / `MapPetStoreApi()` extensions.
-  To look at them, add `<EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>` to the csproj: they are written
+  interfaces (`IListPetsHandler`, ...), the endpoints and the `AddPetStoreApi()` / `UsePetStoreApi()` / `MapPetStoreApi()`
+  extensions. To look at them, add `<EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>` to the csproj: they are written
   under `obj/Debug/net10.0/generated/Atc.Rest.Api.SourceGenerator/`.
 - **In the Domain project, on disk, once**: a stub per handler and a `GlobalUsings.cs`. Your code is never overwritten;
   see [When the Scaffolds Are Written](Marker-Files#-when-the-scaffolds-are-written).

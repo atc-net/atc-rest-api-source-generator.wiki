@@ -172,7 +172,7 @@ options.AddPolicy(
 | Caches | `GET` and `HEAD` only, for every caller, signed in or not |
 | Stores | a `200` without a `Set-Cookie` header only - an error (`404`, `500`, a problem) is never served from the cache |
 | Key | the URL and every query value, as the default policy; `x-cache-vary-by-*` narrows or extends it |
-| Authorization | still applies: `Map{Project}Api()` adds the output cache after authentication and authorization, so a caller who may not read the answer gets a 401 / 403, never the cached answer |
+| Authorization | still applies: `Use{Project}Api()` adds the output cache after authentication and authorization, so a caller who may not read the answer gets a 401 / 403, never the cached answer |
 
 > ⚠️ **Only for an answer that does not depend on who asks.** A shared cache hands the first caller's answer to the
 > next: an operation whose answer is the caller's own (their profile, their devices) must not set `x-cache-shared` -
@@ -286,14 +286,15 @@ public static IServiceCollection AddApiOutputCaching(this IServiceCollection ser
 }
 ```
 
-**📝 Program.cs:** nothing to add. `Add{Project}Api()` registers the policies (`ApiServiceOptions.UseOutputCaching`), and `Map{Project}Api()` adds `UseOutputCache()` after authentication (`ApiMiddlewareOptions.UseOutputCache`). So an authenticated caller's answer, whether by token or by cookie, is never cached or served from the cache. Both options are on when the specification has `x-cache-type: output`:
+**📝 Program.cs:** nothing to add to the usual host wiring. `Add{Project}Api()` registers the policies (`ApiServiceOptions.UseOutputCaching`), and `Use{Project}Api()` adds `UseOutputCache()` after authentication (`ApiMiddlewareOptions.UseOutputCache`). So an authenticated caller's answer, whether by token or by cookie, is never cached or served from the cache. Both options are on when the specification has `x-cache-type: output`:
 
 ```csharp
-builder.Services.AddMyApiApi();   // registers the output cache policies
-app.MapMyApiApi();                // UseOutputCache() after authentication, then the endpoints
+builder.Services.AddPetStoreApi();   // registers the output cache policies
+app.UsePetStoreApi();                // UseOutputCache() after authentication
+app.MapPetStoreApi();          // the endpoints
 ```
 
-A host that still calls `app.UseOutputCache()` itself keeps working, because the generated middleware then stands aside, but the call is no longer needed. Without the unified extensions, call `builder.Services.AddApiOutputCaching()`, then `app.UseOutputCache()` after `UseAuthentication()`, before `app.MapEndpoints()`.
+A host that still calls `app.UseOutputCache()` itself keeps working, because the generated middleware then stands aside, but the call is no longer needed. A host that does not call `Use{Project}Api()` calls `app.UseOutputCache()` itself, after `UseAuthentication()` and before `app.Map{Project}Api(requireUse: false)`; without the unified extensions it also calls `builder.Services.AddApiOutputCaching()`.
 
 ### 🔀 HybridCache
 

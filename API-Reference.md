@@ -8,21 +8,21 @@ Reference for all generated extension methods, classes, and types produced by th
 
 These extension methods are generated on `IServiceCollection` for dependency injection setup in `Program.cs`.
 
-> 📝 **About the `{Project}` placeholder**: `{Project}` is the **last dot-segment** of the project/assembly name (e.g. `MyCompany.Product.PetStore` → `PetStore`, producing `AddPetStoreApi()` / `MapPetStoreApi()`). A trailing `Api` suffix on that segment is stripped (case-insensitive) so the generated names never double up:
+> 📝 **About the `{Project}` placeholder**: `{Project}` is the API's name: the **last dot-segment** of the project/assembly name that names the API (e.g. `MyCompany.Product.PetStore` → `PetStore`, producing `AddPetStoreApi()` / `UsePetStoreApi()` / `MapPetStoreApi()`), or the server marker's `apiName`. A trailing `Contracts`, `Api` or `Server` segment is skipped, and a trailing `Api` suffix on the segment is stripped (case-insensitive) so the generated names never double up:
 >
 > | Project name | `{Project}` | Generated method |
 > |--------------|-------------|------------------|
-> | `MyCompany.Product.PetStore` | `PetStore` | `MapPetStoreApi()` |
-> | `MyCompany.Product.Api`      | *(empty)*   | `MapApi()` (not `MapApiApi()`) |
-> | `MyCompany.Product.WebApi`   | `Web`       | `MapWebApi()` (not `MapWebApiApi()`) |
+> | `MyCompany.Product.PetStore` | `PetStore` | `UsePetStoreApi()` |
+> | `MyCompany.Product.Api`      | `Product`   | `UseProductApi()` |
+> | `MyCompany.Product.WebApi`   | `Web`       | `UseWebApi()` (not `UseWebApiApi()`) |
 >
-> The same rule applies to `Add{Project}Api()` and `Add{Project}ApiVersioning()`.
+> The same rule applies to `Add{Project}Api()`, `Map{Project}Api()` and `Add{Project}ApiVersioning()`.
 
 ### Core Registration
 
 | Method | Generated When | Description |
 |--------|---------------|-------------|
-| `services.Add{Project}Api()` | Always (with `useGlobalErrorHandler`) | Registers all API services: rate limiting, security policies, handler DI |
+| `services.Add{Project}Api()` | The spec has operations (with or without Atc.Rest.MinimalApi) | Registers all API services: rate limiting, security policies, handler DI |
 | `services.AddApiHandlersFromDomain()` | Domain project exists | Registers all handler implementations from the domain assembly |
 | `services.AddApiValidatorsFromDomain()` | FluentValidation validators exist | Registers all `IValidator<T>` implementations |
 | `services.AddApiHealthChecks()` | `healthChecks.enabled: true` | Registers ASP.NET Core health check services |
@@ -44,7 +44,8 @@ These extension methods are generated on `WebApplication` for mapping API endpoi
 
 | Method | Generated When | Description |
 |--------|---------------|-------------|
-| `app.Map{Project}Api()` | Always (with `useGlobalErrorHandler`) | Maps all endpoints + configures middleware (rate limiter, auth, error handling) |
+| `app.Use{Project}Api()` | The spec has operations (with or without Atc.Rest.MinimalApi) | Adds the middleware the spec needs, in the recommended order, each behind a switch in `ApiMiddlewareOptions`: error handling, status code pages, the host's own middleware (`AfterErrorHandling`), rate limiter, auth, output cache. Maps no endpoints |
+| `app.Map{Project}Api(bool requireUse = true)` | The spec has operations (with or without Atc.Rest.MinimalApi) | Maps all endpoints, adds no middleware - call it after `Use{Project}Api()`. Throws `InvalidOperationException` at startup when `Use{Project}Api()` was not called first; a host that adds the middleware itself passes `requireUse: false` |
 | `app.Map{Segment}Endpoints()` | Per path segment | Maps endpoints for a specific segment (e.g., `app.MapAccountsEndpoints()`) |
 | `app.MapHealthCheckEndpoints()` | `healthChecks.enabled: true` | Maps `/health`, `/health/live`, `/health/ready` with optional API key security |
 | `app.Map{Project}Webhooks()` | Webhooks in spec | Maps webhook receiver endpoints |

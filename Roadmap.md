@@ -480,8 +480,8 @@ and a test-suite report (`docs/test-suite-report.html`) that shows what every ru
 
 ### 🏷️ Planned after 3.0
 
-- 📋 3.1: MCP tool generation from the specification (opt-in per tag or operation)
-- 📋 4.0: Native AOT - a generated `JsonSerializerContext` for server and clients, trim-safe output
+- 📋 3.2: MCP tool generation from the specification (opt-in per tag or operation)
+- 📋 3.2: Native AOT - a generated `JsonSerializerContext` for server and clients, trim-safe output
 - 📋 Performance benchmarks: a baseline exists (`benchmark/Atc.Rest.Api.Generator.Benchmarks`); publish the numbers
 
 ### 🏷️ Future

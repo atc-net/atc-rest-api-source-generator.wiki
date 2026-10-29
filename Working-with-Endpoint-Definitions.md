@@ -231,17 +231,20 @@ builder.Services.AddApiHandlersFromDomain();   // handlers from the Domain proje
 
 var app = builder.Build();
 
-app.MapPetStoreApi();                          // the middleware the endpoints rely on, then every endpoint
+app.UsePetStoreApi();                          // the middleware the endpoints rely on
+app.MapPetStoreApi();                    // every endpoint, no middleware
 
 app.Run();
 ```
 
-`Map{Api}Api()` calls `MapEndpoints()` after the middleware the generated endpoints rely on (status code pages, the
-error handler, authentication, the rate limiter, the output cache). Call `MapEndpoints()` - or one
-`Map{Segment}Endpoints()` - yourself only in a host that builds that pipeline itself; the list is on
+`Use{Api}Api()` adds the middleware the generated endpoints rely on (the error handler, status code pages,
+authentication, the rate limiter, the output cache); `Map{Api}Api()` then calls `MapEndpoints()` and adds no
+middleware - and throws at startup when `Use{Api}Api()` was not called first. A host that builds that pipeline itself
+skips `Use{Api}Api()` and calls `Map{Api}Api(requireUse: false)` - or `MapEndpoints()`, or one
+`Map{Segment}Endpoints()`; the list is on
 [Host wiring](Working-with-Error-Responses#host-wiring-addproblemdetails--usestatuscodepages).
 
-### What `Add{Api}Api()` and `Map{Api}Api()` change in your host
+### What `Add{Api}Api()` and `Use{Api}Api()` change in your host
 
 Both are generated from your specification, so they only add what the specification uses. Each step has a switch;
 all switches are on by default. Rows marked "if the spec has it" are generated only when the specification uses that
@@ -253,7 +256,7 @@ feature.
 |---|---|---|
 | `AddProblemDetails()` - RFC 9457 bodies for errors raised outside the handlers | always | `UseProblemDetails` |
 | An `application/problem+xml` writer, ahead of the JSON one | the spec has XML bodies | `UseProblemDetails` |
-| JSON options: `AllowOutOfOrderMetadataProperties = true` (a discriminator may stand anywhere in the object) | always | - |
+| JSON options: `AllowOutOfOrderMetadataProperties = true` (a discriminator may stand anywhere in the object) | the spec has a polymorphic (`oneOf`/`anyOf`) schema | - |
 | JSON options: the generated enum converter, first in the list (enums are written as the spec writes them, whatever enum converter the host adds) | the spec has enums | - |
 | Rate limiting policies (`x-ratelimit-*`) | if the spec has it | `UseRateLimiting` |
 | Output cache policies (`x-cache-*`) | if the spec has it | `UseOutputCaching` |
@@ -264,23 +267,30 @@ It does not register your handlers or validators: call the handler project's `Ad
 next to it (and `AddApiValidatorsFrom{HandlerProject}()` when that project has validators) - the suffix is the last part
 of the handler project's assembly name, so `Contoso.Api.Domain` gives `AddApiHandlersFromDomain()`.
 
-**`app.Map{Api}Api(o => ...)`** - the pipeline, in this order (`ApiMiddlewareOptions`)
+**`app.Use{Api}Api(o => ...)`** - the pipeline, in this order (`ApiMiddlewareOptions`)
 
 | # | Adds | When | Switch |
 |---|---|---|---|
 | 1 | `UseGlobalErrorHandler()` (Atc.Rest.MinimalApi) - outermost, so an exception from authentication or the limiter is a ProblemDetails too | Atc.Rest.MinimalApi referenced (marker `useGlobalErrorHandler`) | `UseGlobalErrorHandler`, `ConfigureErrorHandling` |
 | 1 | `UseExceptionHandler()` - an unhandled exception as a ProblemDetails 500 | otherwise, outside Development, ProblemDetails registered | `UseExceptionHandler` |
 | 2 | `UseStatusCodePages()` - a ProblemDetails body for an error response that has none (401, 404, 429, ...) | ProblemDetails registered | `UseStatusCodePages` |
-| 3 | `UseRateLimiter()` - before authentication, so a rejected request costs no token check | if the spec has it | `UseRateLimiter` |
-| 4 | `UseAuthentication()` + `UseAuthorization()` | an operation requires security | `UseAuthentication`, `UseAuthorization` |
-| 3/4 | the rate limiter after authentication instead | a policy partitions by user | - |
-| 5 | `UseOutputCache()` - after authentication; skipped when the host added it already | if the spec has it | `UseOutputCache` |
-| 6 | `MapEndpoints()` - every endpoint | always | - |
+| 3 | The host's own middleware (CORS, HSTS, HTTPS redirection, ...) - inside the error handling, before authentication | you set it | `AfterErrorHandling` |
+| 4 | `UseRateLimiter()` - before authentication, so a rejected request costs no token check | if the spec has it | `UseRateLimiter` |
+| 5 | `UseAuthentication()` + `UseAuthorization()` | an operation requires security | `UseAuthentication`, `UseAuthorization` |
+| 4/5 | the rate limiter after authentication instead | a policy partitions by user | - |
+| 6 | `UseOutputCache()` - after authentication; skipped when the host added it already | if the spec has it | `UseOutputCache` |
 
-`o.HostOwnsPipeline = true` turns off the error handler, status code pages and authentication in one go, for a host
-that adds them itself - one that adds authentication only in some environments must; the rate limiter, the output
-cache and the endpoints stay (a host's own `UseRateLimiter()` next to it is redundant and harmless). Nothing else is touched: no CORS, no
-HTTPS redirection, no OpenAPI document or API browser - those stay in your `Program.cs`. Open the generated
+**`app.Map{Api}Api()`** - every endpoint (`MapEndpoints()`), no middleware. Call it after `Use{Api}Api()`: without that
+call it throws an `InvalidOperationException` at startup that says so. A host that adds the middleware itself calls
+`Map{Api}Api(requireUse: false)`.
+
+`o.AfterErrorHandling = pipeline => pipeline.UseCors()` puts the host's own middleware at the spot it belongs: what it
+throws is a ProblemDetails 500, what it answers empty gets a ProblemDetails body, and CORS runs before authentication
+as ASP.NET requires. A host that adds some middleware itself turns off that switch - one that adds authentication only
+in some environments must: `o.UseAuthentication = false; o.UseAuthorization = false;` (set the switches your
+specification has - see the "When" column). A host that orders its whole pipeline skips `Use{Api}Api()`, adds
+every row above itself and calls `Map{Api}Api(requireUse: false)`. Nothing else is added: no CORS or HTTPS redirection of its own, no OpenAPI document or API
+browser - those stay in your `Program.cs`. Open the generated
 `UnifiedServiceCollectionExtensions` and `UnifiedWebApplicationExtensions` to see exactly what your specification
 produces (`EmitCompilerGeneratedFiles`, or F12 in the IDE).
 

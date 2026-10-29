@@ -178,7 +178,7 @@ ASP.NET Core's JWT bearer handler remaps well-known JWT claim types by default (
 >
 > Behind a reverse proxy, `ip` partitioning also needs forwarded headers honored (`app.UseForwardedHeaders()`) — otherwise `RemoteIpAddress` is always the proxy's address and every caller looks like the same client.
 
-> With `user` partitioning the generated `Map{Project}Api()` runs `UseAuthentication()` **before** `UseRateLimiter()` (the limiter reads `HttpContext.User`); otherwise the limiter stays in front of authentication, where a rejected request costs no token validation. The security and rate-limit matrix in the test suite proves both orders - a second user has its own budget, and a `429` reaches every generated client as `IsTooManyRequests` / `tooManyRequests` with its `Retry-After`.
+> With `user` partitioning the generated `Use{Project}Api()` runs `UseAuthentication()` **before** `UseRateLimiter()` (the limiter reads `HttpContext.User`); otherwise the limiter stays in front of authentication, where a rejected request costs no token validation. The security and rate-limit matrix in the test suite proves both orders - a second user has its own budget, and a `429` reaches every generated client as `IsTooManyRequests` / `tooManyRequests` with its `Retry-After`.
 
 ### 🔗 One policy name = one limiter
 
@@ -443,24 +443,25 @@ private sealed class ApiRateLimitingMarker
 }
 ```
 
-> `AddApiRateLimiting()` is idempotent (from 3.1.0): the policies are registered once, however often it is called. A repeat call registers no policy again and only applies its own `configure` (through `services.Configure<RateLimiterOptions>`, so it still runs after the generated setup). Without the guard the second call would register every policy name again, and `RateLimiterOptions` throws on a name it already has - the host would never start.
+> `AddApiRateLimiting()` is idempotent: the policies are registered once, however often it is called. A repeat call registers no policy again and only applies its own `configure` (through `services.Configure<RateLimiterOptions>`, so it still runs after the generated setup). Without the guard the second call would register every policy name again, and `RateLimiterOptions` throws on a name it already has - the host would never start.
 
 > `OnRejected` is emitted by default (opt out with `x-ratelimit-emit-retry-after: false`) and `configure` is invoked last — see the 🎛️ Customizing the options and ⏱️ Retry-After sections below for details. Note the handler only produces a `Retry-After` header for `fixed` and `token-bucket` policies; `sliding` and `concurrency` do not carry the value (see ⏱️ Retry-After).
 
 ### 📝 Program.cs Usage
 
-The generated `Add{Project}Api()` calls `AddApiRateLimiting()` (switch: `UseRateLimiting`) and `Map{Project}Api()`
+The generated `Add{Project}Api()` calls `AddApiRateLimiting()` (switch: `UseRateLimiting`) and `Use{Project}Api()`
 adds `UseRateLimiter()` (switch: `UseRateLimiter`), so a host that uses them writes nothing for rate limiting:
 
 ```csharp
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddMyApi();  // ✅ Registers the rate limiter policies (AddApiRateLimiting)
+builder.Services.AddPetStoreApi();  // ✅ Registers the rate limiter policies (AddApiRateLimiting)
 builder.Services.AddApiHandlersFromDomain();
 
 var app = builder.Build();
 
-app.MapMyApi();  // ✅ Adds the rate limiting middleware (UseRateLimiter) and maps the endpoints
+app.UsePetStoreApi();        // ✅ Adds the rate limiting middleware (UseRateLimiter)
+app.MapPetStoreApi();  // ✅ Maps the endpoints
 app.Run();
 ```
 
@@ -468,11 +469,12 @@ To customize the options, call `AddApiRateLimiting(configure)` as well, before o
 policies are still registered once; the second call only applies its `configure`:
 
 ```csharp
-builder.Services.AddMyApi();
+builder.Services.AddPetStoreApi();
 builder.Services.AddApiRateLimiting(options => options.RejectionStatusCode = StatusCodes.Status503ServiceUnavailable);
 ```
 
-A host that wires the pipeline itself (`MapEndpoints()` without `Map{Project}Api()`) calls both:
+A host that wires the pipeline itself (`Map{Project}Api(requireUse: false)` or `MapEndpoints()` without `Use{Project}Api()`)
+calls both:
 
 ```csharp
 builder.Services.AddApiRateLimiting();  // ✅ Register rate limiter policies

@@ -96,7 +96,7 @@ users
 
 `AddApiSecurityPolicies()` is generated too, even though there is no role, policy or scope to
 register. It calls `services.AddAuthorization()`, so the `app.UseAuthorization()` issued by the
-generated `Map{Project}Api()` always has its services available:
+generated `Use{Project}Api()` always has its services available:
 
 ```csharp
 public static IServiceCollection AddApiSecurityPolicies(this IServiceCollection services)
@@ -275,11 +275,12 @@ admin.MapGet("/", GetAdminSettings)
 ```
 
 **🧩 Host wiring without a security scheme:** a specification that declares its access with these extensions alone
-(no `components.securitySchemes`) is a secured API to the host wiring too: `Map{Project}Api()` adds
+(no `components.securitySchemes`) is a secured API to the host wiring too: `Use{Project}Api()` adds
 `UseAuthentication()` and `UseAuthorization()` - before a rate limiter that partitions by user - and the host registers
 its authentication scheme itself (`AddAuthentication().AddJwtBearer(...)`, Microsoft.Identity.Web). A host that adds
-the two itself turns them off: `app.MapMyApi(o => { o.UseAuthentication = false; o.UseAuthorization = false; })`, or
-`o.HostOwnsPipeline = true` when it also has its own error handler and status code pages.
+the two itself turns them off: `app.UsePetStoreApi(o => { o.UseAuthentication = false; o.UseAuthorization = false; })`,
+and also `o.UseGlobalErrorHandler = false; o.UseStatusCodePages = false;` when it has its own error handler and
+status code pages (see [Host wiring](Working-with-Error-Responses#host-wiring-addproblemdetails--usestatuscodepages)).
 
 **🔀 Roles with a standard requirement:** roles on an operation whose security is a standard `security` requirement
 are checked for a caller signed in by any of the requirement's schemes. With `security: [{bearer: []}, {apiKey: []}]`
@@ -292,8 +293,7 @@ gets in as an operator's token does (and a viewer's key is a 403):
     .AddAuthenticationSchemes("Bearer", "apiKey"))
 ```
 
-`x-authentication-schemes` on the operation or path names other schemes instead. Early v3 builds named no scheme for
-such an operation, so only the host's default scheme authenticated the caller and an API key got a 401.
+`x-authentication-schemes` on the operation or path names other schemes instead.
 
 **🪪 Roles from a JWT:** a role check asks `User.IsInRole`, which reads the identity's role claim type. Identity providers put roles in a `roles` claim. `AddJwtBearer` renames it to the role claim type only while `MapInboundClaims` is on (the default). If you turn it off, tell the handler where the roles are, or every role check answers 403:
 
@@ -570,7 +570,8 @@ When using the `Atc.Rest.MinimalApi` package (the default), the generated extens
 // Program.cs - minimal setup
 builder.Services.AddPetStoreApi();   // AddProblemDetails()
 var app = builder.Build();
-app.MapPetStoreApi();                // UseStatusCodePages() + UseGlobalErrorHandler() + endpoints
+app.UsePetStoreApi();                // UseGlobalErrorHandler() + UseStatusCodePages() + auth
+app.MapPetStoreApi();          // every endpoint
 app.Run();
 ```
 

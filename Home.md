@@ -113,11 +113,33 @@ Generated code includes:
 - 📦 **Models** - C# records with validation attributes
 - 🎯 **Handler Interfaces** - `IListPetsHandler`, `ICreatePetHandler`, etc.
 - 🛣️ **Endpoints** - Minimal API `MapGet`, `MapPost`, etc.
-- 💉 **Host Extensions** - `AddMyApiApi()` and `MapMyApiApi()` (named after the specification)
+- 💉 **Host Extensions** - `AddPetStoreApi()`, `UsePetStoreApi()` and `MapPetStoreApi()` (named after the API)
 
 Your handlers go in a second project with the `.atc-rest-api-server-handlers` marker, which writes a stub per
-handler and generates `AddApiHandlersFromDomain()`. [[Getting Started with Basic]] walks through all of it, ending
-with a C# and a TypeScript client calling the API.
+handler and generates `AddApiHandlersFromDomain()`.
+
+### 5️⃣ Wire Up Program.cs
+
+Three generated calls, one per step of the host - services, middleware, endpoints:
+
+```csharp
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddPetStoreApi();            // 1. services: ProblemDetails, JSON options, the policies the spec declares
+builder.Services.AddApiHandlersFromDomain();  //    your handlers (handler project)
+
+var app = builder.Build();
+
+app.UsePetStoreApi();                         // 2. middleware: error handler, status code pages, auth, rate limiter
+app.MapPetStoreApi();                         // 3. endpoints: every operation, no middleware
+
+app.Run();
+```
+
+`UsePetStoreApi()` adds only the middleware the specification needs, in the recommended order. Put the host's own
+middleware (CORS, HSTS) in at the right spot with `app.UsePetStoreApi(o => o.AfterErrorHandling = pipeline =>
+pipeline.UseCors())`. [[Getting Started with Basic]] walks through all of it, ending with a C# and a TypeScript client
+calling the API.
 
 > 💡 **Tip**: Use the CLI tool to scaffold complete projects automatically!
 >

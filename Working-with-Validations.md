@@ -624,12 +624,13 @@ builder.Services.AddSingleton<UserInMemoryRepository>();
 
 var app = builder.Build();
 
-// ✅ The endpoints, with the ValidationFilter, the error handler and the middleware they need
+// ✅ The error handler and the middleware the endpoints need, then the endpoints with the ValidationFilter
+app.UseShowcaseApi();
 app.MapShowcaseApi();
 app.Run();
 ```
 
-`Add{Project}Api()` / `Map{Project}Api()` wire what validation answers rely on: the ProblemDetails a validation error
+`Add{Project}Api()` / `Use{Project}Api()` wire what validation answers rely on: the ProblemDetails a validation error
 is written as, the enum converter and the error handler. `MapEndpoints()` alone maps the endpoints without them - see
 [[Working with Error Responses]] for the full list.
 
