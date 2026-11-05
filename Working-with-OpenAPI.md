@@ -1430,12 +1430,12 @@ request typed by hand in Postman or curl does not have to match the specificatio
 - A value that matches nothing is a 400 that names the parameter or property. With `"extensibleEnums": true` it
   reaches the handler instead, kept as it was sent - `ACTIVE` too (see
   [Working with Extensible Enums](Working-with-Extensible-Enums#️-servers-keep-strict-enums)).
-- It holds on every kind of host: `Add…Api()` with Atc.Rest.MinimalApi, a hand-wired `MapEndpoints()`, the Request
+- It holds on every kind of host: `Add…ApiServices()` with Atc.Rest.MinimalApi, a hand-wired `MapEndpoints()`, the Request
   Delegate Generator (Native AOT), and a host that registers its own `JsonStringEnumConverter` - each enum names the
   generated converter itself. The **Enum casing** tab of the [test-suite report](https://html-preview.github.io/?url=https://github.com/atc-net/atc-rest-api-source-generator/blob/main/docs/test-suite-report.html) runs every casing
   in every place on each of them.
 
-> 🛡️ System.Text.Json takes a converter in the options before the one a type names, so a host-wide `JsonStringEnumConverter` would write `"Medium"`. The generated `EnumWireConverterFactory` - first in the server's JSON options (`Add…Api()`) and in both C# clients' serializer - makes every generated enum go as the specification writes it: an integer enum as its number, a string enum as its values, never read from a number (`{"state": 42}` is a 400). The clients write an integer enum in a path, a query string or a header as its number too.
+> 🛡️ System.Text.Json takes a converter in the options before the one a type names, so a host-wide `JsonStringEnumConverter` would write `"Medium"`. The generated `EnumWireConverterFactory` - first in the server's JSON options (`Add…ApiServices()`) and in both C# clients' serializer - makes every generated enum go as the specification writes it: an integer enum as its number, a string enum as its values, never read from a number (`{"state": 42}` is a 400). The clients write an integer enum in a path, a query string or a header as its number too.
 
 ### 🔢 Inline Enum Definitions
 
@@ -1586,9 +1586,9 @@ discriminator that is no string, a missing one or a body that is no object is a 
 server (with `discriminator.defaultMapping`, OpenAPI 3.2, an unknown value is the default variant instead). The
 discriminator may stand anywhere in the object. Writing a variant writes its own properties, discriminator included.
 When no variant declares the property, the base gets `[JsonPolymorphic]` / `[JsonDerivedType]` and System.Text.Json
-writes the discriminator itself; for such a specification `Add…Api()` sets `AllowOutOfOrderMetadataProperties` on the host's
+writes the discriminator itself; for such a specification `Add…ApiServices()` sets `AllowOutOfOrderMetadataProperties` on the host's
 JSON options, and the typed client on its own, so such a discriminator is read wherever it stands too (a host that only calls
-`MapEndpoints()` sets it itself). Everything `Add…Api()` / `Use…Api()` change in the host is listed in [Host wiring](Working-with-Error-Responses#host-wiring-addproblemdetails--usestatuscodepages).
+`MapEndpoints()` sets it itself). Everything `Add…ApiServices()` / `Use…ApiMiddleware()` change in the host is listed in [Host wiring](Working-with-Error-Responses#host-wiring-addproblemdetails--usestatuscodepages).
 
 #### Auto-Detected Discriminator
 

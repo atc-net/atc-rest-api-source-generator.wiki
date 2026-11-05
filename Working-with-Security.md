@@ -96,7 +96,7 @@ users
 
 `AddApiSecurityPolicies()` is generated too, even though there is no role, policy or scope to
 register. It calls `services.AddAuthorization()`, so the `app.UseAuthorization()` issued by the
-generated `Use{Project}Api()` always has its services available:
+generated `Use{Project}ApiMiddleware()` always has its services available:
 
 ```csharp
 public static IServiceCollection AddApiSecurityPolicies(this IServiceCollection services)
@@ -275,10 +275,10 @@ admin.MapGet("/", GetAdminSettings)
 ```
 
 **🧩 Host wiring without a security scheme:** a specification that declares its access with these extensions alone
-(no `components.securitySchemes`) is a secured API to the host wiring too: `Use{Project}Api()` adds
+(no `components.securitySchemes`) is a secured API to the host wiring too: `Use{Project}ApiMiddleware()` adds
 `UseAuthentication()` and `UseAuthorization()` - before a rate limiter that partitions by user - and the host registers
 its authentication scheme itself (`AddAuthentication().AddJwtBearer(...)`, Microsoft.Identity.Web). A host that adds
-the two itself turns them off: `app.UsePetStoreApi(o => { o.UseAuthentication = false; o.UseAuthorization = false; })`,
+the two itself turns them off: `app.UsePetStoreApiMiddleware(o => { o.UseAuthentication = false; o.UseAuthorization = false; })`,
 and also `o.UseGlobalErrorHandler = false; o.UseStatusCodePages = false;` when it has its own error handler and
 status code pages (see [Host wiring](Working-with-Error-Responses#host-wiring-addproblemdetails--usestatuscodepages)).
 
@@ -568,10 +568,10 @@ When using the `Atc.Rest.MinimalApi` package (the default), the generated extens
 
 ```csharp
 // Program.cs - minimal setup
-builder.Services.AddPetStoreApi();   // AddProblemDetails()
+builder.Services.AddPetStoreApiServices();   // AddProblemDetails()
 var app = builder.Build();
-app.UsePetStoreApi();                // UseGlobalErrorHandler() + UseStatusCodePages() + auth
-app.MapPetStoreApi();          // every endpoint
+app.UsePetStoreApiMiddleware();  // UseGlobalErrorHandler() + UseStatusCodePages() + auth
+app.MapPetStoreApiEndpoints();   // every endpoint
 app.Run();
 ```
 

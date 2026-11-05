@@ -201,10 +201,10 @@ The items are read by the item model's element name, so `<pets><pet>…</pet></p
 
 ### Host wiring
 
-When the specification has XML, `Add{Project}Api()` registers the generated `XmlProblemDetailsWriter` ahead of the JSON
+When the specification has XML, `Add{Project}ApiServices()` registers the generated `XmlProblemDetailsWriter` ahead of the JSON
 writer (see [errors](#-errors-problemxml-and-xml-error-models)), as part of its ProblemDetails wiring - on by
 default, off with `options.UseProblemDetails = false`. Nothing else is needed. It is registered once, however often
-`Add{Project}Api()` runs; a host that registered it itself as an (unkeyed) `IProblemDetailsWriter` keeps its own
+`Add{Project}ApiServices()` runs; a host that registered it itself as an (unkeyed) `IProblemDetailsWriter` keeps its own
 registration, and keyed registrations in the host's service collection are skipped:
 
 ```csharp

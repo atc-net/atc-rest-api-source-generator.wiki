@@ -127,7 +127,7 @@ builder.Services.AddApiValidatorsFromDomain();
 - Name validators with the `Validator` suffix by convention (e.g., `CreatePetParametersValidator`)
 - Validators are registered as **singletons** — inject singletons only; for a scoped service (a `DbContext`) create a scope per call, as in [Registration and lifetime](Working-with-Validations#-registration-and-lifetime)
 - A rule that needs the route as well as the body: validate the generated parameters record (`AbstractValidator<UpdatePetParameters>`); it runs next to the body's validator
-- The validators run before your handler when the server uses `Atc.Rest.MinimalApi`'s ValidationFilter (`AddPetStoreApi()` / `UsePetStoreApi()` with the package referenced); without it nothing calls them - see [[Working with Validations]]
+- The validators run before your handler when the server uses `Atc.Rest.MinimalApi`'s ValidationFilter (`AddPetStoreApiServices()` / `UsePetStoreApiMiddleware()` with the package referenced); without it nothing calls them - see [[Working with Validations]]
 
 ---
 

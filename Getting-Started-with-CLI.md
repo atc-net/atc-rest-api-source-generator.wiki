@@ -180,14 +180,14 @@ petstore-api/
 The host's `Program.cs` is wired with the three generated calls - services, middleware, endpoints:
 
 ```csharp
-builder.Services.AddPetStoreApi();            // 1. services: ProblemDetails, JSON options, the spec's policies
+builder.Services.AddPetStoreApiServices();    // 1. services: ProblemDetails, JSON options, the spec's policies
 builder.Services.AddApiHandlersFromDomain();  //    your handlers (Domain project)
 
 var app = builder.Build();
 
-app.UsePetStoreApi();                         // 2. middleware: error handling, status code pages, auth, ...
+app.UsePetStoreApiMiddleware();                         // 2. middleware: error handling, status code pages, auth, ...
 // app.MapOpenApi() and the API browser (Development only)
-app.MapPetStoreApi();                         // 3. endpoints
+app.MapPetStoreApiEndpoints();                         // 3. endpoints
 ```
 
 > 💡 The specification is kept in one place; the projects include it with a relative path. A specification that is
@@ -226,7 +226,7 @@ dotnet build
 The source generator runs during the build:
 
 - **In the Contracts project, in memory**: the `Pet` record, `ListPetsParameters`, `ListPetsResult`, the handler
-  interfaces (`IListPetsHandler`, ...), the endpoints and the `AddPetStoreApi()` / `UsePetStoreApi()` / `MapPetStoreApi()`
+  interfaces (`IListPetsHandler`, ...), the endpoints and the `AddPetStoreApiServices()` / `UsePetStoreApiMiddleware()` / `MapPetStoreApiEndpoints()`
   extensions. To look at them, add `<EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>` to the csproj: they are written
   under `obj/Debug/net10.0/generated/Atc.Rest.Api.SourceGenerator/`.
 - **In the Domain project, on disk, once**: a stub per handler and a `GlobalUsings.cs`. Your code is never overwritten;

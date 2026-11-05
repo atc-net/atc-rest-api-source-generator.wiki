@@ -613,7 +613,7 @@ appears under *Last Name* after the half-second lookup, while the button shows i
 var builder = WebApplication.CreateBuilder(args);
 
 // ✅ The API: JSON options, ProblemDetails, the policies (generated, named after the specification)
-builder.Services.AddShowcaseApi();
+builder.Services.AddShowcaseApiServices();
 
 // ✅ Handlers and validators from the Domain project (both generated)
 builder.Services.AddApiHandlersFromDomain();
@@ -625,12 +625,12 @@ builder.Services.AddSingleton<UserInMemoryRepository>();
 var app = builder.Build();
 
 // ✅ The error handler and the middleware the endpoints need, then the endpoints with the ValidationFilter
-app.UseShowcaseApi();
-app.MapShowcaseApi();
+app.UseShowcaseApiMiddleware();
+app.MapShowcaseApiEndpoints();
 app.Run();
 ```
 
-`Add{Project}Api()` / `Use{Project}Api()` wire what validation answers rely on: the ProblemDetails a validation error
+`Add{Project}ApiServices()` / `Use{Project}ApiMiddleware()` wire what validation answers rely on: the ProblemDetails a validation error
 is written as, the enum converter and the error handler. `MapEndpoints()` alone maps the endpoints without them - see
 [[Working with Error Responses]] for the full list.
 

@@ -23,7 +23,7 @@ atc-rest-api-gen generate client-typescript -s api.yaml -o ./src/api
 >
 > ```csharp
 > builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.WithOrigins("http://localhost:5173").AllowAnyHeader().AllowAnyMethod()));
-> app.Use{Api}Api(o => o.AfterErrorHandling = pipeline => pipeline.UseCors());   // CORS before authentication
+> app.Use{Api}ApiMiddleware(o => o.AfterErrorHandling = pipeline => pipeline.UseCors());   // CORS before authentication
 > ```
 >
 > The walkthrough from an empty folder: [[Getting Started with Basic]], step 9.

@@ -178,7 +178,7 @@ ASP.NET Core's JWT bearer handler remaps well-known JWT claim types by default (
 >
 > Behind a reverse proxy, `ip` partitioning also needs forwarded headers honored (`app.UseForwardedHeaders()`) — otherwise `RemoteIpAddress` is always the proxy's address and every caller looks like the same client.
 
-> With `user` partitioning the generated `Use{Project}Api()` runs `UseAuthentication()` **before** `UseRateLimiter()` (the limiter reads `HttpContext.User`); otherwise the limiter stays in front of authentication, where a rejected request costs no token validation. The security and rate-limit matrix in the test suite proves both orders - a second user has its own budget, and a `429` reaches every generated client as `IsTooManyRequests` / `tooManyRequests` with its `Retry-After`.
+> With `user` partitioning the generated `Use{Project}ApiMiddleware()` runs `UseAuthentication()` **before** `UseRateLimiter()` (the limiter reads `HttpContext.User`); otherwise the limiter stays in front of authentication, where a rejected request costs no token validation. The security and rate-limit matrix in the test suite proves both orders - a second user has its own budget, and a `429` reaches every generated client as `IsTooManyRequests` / `tooManyRequests` with its `Retry-After`.
 
 ### 🔗 One policy name = one limiter
 
@@ -449,31 +449,31 @@ private sealed class ApiRateLimitingMarker
 
 ### 📝 Program.cs Usage
 
-The generated `Add{Project}Api()` calls `AddApiRateLimiting()` (switch: `UseRateLimiting`) and `Use{Project}Api()`
+The generated `Add{Project}ApiServices()` calls `AddApiRateLimiting()` (switch: `UseRateLimiting`) and `Use{Project}ApiMiddleware()`
 adds `UseRateLimiter()` (switch: `UseRateLimiter`), so a host that uses them writes nothing for rate limiting:
 
 ```csharp
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddPetStoreApi();  // ✅ Registers the rate limiter policies (AddApiRateLimiting)
+builder.Services.AddPetStoreApiServices();  // ✅ Registers the rate limiter policies (AddApiRateLimiting)
 builder.Services.AddApiHandlersFromDomain();
 
 var app = builder.Build();
 
-app.UsePetStoreApi();        // ✅ Adds the rate limiting middleware (UseRateLimiter)
-app.MapPetStoreApi();  // ✅ Maps the endpoints
+app.UsePetStoreApiMiddleware();  // ✅ Adds the rate limiting middleware (UseRateLimiter)
+app.MapPetStoreApiEndpoints();   // ✅ Maps the endpoints
 app.Run();
 ```
 
-To customize the options, call `AddApiRateLimiting(configure)` as well, before or after `Add{Project}Api()`. The
+To customize the options, call `AddApiRateLimiting(configure)` as well, before or after `Add{Project}ApiServices()`. The
 policies are still registered once; the second call only applies its `configure`:
 
 ```csharp
-builder.Services.AddPetStoreApi();
+builder.Services.AddPetStoreApiServices();
 builder.Services.AddApiRateLimiting(options => options.RejectionStatusCode = StatusCodes.Status503ServiceUnavailable);
 ```
 
-A host that wires the pipeline itself (`Map{Project}Api(requireUse: false)` or `MapEndpoints()` without `Use{Project}Api()`)
+A host that wires the pipeline itself (`Map{Project}ApiEndpoints(requireUse: false)` or `MapEndpoints()` without `Use{Project}ApiMiddleware()`)
 calls both:
 
 ```csharp
@@ -491,7 +491,7 @@ app.Run();
 
 ## 🎛️ Customizing the options (`configure` callback)
 
-`AddApiRateLimiting` accepts an optional `Action<RateLimiterOptions>? configure` parameter. It is invoked **last**, inside the same `AddRateLimiter(options => { ... })` lambda the generator builds — after `RejectionStatusCode`, the generated `OnRejected` (if any), and every policy limiter have already been registered — so it can add to, remove from, or override anything the generator set up. When the generated `Add{Project}Api()` has already called `AddApiRateLimiting()`, a host's own `AddApiRateLimiting(configure)` registers no policy again; its `configure` is added through `services.Configure<RateLimiterOptions>` and still runs after the generated setup, so it works the same before or after `Add{Project}Api()`.
+`AddApiRateLimiting` accepts an optional `Action<RateLimiterOptions>? configure` parameter. It is invoked **last**, inside the same `AddRateLimiter(options => { ... })` lambda the generator builds — after `RejectionStatusCode`, the generated `OnRejected` (if any), and every policy limiter have already been registered — so it can add to, remove from, or override anything the generator set up. When the generated `Add{Project}ApiServices()` has already called `AddApiRateLimiting()`, a host's own `AddApiRateLimiting(configure)` registers no policy again; its `configure` is added through `services.Configure<RateLimiterOptions>` and still runs after the generated setup, so it works the same before or after `Add{Project}ApiServices()`.
 
 ```csharp
 public static IServiceCollection AddApiRateLimiting(

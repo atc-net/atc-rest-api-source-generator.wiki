@@ -35,9 +35,9 @@ to the generated types. This page lists those places, and what cannot be changed
 | Business logic | Implement the handler interfaces (`I{Operation}Handler`); register them with the generated `AddApiHandlersFrom{Project}()` |
 | Extra validation | FluentValidation validators in the Domain project; registered by the generated `AddApiValidatorsFrom{Project}()` - [[Working with Validations]] |
 | JSON settings | `builder.Services.ConfigureHttpJsonOptions(...)` before the first request (the generated code uses the host's options) |
-| Your own middleware (CORS, HSTS, ...) | `app.Use{Api}Api(o => o.AfterErrorHandling = pipeline => pipeline.UseCors())` - inside the error handling, before authentication |
-| Your own middleware order | turn off what you add yourself (`app.Use{Api}Api(o => o.UseGlobalErrorHandler = false)`, ...), or skip `Use{Api}Api()` and call only `Map{Api}Api(requireUse: false)` - [Host wiring](Working-with-Error-Responses#host-wiring-addproblemdetails--usestatuscodepages) |
-| ProblemDetails or status code pages off | `Add{Api}Api(o => o.UseProblemDetails = false)`, `Use{Api}Api(o => o.UseStatusCodePages = false)` |
+| Your own middleware (CORS, HSTS, ...) | `app.Use{Api}ApiMiddleware(o => o.AfterErrorHandling = pipeline => pipeline.UseCors())` - inside the error handling, before authentication |
+| Your own middleware order | turn off what you add yourself (`app.Use{Api}ApiMiddleware(o => o.UseGlobalErrorHandler = false)`, ...), or skip `Use{Api}ApiMiddleware()` and call only `Map{Api}ApiEndpoints(requireUse: false)` - [Host wiring](Working-with-Error-Responses#host-wiring-addproblemdetails--usestatuscodepages) |
+| ProblemDetails or status code pages off | `Add{Api}ApiServices(o => o.UseProblemDetails = false)`, `Use{Api}ApiMiddleware(o => o.UseStatusCodePages = false)` |
 | C# client: base address, handlers, resilience | the `Action<HttpClient>` of `Add{Api}Client(...)` and the returned `IHttpClientBuilder` (`.AddHttpMessageHandler<T>()`, ...) - [[Working with CSharp Client]] |
 | TypeScript client: auth, headers, transport | `ApiService` options (`getAccessToken`, `defaultHeaders`), interceptors, your own transport - [[Working with TypeScript Client]] |
 

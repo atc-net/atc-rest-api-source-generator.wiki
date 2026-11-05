@@ -37,7 +37,8 @@
 | Error factories | `NotFound("text")` | the declared model, or a ProblemDetails when none is declared ([source breaks](#source-breaks)) |
 | Optional model properties | non-nullable with a default | nullable (`?`) - [C# models](#-c-models-server-and-client) |
 | `format: date` | `DateTimeOffset` | `DateOnly` |
-| Host wiring | `Use{Project}Api(configure)` + `Map{Project}Api()` | `Use{Project}Api(o => o.ConfigureErrorHandling = configure)` + `Map{Project}Api()`; `Map{Project}Api()` without `Use{Project}Api()` throws at startup - [host wiring](#host-wiring-new-on-by-default) |
+| Host wiring | `Use{Project}Api(configure)` + `Map{Project}Api()` | `Use{Project}ApiMiddleware(o => o.ConfigureErrorHandling = configure)` + `Map{Project}ApiEndpoints()`; `Map{Project}ApiEndpoints()` without `Use{Project}ApiMiddleware()` throws at startup - [host wiring](#host-wiring-new-on-by-default) |
+| Host method names (3.3) | `Add{Project}Api()` / `Use{Project}Api()` / `Map{Project}Api()` (also 3.0 - 3.2) | `Add{Project}ApiServices()` / `Use{Project}ApiMiddleware()` / `Map{Project}ApiEndpoints()`, same arguments - [host wiring](#host-wiring-new-on-by-default) |
 | Client enums | C# `enum` | extensible enum struct - [[Working with Extensible Enums]] |
 | File downloads in clients | `byte[]` / `BinaryEndpointResponse` | `DownloadedFile` - [files and XML](#-files-and-xml) |
 | TypeScript results | v2 arms | new arms (`clientError`, ...) - [TypeScript client](#-typescript-client) |
@@ -225,7 +226,7 @@ Additive changes, source compatible:
 - **A multi-part specification is validated.** v2 validated a single file only: a specification split into `{Base}_{Part}.yaml` files went from merge straight to generation, whatever `validateSpecificationStrategy` said. The merged document is now validated like a single file, so a multi-part project can report `ATC_API_*` diagnostics it never saw before (and an error stops generation). Fix the specification, or lower the strategy. The merge also tells what it used to do in silence: a part that declares another OpenAPI version than the base is read by its own version (`ATC_API_MPT012`), a part that contributes nothing - a `paths` that is no map, an empty file - is `ATC_API_MPT013`, and a second base specification in the project (a file that is no part of the first, `Legacy.yaml` next to `Api.yaml`) is an error, `ATC_API_GEN021`, naming both - v2 generated from whichever it saw first. The endpoint-injection generator (`[EndpointRegistration]`) reads the base merged with its parts, as the server generator does; v2 read the base file alone, so no endpoint declared in a part was injected.
 - **A value of another kind where an object belongs is an error, whatever the strategy.** A media type, response, path item or schema written as a string (`application/json: text`) was read by v2 as nothing there, and a generator could crash on it (`ATC_API_GEN001`/`003`/`005`). v3 reports each as `ATC_API_VAL001` naming the place, also under `validateSpecificationStrategy: None`, and nothing is generated. A document the parser throws on (an unknown `openapi` version, an empty `$ref`) now says why next to the parse error.
 - **A schema that contains itself is an error, whatever the strategy.** A component schema that inherits itself (`allOf`), aliases itself (a bare `$ref`) or lists itself (the `items` of an array alias) took the v2 build process down with a stack overflow that nothing could report. v3 reports it as `ATC_API_SCH023` naming the cycle (`A -> B -> A`), also under `validateSpecificationStrategy: None`, and nothing is generated. A schema that refers to itself from a property (a tree) is unchanged.
-- **What the generated code would name and not find is an error, whatever the strategy.** v2 checked a `$ref` in a few places only and generated from the rest, so a reference to a schema that is not there inside an `allOf`, an array's `items`, `additionalProperties`, a header, a streaming `itemSchema`, or a reference to a missing parameter, response or request body came out as C# naming a type that does not exist. v3 reports every dangling reference as `ATC_API_SCH013` naming the place, also under `validateSpecificationStrategy: None`. A reference v3 cannot follow - to another file or a URL, a pointer into a component, a 3.1 `$dynamicRef` - is `ATC_API_SCH027` (v2 named only its last segment as missing, or typed a `$dynamicRef` after its anchor), and the reader's own warnings are now reported as `ATC_API_VAL003`. Likewise a parameter with neither `schema` nor `content` (v2 gave the clients an `object`) is `ATC_API_OPR033`, a component schema typed only `null` (nothing was generated for it) is `ATC_API_SCH024`, and two operationIds that differ by case only (`getUser` and `GETUSER`: one generated file) are `ATC_API_OPR032`. A specification with no operations gets a warning, `ATC_API_PTH002`, and no unified `Add…Api()`/`Use…Api()`/`Map…Api()` extensions (they named namespaces that did not exist).
+- **What the generated code would name and not find is an error, whatever the strategy.** v2 checked a `$ref` in a few places only and generated from the rest, so a reference to a schema that is not there inside an `allOf`, an array's `items`, `additionalProperties`, a header, a streaming `itemSchema`, or a reference to a missing parameter, response or request body came out as C# naming a type that does not exist. v3 reports every dangling reference as `ATC_API_SCH013` naming the place, also under `validateSpecificationStrategy: None`. A reference v3 cannot follow - to another file or a URL, a pointer into a component, a 3.1 `$dynamicRef` - is `ATC_API_SCH027` (v2 named only its last segment as missing, or typed a `$dynamicRef` after its anchor), and the reader's own warnings are now reported as `ATC_API_VAL003`. Likewise a parameter with neither `schema` nor `content` (v2 gave the clients an `object`) is `ATC_API_OPR033`, a component schema typed only `null` (nothing was generated for it) is `ATC_API_SCH024`, and two operationIds that differ by case only (`getUser` and `GETUSER`: one generated file) are `ATC_API_OPR032`. A specification with no operations gets a warning, `ATC_API_PTH002`, and no unified `Add…ApiServices()`/`Use…ApiMiddleware()`/`Map…ApiEndpoints()` extensions (they named namespaces that did not exist).
 - **A marker file the generator cannot read stops generation.** v2 warned (`ATC_API_GEN013`) and generated from the defaults - `generate: true`, the project's namespace, every mode on `Auto` - so a typo in a value (`"generate": "yes"`, `"namespace": 5`, `"overlays": "x"`) or a stray comma built a different project without a word in the build output beyond a warning. v3 makes it an error that names the setting and the kind expected, and generates nothing until it is fixed. Two marker files of one kind in a project, which v2 resolved by taking the first one it saw, are `ATC_API_GEN020`.
 - **A `const` without a `type` is a string.** JSON Schema 2020-12 needs no `type` next to `const`, and v2 generated such a property as `object`, which no client could pass the value to. v3 generates `string` (the reader keeps a const as text) for a model property, a parameter and a type name; `ATC_API_SCH016` still notes the const. A `const` with a `type` is unchanged.
 - **The `ATCAPI_FEAT001-004` informations are gone.** v2 reported `readOnly`/`writeOnly`, callbacks and several `servers` as unsupported long after they were, and `links` under an id outside the `ATC_API_` family. v3 reports response `links` - the one feature nothing is generated from - as `ATC_API_OPR035` naming the operations, and nothing for the other three. *Action:* remove a `dotnet_diagnostic.ATCAPI_FEAT00x.severity` line from `.editorconfig`. To change `ATC_API_OPR035`, use the marker's `ruleSeverities` (`"ATC_API_OPR035": "none"`) or `x-atc-suppress` - an `.editorconfig` section never reaches a rule about the specification, which is no C# file (see [Suppressing Rules](Analyzer-Rules#-suppressing-rules)).
@@ -280,14 +281,14 @@ Additive changes, source compatible:
   `SeeOther`, 302 `Found`, 301 `MovedPermanently`, 300 `MultipleChoices` - for factories and the C# client's
   `Is…` accessors.
 - **A string enum is a string on the wire, in every host.** A server enum whose values are written like their members
-  (`enum: [Pending, Running]`) carries `[JsonConverter(typeof(JsonStringEnumConverter))]` now, like an enum with
-  values such as `in-progress` already did. In a host that registers no `JsonStringEnumConverter` (the scaffolded
-  hosts and several samples did not), v2 wrote such a value as the member's **number** (`"state": 1`) - against the
-  specification, and wrong for the TypeScript client. A converter the host registers (`ConfigureHttpJsonOptions`)
-  still decides, so hosts that already wrote strings write the same. Clients that read the number must read the value.
+  (`enum: [Pending, Running]`) now carries a `[JsonConverter]` - the generated `EnumWireConverterFactory`, like every
+  string enum. In a host that registers no `JsonStringEnumConverter` (the scaffolded hosts and several samples did
+  not), v2 wrote such a value as the member's **number** (`"state": 1`) - against the specification, and wrong for
+  the TypeScript client. Hosts that already wrote strings write the same values; a converter the host registers no
+  longer decides (next point). Clients that read the number must read the value.
 - **An enum is on the wire as the specification writes it, whatever enum converter the host registers.** An integer
   enum (`type: integer, enum: [1, 2, 3]`) carries `[JsonConverter(typeof(JsonNumberEnumConverter<Level>))]`, and the
-  generated `EnumWireConverterFactory` goes first in the server's JSON options (`Add…Api()`), the typed client's and
+  generated `EnumWireConverterFactory` goes first in the server's JSON options (`Add…ApiServices()`), the typed client's and
   the EndpointPerOperation client's serializer: v2 wrote `"level": "Medium"` where the specification says `2` in every
   host with a `JsonStringEnumConverter` (the samples register one) and in both C# clients, which registered one
   themselves. A string enum is read from its values only - `{"state": 42}` is a 400 (v2: a member that does not
@@ -295,7 +296,9 @@ Additive changes, source compatible:
   as `"Active2"`). A value listed twice is one member, with `ATC_API_SCH026`. Both C# clients write an integer enum in
   a path, a query string or a header as its number (`?level=3`, v2: `?level=High`). *Action:* a host that relied on
   its `JsonStringEnumConverter` to write integer enums as names, or a naming policy on it to rewrite string enum
-  values, gets the specification's values now.
+  values, gets the specification's values now. The host keeps its `JsonStringEnumConverter` for its own enums: the
+  factory serves only the enums of the specification. Why both are needed, and where the converter runs in a
+  request: [The enum wire converter, step by step](Working-with-Enums#the-enum-wire-converter-step-by-step).
 - **A string enum whose values differ from its member names by more than casing: v2 and v3 do not understand each
   other.** Most specifications write their values in lowercase or camelCase (`enum: [rtsp, http]`,
   `[topLeft, bottomRight]`, `[in-progress, done]`). v2 wrote such a value in a JSON body as the C# member name (`Rtsp`,
@@ -336,7 +339,7 @@ Additive changes, source compatible:
   `ConfigureHttpJsonOptions`. The wire is the same, and ASP.NET Core's JSON result still writes the body. The host's
   `JsonSerializerOptions` become read-only at the first generated (de)serialization, as `System.Text.Json` makes any
   options it has used; a change after that throws `InvalidOperationException`. Configure them at startup
-  (`ConfigureHttpJsonOptions`, `Add{Project}Api(json => …)`), before the first request. *Action:* nothing, unless the
+  (`ConfigureHttpJsonOptions`, `Add{Project}ApiServices(json => …)`), before the first request. *Action:* nothing, unless the
   host changed its JSON options after startup.
 - **A 400 declared as a string is a warning, `ATC_API_SRV002`,** on an operation that takes input while the
   ValidationFilter is on: an invalid request is answered with a `ValidationProblemDetails` (`application/problem+json`),
@@ -384,14 +387,19 @@ Additive changes, source compatible:
 
 ### Host wiring (new, on by default)
 
-The generated `Add{Project}Api()` (services), `Use{Project}Api()` (middleware) and `Map{Project}Api()`
+> ℹ️ **3.3 renamed the three methods** after what they do: `Add{Project}ApiServices()`, `Use{Project}ApiMiddleware()`
+> and `Map{Project}ApiEndpoints()`. The 3.0 - 3.2 names `Add{Project}Api()`, `Use{Project}Api()` and `Map{Project}Api()`
+> are no longer generated. *Action:* rename the three calls in `Program.cs`; the arguments are the same
+> (`requireUse: false` included). This guide uses the new names.
+
+The generated `Add{Project}ApiServices()` (services), `Use{Project}ApiMiddleware()` (middleware) and `Map{Project}ApiEndpoints()`
 (endpoints) are in the `{root}.Generated.Extensions` namespace (`using Contoso.Api.Generated.Extensions;` in
 `Program.cs`). They now call `services.AddProblemDetails()` and `app.UseStatusCodePages()`, so empty-bodied errors and
 framework errors get a ProblemDetails too. Both can be turned off:
 
 ```csharp
-builder.Services.AddContosoApi(options => options.UseProblemDetails = false);
-app.UseContosoApi(options => options.UseStatusCodePages = false);
+builder.Services.AddContosoApiServices(options => options.UseProblemDetails = false);
+app.UseContosoApiMiddleware(options => options.UseStatusCodePages = false);
 ```
 
 A host that already calls `AddProblemDetails()` / `UseStatusCodePages()` itself (as the 2.x FAQ recommended) keeps
@@ -401,15 +409,15 @@ response that already has a body. You can remove your own calls - keep them only
 
 A host that calls `UseStatusCodePages()` but **not** `AddProblemDetails()` changes on the wire: its status code
 pages wrote a `text/plain` body (`Status Code: 404; Not Found`), and with the ProblemDetails service that
-`Add{Project}Api()` registers they write `application/problem+json`. That is the point of the change, but it is a
+`Add{Project}ApiServices()` registers they write `application/problem+json`. That is the point of the change, but it is a
 change its consumers see - tell them with the other error-body changes.
 
 **Without Atc.Rest.MinimalApi too.** v2 generated its `Add{Project}Api()` / `Map{Project}Api()` only for a project
 that references the package; a server on the generator alone had `MapEndpoints()` and wired the rest by hand. v3
 generates the host methods for both, so the host wiring does not depend on a second package: without it
-`Use{Project}Api()` adds `UseExceptionHandler()` where the package's error handler would stand. If your `Program.cs` is
-`AddApiHandlersFrom{HandlerProject}()` + `MapEndpoints()`, replace `MapEndpoints()` with `Use{Project}Api()` +
-`Map{Project}Api()` and add `Add{Project}Api()` **next to** the handler registration - it registers no
+`Use{Project}ApiMiddleware()` adds `UseExceptionHandler()` where the package's error handler would stand. If your `Program.cs` is
+`AddApiHandlersFrom{HandlerProject}()` + `MapEndpoints()`, replace `MapEndpoints()` with `Use{Project}ApiMiddleware()` +
+`Map{Project}ApiEndpoints()` and add `Add{Project}ApiServices()` **next to** the handler registration - it registers no
 handler, so the handler project's `AddApiHandlersFrom{HandlerProject}()` stays (and
 `AddApiValidatorsFrom{HandlerProject}()` where that project has validators). The table in
 [[Working with Error Responses]] lists what `MapEndpoints()` alone leaves out
@@ -419,11 +427,11 @@ XML problem writer).
 ```csharp
 using Contoso.Api.Generated.Extensions;
 
-builder.Services.AddContosoApi();               // the services the specification needs
-builder.Services.AddApiHandlersFromDomain();    // the handlers, from Contoso.Api.Domain
+builder.Services.AddContosoApiServices();     // the services the specification needs
+builder.Services.AddApiHandlersFromDomain();  // the handlers, from Contoso.Api.Domain
 // ...
-app.UseContosoApi();                            // new: the middleware the specification needs
-app.MapContosoApi();                            // was: app.MapEndpoints();
+app.UseContosoApiMiddleware();  // new: the middleware the specification needs
+app.MapContosoApiEndpoints();   // was: app.MapEndpoints();
 ```
 
 The handler registration is named after the last part of the handler project's assembly name:
@@ -431,35 +439,35 @@ The handler registration is named after the last part of the handler project's a
 
 **`Use{Project}Api()` means more now.** v2 generated (with Atc.Rest.MinimalApi)
 `Use{Project}Api(Action<GlobalErrorHandlingOptions>)`, which added the global error handler and nothing else, and
-`Map{Project}Api()`. v3's `Use{Project}Api(Action<ApiMiddlewareOptions>)` adds the whole pipeline the specification
+`Map{Project}ApiEndpoints()`. v3's `Use{Project}ApiMiddleware(Action<ApiMiddlewareOptions>)` adds the whole pipeline the specification
 needs - the error handler first, with the `UseGlobalErrorHandler` switch and `ConfigureErrorHandling` for its
-options - and `Map{Project}Api()` maps the endpoints and adds no middleware. `Map{Project}Api()` checks that
-`Use{Project}Api()` ran first and throws an `InvalidOperationException` at startup when it did not; a host that adds
-the middleware itself calls `Map{Project}Api(requireUse: false)`. *Action:* replace
-`app.Use{Project}Api(configure); app.Map{Project}Api();` with
-`app.Use{Project}Api(o => o.ConfigureErrorHandling = configure); app.Map{Project}Api();`, and add
-`app.Use{Project}Api();` before a `Map{Project}Api()` that had none.
+options - and `Map{Project}ApiEndpoints()` maps the endpoints and adds no middleware. `Map{Project}ApiEndpoints()` checks that
+`Use{Project}ApiMiddleware()` ran first and throws an `InvalidOperationException` at startup when it did not; a host that adds
+the middleware itself calls `Map{Project}ApiEndpoints(requireUse: false)`. *Action:* replace
+`app.Use{Project}ApiMiddleware(configure); app.Map{Project}ApiEndpoints();` with
+`app.Use{Project}ApiMiddleware(o => o.ConfigureErrorHandling = configure); app.Map{Project}ApiEndpoints();`, and add
+`app.Use{Project}ApiMiddleware();` before a `Map{Project}ApiEndpoints()` that had none.
 A v2 `app.Use{Project}Api()` without arguments still compiles where the v3 name is the same
 ([`{Project}` is the API's name](#host-wiring-new-on-by-default)), but now adds status code pages, authentication and
 authorization, the rate limiter and the output cache too: a host that adds those itself gets them twice - turn off
 the switches of what it adds, or follow [a host that orders its own pipeline](#host-wiring-new-on-by-default) below.
 A host that keeps `MapEndpoints()` calls `app.UseGlobalErrorHandler(configure)` directly, as before.
 
-**The middleware order.** `Use{Project}Api()` adds, in this order: the error handler (Atc.Rest.MinimalApi's
+**The middleware order.** `Use{Project}ApiMiddleware()` adds, in this order: the error handler (Atc.Rest.MinimalApi's
 `UseGlobalErrorHandler()`, or the framework's `UseExceptionHandler()` without the package), status code pages, the
 host's own middleware from `AfterErrorHandling` (CORS, HSTS, HTTPS redirection, ...), authentication and
 authorization (the rate limiter before them, or after them when a policy partitions by user), and the output cache.
-`Map{Project}Api()` adds no middleware. The error handler is first, so an exception from authentication (a
+`Map{Project}ApiEndpoints()` adds no middleware. The error handler is first, so an exception from authentication (a
 token authority that cannot be reached), from the host's own middleware or from the rate limiter is a ProblemDetails
 too.
 
-**A host that orders its own pipeline - the usual case for a migrated host.** `Use{Project}Api()` adds its middleware
+**A host that orders its own pipeline - the usual case for a migrated host.** `Use{Project}ApiMiddleware()` adds its middleware
 where it is called. Most hosts that come from 2.x already have the error handler outermost, status code pages,
 authentication and authorization in an order of their own - often with authentication only outside Development - so
-start a migration here; `app.UseContosoApi(); app.MapContosoApi();` with no switches is the default for a new
+start a migration here; `app.UseContosoApiMiddleware(); app.MapContosoApiEndpoints();` with no switches is the default for a new
 host. Such a host has two ways:
 
-- **Keep its own middleware** and call `Use{Project}Api()` after its `UseAuthorization()`, with what it adds itself
+- **Keep its own middleware** and call `Use{Project}ApiMiddleware()` after its `UseAuthorization()`, with what it adds itself
   turned off. The generator then adds only what the specification knows - the rate limiter (`x-ratelimit-*`) and the
   output cache (it stands aside when the host added `UseOutputCache()` itself) - at that spot. Set the switches your
   specification has: `UseGlobalErrorHandler` exists with Atc.Rest.MinimalApi (`UseExceptionHandler` without it),
@@ -472,46 +480,46 @@ host. Such a host has two ways:
   app.UseAuthentication();
   app.UseAuthorization();
 
-  app.UseContosoApi(options =>
+  app.UseContosoApiMiddleware(options =>
   {
       options.UseGlobalErrorHandler = false;
       options.UseStatusCodePages = false;
       options.UseAuthentication = false;
       options.UseAuthorization = false;
   });
-  app.MapContosoApi();
+  app.MapContosoApiEndpoints();
   ```
 
-- **Or not call `Use{Project}Api()` at all** and add every middleware itself - `UseRateLimiter()` and
+- **Or not call `Use{Project}ApiMiddleware()` at all** and add every middleware itself - `UseRateLimiter()` and
   `UseOutputCache()` too when the specification declares rate limits or output caching - then
-  `Map{Project}Api(requireUse: false)`.
+  `Map{Project}ApiEndpoints(requireUse: false)`.
 
 A host whose only reason to order the pipeline was CORS, HSTS or HTTPS redirection needs neither: it puts them in with
-`app.UseContosoApi(o => o.AfterErrorHandling = pipeline => pipeline.UseCors())`, inside the error handling and before
+`app.UseContosoApiMiddleware(o => o.AfterErrorHandling = pipeline => pipeline.UseCors())`, inside the error handling and before
 authentication.
 
 **When to keep your own.** A host that adds authentication only in some environments (outside Development, say) must
-turn off `UseAuthentication` / `UseAuthorization` (or skip `Use{Project}Api()`) - otherwise `Use{Project}Api()` adds
+turn off `UseAuthentication` / `UseAuthorization` (or skip `Use{Project}ApiMiddleware()`) - otherwise `Use{Project}ApiMiddleware()` adds
 authentication in every environment, where it is called. The host's own `UseExceptionHandler()` /
 `UseGlobalErrorHandler()`, `UseStatusCodePages()`, `UseAuthentication()` and `UseAuthorization()` then stay in
-`Program.cs`; remove none of them. `Use{Project}Api()` still adds `UseRateLimiter()` for a specification with
+`Program.cs`; remove none of them. `Use{Project}ApiMiddleware()` still adds `UseRateLimiter()` for a specification with
 `x-ratelimit-*` (unless `UseRateLimiter = false`), so a host's own `UseRateLimiter()` is then redundant - and harmless: a
 second rate limiter middleware does not take a second permit. A host's own call to `AddApiRateLimiting()` is
-redundant too: `Add{Project}Api()` registers the policies already (`UseRateLimiting`). It is harmless -
+redundant too: `Add{Project}ApiServices()` registers the policies already (`UseRateLimiting`). It is harmless -
 `AddApiRateLimiting()` registers the policies once, however often it is called, and a repeat call only applies its
 own `configure`, so `builder.Services.AddApiRateLimiting(o => o.RejectionStatusCode = 503)` next to
-`Add{Project}Api()` still takes effect, in either order. Removing the call is still the clean option. Each middleware
+`Add{Project}ApiServices()` still takes effect, in either order. Removing the call is still the clean option. Each middleware
 has a switch of its own (`UseGlobalErrorHandler`, `UseStatusCodePages`, `UseAuthentication`, ...).
 A feature switch exists only when the specification declares the feature: `UseRateLimiter` / `UseRateLimiting` with
 `x-ratelimit-*`, `UseAuthentication` / `UseAuthorization` / `UseSecurity` when the specification secures an operation,
 `UseVersioning` with a `versioningStrategy`, `UseOutputCache` / `UseOutputCaching` with `x-cache-type: output`.
 
-Or keep `MapEndpoints()` (or `Map{Project}Api(requireUse: false)`) and take only `Add{Project}Api()` for the services - then the
+Or keep `MapEndpoints()` (or `Map{Project}ApiEndpoints(requireUse: false)`) and take only `Add{Project}ApiServices()` for the services - then the
 table in [[Working with Error Responses]] lists what the host wires itself.
 
 **Security declared with Atc's extensions alone counts.** A specification without `components.securitySchemes` whose
 access is `x-authorize-roles` / `x-authentication-required: true` is a secured API to the host wiring too: any
-operation that requires a caller counts, so `Use{Project}Api()` adds `UseAuthentication()` / `UseAuthorization()`
+operation that requires a caller counts, so `Use{Project}ApiMiddleware()` adds `UseAuthentication()` / `UseAuthorization()`
 (authentication before a rate limiter that partitions by user, `x-ratelimit-partition: user`, which would otherwise
 read no user and fall back to the IP address), and `ApiMiddlewareOptions.UseAuthentication` / `UseAuthorization`
 default to `true`.
@@ -524,10 +532,10 @@ marker's `apiName` to choose it.
 
 | Namespace | v2 | v3 |
 |---|---|---|
-| `Contoso.IoT.Nexus.Api.Contracts` | `AddContractsApi()` / `MapContractsApi()` | `AddNexusApi()` / `UseNexusApi()` / `MapNexusApi()` |
-| `Company.Product.Api` | `AddApi()` / `MapApi()` | `AddProductApi()` / `UseProductApi()` / `MapProductApi()` |
-| `Showcase` | `AddShowcaseApi()` | unchanged |
-| any, with `"apiName": "Fleet"` | - | `AddFleetApi()` / `UseFleetApi()` / `MapFleetApi()` |
+| `Contoso.IoT.Nexus.Api.Contracts` | `AddContractsApi()` / `MapContractsApi()` | `AddNexusApiServices()` / `UseNexusApiMiddleware()` / `MapNexusApiEndpoints()` |
+| `Company.Product.Api` | `AddApi()` / `MapApi()` | `AddProductApiServices()` / `UseProductApiMiddleware()` / `MapProductApiEndpoints()` |
+| `Showcase` | `AddShowcaseApi()` | `AddShowcaseApiServices()` / `UseShowcaseApiMiddleware()` / `MapShowcaseApiEndpoints()` |
+| any, with `"apiName": "Fleet"` | - | `AddFleetApiServices()` / `UseFleetApiMiddleware()` / `MapFleetApiEndpoints()` |
 
 The same name is used for `Add{Project}ApiVersioning()`, `Map{Project}Webhooks()` and
 `Add{Project}OpenIdConnectAuthentication()`. *Action:* rename the calls the compiler reports, or set `apiName` to the
@@ -539,7 +547,7 @@ their bodies were commented-out hints. The handlers are registered by the handle
 
 **Output caching is wired too** when the specification has `x-cache-type: output`. In v2 the policies were generated
 and attached to the endpoints, but nothing cached until the host called `AddApiOutputCaching()` and
-`UseOutputCache()` itself. v3's `Add{Project}Api()` registers the policies (`UseOutputCaching`), and `Use{Project}Api()`
+`UseOutputCache()` itself. v3's `Add{Project}ApiServices()` registers the policies (`UseOutputCaching`), and `Use{Project}ApiMiddleware()`
 adds the middleware after authentication (`UseOutputCache`), so an answer to a token- or cookie-authenticated caller is
 never cached. A host that still calls `UseOutputCache()` keeps working (the generated middleware stands aside), so remove
 the two calls at your leisure. Webhook receivers stay a call of their own, `app.Map{Project}Webhooks()`: OpenAPI
@@ -648,7 +656,7 @@ required.`). The ValidationFilter named the header the cookie is bound from (`x-
 
 - **A discriminated union whose variants declare the discriminator could not start the server.** `oneOf` + `discriminator` where `Circle` has `kind` as a property (the usual shape) got `[JsonPolymorphic]` on the base; System.Text.Json refuses a discriminator that is also a property of a derived type and threw while building the endpoints - every request was a 500. Such a base is now read and written by a generated discriminator converter; an unknown value is a `JsonException` (a `defaultMapping` keeps its fallback). Variants that do not declare the property keep the attributes.
 - **A `oneOf` without a discriminator is the variant the body fits.** The generated union converter tried each variant in order with the host's lenient options, so `{"sideLength":2}` became `Circle(Radius=0)` and a body that fit no variant became the first one with defaults. v3 reads each variant strictly - every required member present, no member the variant does not have - and takes the one that fits; a body that fits none, or more than one, is a `JsonException` (a 400 on the server, a parse error in the client). The TypeScript Zod schema of such a union passes unknown keys through on each object member, so a value is not stripped to the first variant that parses.
-- **A discriminator of the wrong kind, an unknown value or a body that is no object is a 400, never a 500**, from the generated converter (`{"kind":1}` used to throw `InvalidOperationException` out of `GetString()`). A discriminator may stand anywhere in the object: for a specification with a polymorphic (`oneOf`/`anyOf`) schema, `Add…Api()` sets `AllowOutOfOrderMetadataProperties` on the host's JSON options and the typed client sets it on its own, where System.Text.Json's own polymorphism (`[JsonPolymorphic]`, for variants that do not declare the property) used to read it first or not at all. A host that maps the endpoints itself (`MapEndpoints()` without `Add…Api()`) sets `services.ConfigureHttpJsonOptions(o => o.SerializerOptions.AllowOutOfOrderMetadataProperties = true)` on its own.
+- **A discriminator of the wrong kind, an unknown value or a body that is no object is a 400, never a 500**, from the generated converter (`{"kind":1}` used to throw `InvalidOperationException` out of `GetString()`). A discriminator may stand anywhere in the object: for a specification with a polymorphic (`oneOf`/`anyOf`) schema, `Add…ApiServices()` sets `AllowOutOfOrderMetadataProperties` on the host's JSON options and the typed client sets it on its own, where System.Text.Json's own polymorphism (`[JsonPolymorphic]`, for variants that do not declare the property) used to read it first or not at all. A host that maps the endpoints itself (`MapEndpoints()` without `Add…ApiServices()`) sets `services.ConfigureHttpJsonOptions(o => o.SerializerOptions.AllowOutOfOrderMetadataProperties = true)` on its own.
 - **A three-level `allOf` lost its base.** `Leaf: allOf [Mid, ...]` with `Mid: allOf [Base, ...]` was generated without `: Mid`, so `id` and `name` were missing from every `Leaf` on the wire. The chain is flattened, each level derives from the one above and forwards the inherited parameters in the base's constructor order.
 - **The typed client wrote PascalCase.** Its default `JsonSerializerOptions` had no naming policy, so a body went out as `{"Kind":"circle"}` - accepted by a .NET server reading case-insensitively, rejected by the discriminator converter and by any other server. The default is `camelCase` now (`[JsonPropertyName]` still names what is not camelCase).
 - **Zod refused a date-time with an offset.** `z.string().datetime()` accepts only `Z`; a .NET server writes `+00:00` for a `DateTimeOffset`. The schemas use `datetime({ offset: true })`.
@@ -667,7 +675,7 @@ the authentication, the endpoint gets `.RequireAuthorization(SecurityPolicies.Oa
 Scopes are matched one claim per scope **or** as one space-separated claim (`scope`, `scp`); v2 used
 `RequireClaim("scope", ...)`, which never matched a JWT that carries `"scope": "a b"`. Alternatives (several entries
 in `security`) get one any-of policy (`api_key|oauth2:orders:read`): a key holder gets in without the scopes, a token
-needs them. With `x-ratelimit-partition: user`, `Use{Project}Api()` now runs authentication before the rate limiter,
+needs them. With `x-ratelimit-partition: user`, `Use{Project}ApiMiddleware()` now runs authentication before the rate limiter,
 so each user has its own budget (v2 fell back to one bucket per IP).
 
 **Parameters on the wire: what the specification says.** Every generated side now sends and binds a parameter as the specification writes it - proven by the request-binding matrix, in which the generated server echoes what it bound to every generated client:
@@ -1130,7 +1138,7 @@ file, and an XML body of a component model is a model. The full picture is on [[
 | A `200` that declares a model and a file gets the model factory **and** the file factories; one `Produces<T>(200, <all media types>)` | nothing - additive |
 | A body offered as JSON **and** XML is negotiated by `Accept`: XML when the request rates an XML type above every JSON one (v2 always answered JSON). A request body offered as XML is bound from XML (the model gets a generated `BindAsync`; the record becomes `sealed partial`) | clients that send `Accept: application/xml` now get XML; a tie or no `Accept` stays JSON |
 | A **list** request body offered as XML is bound by its `Content-Type` into a generated `RequestBodyList<T>` (a `List<T>` with a `BindAsync`): the parameters record's `List<Pet> Request` becomes `RequestBodyList<Pet> Request` (v2 bound the list as JSON only) | handler code that reads the list is unchanged; code that constructs the parameters (tests) wraps the list: `new RequestBodyList<Pet>(pets)` |
-| With XML in the specification, `Add{Project}Api()` registers an `XmlProblemDetailsWriter` (with its ProblemDetails wiring, on by default): a request whose `Accept` rates `application/problem+xml` above JSON gets its problem as XML | nothing for JSON clients |
+| With XML in the specification, `Add{Project}ApiServices()` registers an `XmlProblemDetailsWriter` (with its ProblemDetails wiring, on by default): a request whose `Accept` rates `application/problem+xml` above JSON gets its problem as XML | nothing for JSON clients |
 | [ATC_API_OPR031](Analyzer-Rules) warns about a body that is not generated as declared | new warnings in the build output for such specs |
 
 ### C# clients
@@ -1174,7 +1182,7 @@ file, and an XML body of a component model is a model. The full picture is on [[
 | New setting `readEnumMemberNames` (server and client markers, default `false`): a string enum is also read by its C# member name, for a rollout next to v2 peers - see [the enum break](#behavior-changes-you-cannot-see-at-compile-time) | nothing - opt-in |
 | New setting `ruleSeverities` in every marker: the severity of a rule about the specification (`{ "ATC_API_SCH022": "suggestion" }`; `default`, `none`, `silent`, `suggestion`, `warning`, `error`), applied by the generator. An `.editorconfig` severity never reached these rules - see [Suppressing Rules](Analyzer-Rules#-suppressing-rules) | replace `[*.{yaml,yml}]` `dotnet_diagnostic.ATC_API_*.severity` lines with it |
 | New setting `overlays` in every marker: OpenAPI Overlay files applied to the specification before it is validated and generated - see [Working with Overlays](Working-with-Overlays) | nothing - opt-in |
-| New server setting `apiName`: the name in `Add{Project}Api()` / `Use{Project}Api()` / `Map{Project}Api()` - see [`{Project}` is the API's name](#host-wiring-new-on-by-default) | optional: set it to keep a v2 name |
+| New server setting `apiName`: the name in `Add{Project}ApiServices()` / `Use{Project}ApiMiddleware()` / `Map{Project}ApiEndpoints()` - see [`{Project}` is the API's name](#host-wiring-new-on-by-default) | optional: set it to keep a v2 name |
 
 ---
 
@@ -1264,7 +1272,7 @@ with the filter's keys (`ids`): key it by the wire name, as the client sent it.
 Only per item, and only if a client depends on it:
 
 ```csharp
-app.UseContosoApi(options => options.ConfigureErrorHandling = errors =>
+app.UseContosoApiMiddleware(options => options.ConfigureErrorHandling = errors =>
 {
     // v2 detail text (type name + message) outside Development. Not recommended in production.
     errors.IncludeException = true;
@@ -1344,14 +1352,14 @@ Every step a migration needs, in order; each links to the details above.
    ([Atc.Rest.MinimalApi 3.1.1](#-atcrestminimalapi-311)). Remove its `ValidationFilterOptions` registration with it when
    it set nothing else, and the `using Atc.Rest.MinimalApi.Filters.Endpoints;` that is then unused - `IDE0005` fails
    a Release build under the ATC coding rules.
-8. **The host.** Add `using {root}.Generated.Extensions;`, replace `MapEndpoints()` with `Use{Project}Api()` +
-   `Map{Project}Api()`, and add `Add{Project}Api()` next to `AddApiHandlersFrom{HandlerProject}()` - it
-   registers no handler. A v2 `Use{Project}Api(configure)` becomes `Use{Project}Api(o => o.ConfigureErrorHandling = configure)`.
+8. **The host.** Add `using {root}.Generated.Extensions;`, replace `MapEndpoints()` with `Use{Project}ApiMiddleware()` +
+   `Map{Project}ApiEndpoints()`, and add `Add{Project}ApiServices()` next to `AddApiHandlersFrom{HandlerProject}()` - it
+   registers no handler. A v2 `Use{Project}Api(configure)` becomes `Use{Project}ApiMiddleware(o => o.ConfigureErrorHandling = configure)`.
    An existing host almost always orders its own pipeline (its own error handler, status code pages, authentication
-   only in some environments): keep those calls and turn off their switches on `Use{Project}Api()`, or skip
-   `Use{Project}Api()`, add the rate limiter and output cache yourself and call `Map{Project}Api(requireUse: false)`
+   only in some environments): keep those calls and turn off their switches on `Use{Project}ApiMiddleware()`, or skip
+   `Use{Project}ApiMiddleware()`, add the rate limiter and output cache yourself and call `Map{Project}ApiEndpoints(requireUse: false)`
    ([a host that orders its own pipeline](#host-wiring-new-on-by-default)). A host's own `AddApiRateLimiting()` call
-   can go - it is harmless next to `Add{Project}Api()`.
+   can go - it is harmless next to `Add{Project}ApiServices()`.
 9. **Handler tests.** Assertions on v2's concrete result types (`BeOfType<NotFound<string>>()`,
    `Ok<IAsyncEnumerable<T>>` casts, reflection on a private field) no longer hold. Assert on the generated `IApiResult`
    every handler result implements - `result.StatusCode`, `result.Value`, `result.Problem.Detail`, `result.Location`,

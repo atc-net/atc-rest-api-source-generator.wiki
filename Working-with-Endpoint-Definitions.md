@@ -226,31 +226,36 @@ When enabled, endpoint definitions include `.AddEndpointFilter<ValidationFilter<
 ```csharp
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddPetStoreApi();             // ProblemDetails, JSON options, policies
-builder.Services.AddApiHandlersFromDomain();   // handlers from the Domain project
+builder.Services.AddPetStoreApiServices();    // ProblemDetails, JSON options, policies
+builder.Services.AddApiHandlersFromDomain();  // handlers from the Domain project
 
 var app = builder.Build();
 
-app.UsePetStoreApi();                          // the middleware the endpoints rely on
-app.MapPetStoreApi();                    // every endpoint, no middleware
+app.UsePetStoreApiMiddleware();  // the middleware the endpoints rely on
+app.MapPetStoreApiEndpoints();   // every endpoint, no middleware
 
 app.Run();
 ```
 
-`Use{Api}Api()` adds the middleware the generated endpoints rely on (the error handler, status code pages,
-authentication, the rate limiter, the output cache); `Map{Api}Api()` then calls `MapEndpoints()` and adds no
-middleware - and throws at startup when `Use{Api}Api()` was not called first. A host that builds that pipeline itself
-skips `Use{Api}Api()` and calls `Map{Api}Api(requireUse: false)` - or `MapEndpoints()`, or one
+`Use{Api}ApiMiddleware()` adds the middleware the generated endpoints rely on (the error handler, status code pages,
+authentication, the rate limiter, the output cache); `Map{Api}ApiEndpoints()` then calls `MapEndpoints()` and adds no
+middleware - and throws at startup when `Use{Api}ApiMiddleware()` was not called first. A host that builds that pipeline itself
+skips `Use{Api}ApiMiddleware()` and calls `Map{Api}ApiEndpoints(requireUse: false)` - or `MapEndpoints()`, or one
 `Map{Segment}Endpoints()`; the list is on
 [Host wiring](Working-with-Error-Responses#host-wiring-addproblemdetails--usestatuscodepages).
 
-### What `Add{Api}Api()` and `Use{Api}Api()` change in your host
+> ℹ️ **The names say what each method does (3.3+):** `Add{Api}ApiServices()` registers services,
+> `Use{Api}ApiMiddleware()` adds middleware, `Map{Api}ApiEndpoints()` maps endpoints. 3.0 - 3.2 called them
+> `Add{Api}Api()`, `Use{Api}Api()` and `Map{Api}Api()`, which are no longer generated: rename the three calls in
+> `Program.cs`. The arguments are the same.
+
+### What `Add{Api}ApiServices()` and `Use{Api}ApiMiddleware()` change in your host
 
 Both are generated from your specification, so they only add what the specification uses. Each step has a switch;
 all switches are on by default. Rows marked "if the spec has it" are generated only when the specification uses that
 feature.
 
-**`builder.Services.Add{Api}Api(o => ...)`** - services (`ApiServiceOptions`)
+**`builder.Services.Add{Api}ApiServices(o => ...)`** - services (`ApiServiceOptions`)
 
 | Registers | When | Switch |
 |---|---|---|
@@ -267,7 +272,7 @@ It does not register your handlers or validators: call the handler project's `Ad
 next to it (and `AddApiValidatorsFrom{HandlerProject}()` when that project has validators) - the suffix is the last part
 of the handler project's assembly name, so `Contoso.Api.Domain` gives `AddApiHandlersFromDomain()`.
 
-**`app.Use{Api}Api(o => ...)`** - the pipeline, in this order (`ApiMiddlewareOptions`)
+**`app.Use{Api}ApiMiddleware(o => ...)`** - the pipeline, in this order (`ApiMiddlewareOptions`)
 
 | # | Adds | When | Switch |
 |---|---|---|---|
@@ -280,19 +285,59 @@ of the handler project's assembly name, so `Contoso.Api.Domain` gives `AddApiHan
 | 4/5 | the rate limiter after authentication instead | a policy partitions by user | - |
 | 6 | `UseOutputCache()` - after authentication; skipped when the host added it already | if the spec has it | `UseOutputCache` |
 
-**`app.Map{Api}Api()`** - every endpoint (`MapEndpoints()`), no middleware. Call it after `Use{Api}Api()`: without that
+**`app.Map{Api}ApiEndpoints()`** - every endpoint (`MapEndpoints()`), no middleware. Call it after `Use{Api}ApiMiddleware()`: without that
 call it throws an `InvalidOperationException` at startup that says so. A host that adds the middleware itself calls
-`Map{Api}Api(requireUse: false)`.
+`Map{Api}ApiEndpoints(requireUse: false)`.
 
 `o.AfterErrorHandling = pipeline => pipeline.UseCors()` puts the host's own middleware at the spot it belongs: what it
 throws is a ProblemDetails 500, what it answers empty gets a ProblemDetails body, and CORS runs before authentication
 as ASP.NET requires. A host that adds some middleware itself turns off that switch - one that adds authentication only
 in some environments must: `o.UseAuthentication = false; o.UseAuthorization = false;` (set the switches your
-specification has - see the "When" column). A host that orders its whole pipeline skips `Use{Api}Api()`, adds
-every row above itself and calls `Map{Api}Api(requireUse: false)`. Nothing else is added: no CORS or HTTPS redirection of its own, no OpenAPI document or API
+specification has - see the "When" column). A host that orders its whole pipeline skips `Use{Api}ApiMiddleware()`, adds
+every row above itself and calls `Map{Api}ApiEndpoints(requireUse: false)`. Nothing else is added: no CORS or HTTPS redirection of its own, no OpenAPI document or API
 browser - those stay in your `Program.cs`. Open the generated
 `UnifiedServiceCollectionExtensions` and `UnifiedWebApplicationExtensions` to see exactly what your specification
 produces (`EmitCompilerGeneratedFiles`, or F12 in the IDE).
+
+**Why the generator adds no HSTS, HTTPS redirection or CORS.** `Use{Api}ApiMiddleware()` adds what the specification
+describes: how errors look, rate limits, security, caching. HSTS, HTTPS redirection and CORS describe the
+deployment, not the API, and the right choice differs per host and per environment:
+
+- **HSTS** belongs to whoever terminates TLS. Behind a proxy, gateway or ingress, that is often not the app. The
+  policy (`max-age`, `includeSubDomains`, `preload`) is for the whole domain, and browsers remember it, so turning it
+  on by default is not safe. Only browsers read it; an `HttpClient` ignores it.
+- **HTTPS redirection** is wrong for most APIs: a client that calls `http://` has already sent its token in clear
+  text, and a redirect hides that. Behind a proxy without forwarded headers it loops. Microsoft recommends not
+  listening on HTTP or rejecting it for an API.
+- **CORS** names the browser origins that may call the API, which the specification does not know.
+- **Not from the specification.** `servers` lists addresses for documentation (often `http://localhost` too), and a
+  security scheme is about authentication, not transport. An `x-` extension would put one environment's settings
+  into the contract every client is generated from.
+
+So the host adds them, and `AfterErrorHandling` is the spot for them: inside the error handling and before the rate
+limiter and authentication. A middleware added **after** `Use{Api}ApiMiddleware()` never sees a request the limiter or
+authentication rejects, so a 401 or 429 gets no `Strict-Transport-Security` header and no CORS headers (a browser
+then sees a CORS error instead of the 401). Before `Use{Api}ApiMiddleware()` works for HSTS and for middleware that should see
+the final response, such as `UseHttpLogging()`, which inside the error handling never sees the ProblemDetails 500
+the error handler writes.
+
+```csharp
+if (app.Environment.IsDevelopment())
+{
+    app.UseHttpLogging();                     // outermost: logs the final response, error bodies too
+}
+
+app.UseContosoApiMiddleware(o => o.AfterErrorHandling = pipeline =>
+{
+    if (!app.Environment.IsDevelopment())
+    {
+        pipeline.UseHsts();                   // as the ASP.NET templates do; configure it with AddHsts(...)
+    }
+
+    pipeline.UseCors();
+});
+app.MapContosoApiEndpoints();
+```
 
 ### Polymorphic Endpoint Collection
 

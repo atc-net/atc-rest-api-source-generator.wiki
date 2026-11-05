@@ -30,7 +30,7 @@ body.
 
 **Fix - v3 does it for you:**
 
-Since 3.0 the generated `Add{Project}Api()` / `Use{Project}Api()` call `services.AddProblemDetails()` and
+Since 3.0 the generated `Add{Project}ApiServices()` / `Use{Project}ApiMiddleware()` call `services.AddProblemDetails()` and
 `app.UseStatusCodePages()` (on by default). Every error left
 without a body - including the authentication handler's 401 - becomes a ProblemDetails:
 
@@ -44,7 +44,7 @@ WWW-Authenticate: Bearer
 
 If you still see an empty or text body:
 - you turned the wiring off (`UseProblemDetails` / `UseStatusCodePages` = `false`), or
-- you do not call `Use{Project}Api()` - then add the calls yourself:
+- you do not call `Use{Project}ApiMiddleware()` - then add the calls yourself:
 
 ```csharp
 builder.Services.AddProblemDetails();

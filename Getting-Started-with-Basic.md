@@ -271,8 +271,8 @@ dotnet build
 The build does two kinds of work:
 
 1. **Generated code, in memory** (Contracts): the `Pet` record, `ListPetsParameters`, `ListPetsResult`,
-   `IListPetsHandler` and the other interfaces, the endpoints, and the `AddPetStoreApi()` / `UsePetStoreApi()` /
-   `MapPetStoreApi()` extensions. These are not files in your project; they are part of the compilation, regenerated on every build.
+   `IListPetsHandler` and the other interfaces, the endpoints, and the `AddPetStoreApiServices()` / `UsePetStoreApiMiddleware()` /
+   `MapPetStoreApiEndpoints()` extensions. These are not files in your project; they are part of the compilation, regenerated on every build.
    To look at them, set `<EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>` in the csproj: they are
    written under `obj/Debug/net10.0/generated/Atc.Rest.Api.SourceGenerator/`.
 2. **Files written into your Domain project, once**: a stub for every handler
@@ -367,19 +367,19 @@ public sealed class CreatePetHandler(PetRepository repository) : ICreatePetHandl
 ```csharp
 using PetStore;                          // AddApiHandlersFromDomain() - generated in the Domain project
 using PetStore.Api.Domain;
-using PetStore.Generated.Extensions;     // AddPetStoreApi() / UsePetStoreApi() / MapPetStoreApi() - generated in Contracts
+using PetStore.Generated.Extensions;     // AddPetStoreApiServices() / UsePetStoreApiMiddleware() / MapPetStoreApiEndpoints() - generated in Contracts
 using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddOpenApi();
-builder.Services.AddPetStoreApi();            // ProblemDetails, validation, the generated services
+builder.Services.AddPetStoreApiServices();    // ProblemDetails, validation, the generated services
 builder.Services.AddApiHandlersFromDomain();  // every handler of the Domain project
 builder.Services.AddSingleton<PetRepository>();
 
 var app = builder.Build();
 
-app.UsePetStoreApi();                         // global error handler, status-code pages - the middleware only
+app.UsePetStoreApiMiddleware();                         // global error handler, status-code pages - the middleware only
 
 if (app.Environment.IsDevelopment())
 {
@@ -387,14 +387,14 @@ if (app.Environment.IsDevelopment())
     app.MapScalarApiReference();              // an API browser at /scalar/v1
 }
 
-app.MapPetStoreApi();                   // every endpoint, no middleware
+app.MapPetStoreApiEndpoints();                   // every endpoint, no middleware
 
 app.Run();
 ```
 
-`AddPetStoreApi()`, `UsePetStoreApi()` and `MapPetStoreApi()` are generated from the specification's name; with
+`AddPetStoreApiServices()`, `UsePetStoreApiMiddleware()` and `MapPetStoreApiEndpoints()` are generated from the specification's name; with
 `Atc.Rest.MinimalApi` referenced they also add the validation filter (a `limit` of 500 is a 400 before your handler
-runs) and the global error handler. `UsePetStoreApi()` adds only the middleware the specification needs - a spec with
+runs) and the global error handler. `UsePetStoreApiMiddleware()` adds only the middleware the specification needs - a spec with
 security or rate limits also gets authentication or the rate limiter there. [[Working with Error Responses]] shows how
 to own the pipeline yourself instead.
 
@@ -497,7 +497,7 @@ A browser app on another origin (e.g. Vite on `http://localhost:5173`) needs COR
 ```csharp
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.WithOrigins("http://localhost:5173").AllowAnyHeader().AllowAnyMethod()));
 // ...
-app.UsePetStoreApi(o => o.AfterErrorHandling = pipeline => pipeline.UseCors());   // step 6's call, with CORS before authentication
+app.UsePetStoreApiMiddleware(o => o.AfterErrorHandling = pipeline => pipeline.UseCors());   // step 6's call, with CORS before authentication
 ```
 
 More - Axios, React Query and SWR hooks, Zod - in [[Working with TypeScript Client]].

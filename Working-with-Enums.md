@@ -193,6 +193,96 @@ curl "https://localhost/orders?status=cancelled"     # 400 - a validation proble
 The server is strict on purpose: it is built from the current specification, so it knows every value, and a value
 it does not know is a mistake the caller should hear about.
 
+### The enum wire converter, step by step
+
+`Add{Project}ApiServices()` puts a generated `EnumWireConverterFactory` first in the server's JSON options (only when the
+specification has an enum):
+
+```csharp
+services.ConfigureHttpJsonOptions(o =>
+    o.SerializerOptions.Converters.Insert(0, new Contoso.Orders.Generated.EnumWireConverterFactory()));
+```
+
+**Why, when the host already registers `JsonStringEnumConverter`?** That converter has one rule for every enum:
+write it as a string, read anything that looks like one. It does not know the specification, which is stricter.
+Take
+
+```yaml
+Severity: { type: string, enum: [low, high] }
+Priority: { type: integer, enum: [1, 2, 3] }
+```
+
+| The request or response | A host-wide `JsonStringEnumConverter` | `EnumWireConverterFactory` |
+|---|---|---|
+| `{"severity": 42}` sent | read as `(Severity)42`, a member that does not exist - it reaches the handler | 400 - a string enum is never read from a number |
+| a `Priority` written | its member name (`"priority": "Value2"`), against the specification | `"priority": 2` |
+| `{"severity": "LOW"}` sent | read, in any casing | read, because only one value has that casing (`ACTIVE` is a 400 when the list has `active` and `Active`) |
+
+The host's converter is a convenience for every enum; the generated one keeps the contract of each enum in the
+specification. `Atc.Serialization.JsonSerializerOptionsFactory.Create()` registers a `JsonStringEnumConverter`, so
+a host that copies those options into its `JsonOptions` is exactly this case.
+
+**Only the enums from the specification.** The factory is generated with the fixed list of the enums the project
+generates (simplified: `CanConvert(t) => t == typeof(Severity) || t == typeof(Priority)`). Every other enum in the
+app - a domain model, a stored document - is not on the list, so it goes on to the host's own converter, unchanged.
+The two live side by side.
+
+**The first converter that says yes wins.** For each type, System.Text.Json goes down `Converters` in order and
+uses the first one whose `CanConvert` is true; the later ones are never asked. That list comes before a
+`[JsonConverter]` on the type:
+
+```text
+Severity (in the specification)
+  [0] EnumWireConverterFactory   yes -> reads and writes it
+  [1] JsonStringEnumConverter    never asked
+
+SomeDomainEnum (not in the specification)
+  [0] EnumWireConverterFactory   no
+  [1] JsonStringEnumConverter    yes -> reads and writes it
+
+  then the type's own [JsonConverter], then the built-in default
+```
+
+So without `Insert(0, ...)` a host-wide `JsonStringEnumConverter` would answer first for every enum and win over
+the `[JsonConverter(typeof(JsonNumberEnumConverter<Priority>))]` an integer enum carries. Because the generated
+code inserts at the front and a host adds to the end (`Converters.Add`, as
+`JsonSerializerOptionsFactory.Create()` does), it does not matter whether `Add{Project}ApiServices()` runs before or after
+the host's own JSON setup. A setup that clears `Converters` has to run before
+`Add{Project}ApiServices()`. A string enum also names the factory in its own `[JsonConverter]`, so it keeps its
+values in JSON options that have no enum converter at all.
+
+**Where it runs.** Not before binding, but **during** it: binding a JSON body is deserializing it.
+
+```text
+HTTP request
+   │
+Middleware (Use{Project}ApiMiddleware): error handler, status code pages, authentication, ...
+   │
+Routing picks the endpoint
+   │
+Wire-binding step (generated, WithWireBinding) - path, query string, header, cookie:
+   ?severity=LOW  -> handed to the binder as Severity's member name
+   ?severity=x    -> 400 naming 'severity', STOP
+   │
+Parameter binding
+   JSON body: System.Text.Json deserializes it with the HTTP JSON options
+     "severity": "low" -> EnumWireConverterFactory -> Severity.Low
+     "severity": 42    -> EnumWireConverterFactory throws -> 400, STOP
+   │
+Validation filter: [Required], [Range], ... -> 400 if invalid
+   │
+Handler (gets a valid model)
+   │
+Response: the same JSON options and converters, the other way
+   Severity.Low -> "low"
+```
+
+- On the way in, the converter turns JSON into C# while the body is read. A value it rejects ends the request
+  with a 400 before validation and the handler run.
+- On the way out, the same converter turns C# back into JSON after the handler.
+- A path, query, header or cookie value is text, not JSON, so it never reaches the converter: the generated
+  wire-binding step reads it by its value in the specification before the framework binds the parameters.
+
 ---
 
 ## 🔌 C# client
