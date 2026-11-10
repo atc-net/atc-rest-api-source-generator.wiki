@@ -601,12 +601,18 @@ For a complete reference of all diagnostic rules, see [[Analyzer Rules]].
 ### 🔮 Source Generator Dependencies
 
 ```xml
-<PackageReference Include="Microsoft.OpenApi.YamlReader" Version="3.0.1" />
-<PackageReference Include="Microsoft.OpenApi" Version="3.0.1" />
-<PackageReference Include="SharpYaml" Version="2.1.4" />
-<PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" />
-<PackageReference Include="Microsoft.CodeAnalysis.Analyzers" Version="3.11.0" />
+<PackageReference Include="Atc" Version="4.1.0" />
+<PackageReference Include="Atc.CodeAnalysis.CSharp" Version="4.1.0" PrivateAssets="all" />
+<PackageReference Include="Microsoft.OpenApi" Version="3.11.0" />
+<PackageReference Include="Microsoft.OpenApi.YamlReader" Version="3.11.0" />
+<PackageReference Include="SharpYaml" Version="[2.1.5]" />
+<PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.9.0" PrivateAssets="all" />
+<PackageReference Include="Microsoft.CodeAnalysis.Analyzers" Version="5.9.0" PrivateAssets="all" />
 ```
+
+The DLLs of `Atc`, `Atc.CodeAnalysis.CSharp` (the incremental-pipeline helpers: `EquatableArray<T>` and the
+`Compilation` extensions), `Microsoft.OpenApi`, `Microsoft.OpenApi.YamlReader` and `SharpYaml` are bundled in the
+package's `analyzers/dotnet/cs` folder next to the generator; Roslyn itself is never bundled.
 
 ### 🔗 Project References
 
