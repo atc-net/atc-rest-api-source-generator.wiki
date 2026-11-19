@@ -617,7 +617,10 @@ would otherwise let through or answer without saying why:
 | A required query, header or cookie parameter is not sent | the framework's 400, naming no parameter | 400 `ValidationProblemDetails`, `errors.{name}`: `The {name} field is required.` |
 | A JSON body leaves a required property out | reached the handler, the property `null` | 400 (the models carry `[JsonRequired]`); the property is not named |
 
-A server with the ValidationFilter is unchanged for these two: the filter answers both, naming the member.
+A server with the ValidationFilter answers a missing body property in the filter, naming the member. A missing
+required query, header or cookie parameter is answered by the generated wire binding step on every server, before
+the framework binds: the same 400 in Development (where `RouteHandlerOptions.ThrowOnBadRequest` would otherwise
+throw before the filter runs) and for a value type such as `int limit` (which the filter would see as `0`).
 
 On every server, a required **cookie** that is not sent is now named by the cookie (`errors.sid`: `The sid field is
 required.`). The ValidationFilter named the header the cookie is bound from (`x-cookie-sid`), which no caller sent.
