@@ -49,17 +49,17 @@ var builder = DistributedApplication.CreateBuilder(args);
 
 // Add the API project
 var api = builder
-    .AddProject<Projects.MyApi_Api>("api");
+    .AddDotnetProject("api", "../MyApi.Api/MyApi.Api.csproj");
 
 // Add a console client that references the API
 builder
-    .AddProject<Projects.MyApi_ClientApp>("client")
+    .AddDotnetProject("client", "../MyApi.ClientApp/MyApi.ClientApp.csproj")
     .WithReference(api.GetEndpoint("http"))
     .WaitFor(api);
 
 // Add a Blazor frontend
 builder
-    .AddProject<Projects.MyApi_BlazorApp>("blazor")
+    .AddDotnetProject("blazor", "../MyApi.BlazorApp/MyApi.BlazorApp.csproj")
     .WithReference(api.GetEndpoint("http"))
     .WaitFor(api)
     .WithExternalHttpEndpoints();
@@ -70,19 +70,22 @@ await builder.Build().RunAsync();
 ### 3. AppHost .csproj
 
 ```xml
-<Project Sdk="Aspire.AppHost.Sdk/13.1.2">
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\MyApi.Api\MyApi.Api.csproj" />
-    <ProjectReference Include="..\MyApi.ClientApp\MyApi.ClientApp.csproj" />
-    <ProjectReference Include="..\MyApi.BlazorApp\MyApi.BlazorApp.csproj" />
+    <PackageReference Include="Aspire.Hosting.AppHost" Version="17.0.0" />
+    <PackageReference Include="Aspire.Hosting.Dotnet" Version="17.0.0" />
   </ItemGroup>
 </Project>
 ```
+
+Aspire 17 made the `Aspire.AppHost.Sdk` obsolete (`ASPIRE012`) and `AddProject<TProject>` obsolete (`CS0618`): the
+AppHost is a plain `Microsoft.NET.Sdk` project and adds each service by path with `AddDotnetProject`, so it needs no
+`ProjectReference` to the services. The CLI's `--aspire` scaffold writes this layout.
 
 ## 🔍 Service Discovery
 
@@ -164,6 +167,9 @@ builder.Services
 
 ## 🚀 Running the Stack
 
+Running a C# AppHost on Aspire 17 needs the [Aspire CLI](https://aspire.dev/get-started/install-cli/)
+installed: the dashboard and the developer control plane come from its bundle.
+
 ```bash
 # Start everything with Aspire
 cd MyApi.Aspire
@@ -188,7 +194,7 @@ Use `WaitFor()` to ensure services start in the correct order:
 ```csharp
 // Client waits for API to be healthy before starting
 builder
-    .AddProject<Projects.MyApi_ClientApp>("client")
+    .AddDotnetProject("client", "../MyApi.ClientApp/MyApi.ClientApp.csproj")
     .WithReference(api.GetEndpoint("http"))
     .WaitFor(api);
 ```

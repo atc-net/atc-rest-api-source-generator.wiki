@@ -308,7 +308,7 @@ builder.Services
 ```csharp
 // AppHost
 var signalr = builder.AddAzureSignalR("signalr");
-builder.AddProject<Projects.Orders_Api>("api")
+builder.AddDotnetProject("api", "../Orders.Api/Orders.Api.csproj")
     .WithReference(signalr);
 
 // Orders.Api
