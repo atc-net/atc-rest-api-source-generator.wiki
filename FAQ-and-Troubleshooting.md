@@ -217,6 +217,42 @@ private async Task OnFilesSelected(IReadOnlyList<IBrowserFile> files)
 
 > ⚠️ **Memory Warning:** This approach loads entire files into memory. For large files, consider uploading immediately or using streaming approaches.
 
+#### 🚨 CS0104 or CS1929 in a `*.g.cs` file after a package update (a library type named like a schema)
+
+**Symptoms:**
+- After updating a package (for example Atc 4.3, which added `SearchFilter`, `CalendarPeriod`, `Iso8601Duration`
+  and others), the generated code stops compiling:
+  `CS0104: 'SearchFilter' is an ambiguous reference between 'MyApi.Generated.Search.Models.SearchFilter' and 'Atc.Helpers.SearchFilter'`
+- OR `CS1929` on an enum's `ToWireValue()`, when the generated namespace starts with the library's (`Atc.MyApi`)
+- OR, with a `global using` alias of the schema's name, a parameter or result silently has the alias's type
+
+**Root Cause:**
+
+The generated code names its models by simple name. A type of the same name that the project can also see - through
+a `global using` (`<Using Include="Atc.Helpers" />`, `GlobalUsings.cs`), a global alias, or a namespace that encloses
+the generated code - is found beside or before the model.
+
+**What the generator does:**
+
+From 3.4.1 the generator reads the project's global usings and aliases and the namespaces around
+the generated code, and writes such a model fully qualified (`MyApi.Generated.Search.Models.SearchFilter`). Output
+where nothing clashes is unchanged.
+
+**Solution (3.4.0 and earlier):**
+
+Update the generator. Until then, either import the library namespace in the hand-written files that need it instead
+of globally, or add a global alias for each clashing model:
+
+```xml
+<ItemGroup>
+  <Using Include="MyApi.Generated.Search.Models.SearchFilter" Alias="SearchFilter" />
+</ItemGroup>
+```
+
+An alias that points into the generated code stays valid after the update.
+
+---
+
 #### 🧹 A generated file in `obj/` is stamped with an older generator version
 
 **Symptoms:**
