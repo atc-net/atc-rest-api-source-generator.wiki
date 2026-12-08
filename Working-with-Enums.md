@@ -585,10 +585,13 @@ if (job.Status.Value is JobStatus.Names.Completed or JobStatus.Names.Failed) { .
 var status = Enum.TryParse<JobStatus>(text, ignoreCase: true, out var parsed) ? parsed : JobStatus.Pending;
 var isListed = Enum.IsDefined(typeof(JobStatus), text);
 
-// After: the constructor takes any value (a listed one in any casing) - keep the fallback with IsKnown
-var status = new JobStatus(text) is { IsKnown: true } listed ? listed : JobStatus.Pending;
+// After: the constructor takes any value (a listed one in any casing) - KnownOr keeps the fallback
+var status = new JobStatus(text).KnownOr(JobStatus.Pending);
 var isListed = new JobStatus(text).IsKnown;
 ```
+
+`KnownOr` is generated from 3.5.0; before that, write
+`new JobStatus(text) is { IsKnown: true } listed ? listed : JobStatus.Pending`.
 
 Do not swap in `JobStatus.TryParse` one for one: it accepts every value, so the fallback would never run.
 

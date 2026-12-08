@@ -115,6 +115,7 @@ public readonly record struct DeviceStatus : IParsable<DeviceStatus>
 
     public string Value { get; }                 // the value on the wire
     public bool IsKnown { get; }                 // true for a value the specification lists
+    public DeviceStatus KnownOr(DeviceStatus fallback);   // the value if listed, else the fallback
 
     public static explicit operator DeviceStatus(string value);   // (DeviceStatus)"rebooting"
     public string ToWireValue();                 // = Value
@@ -130,6 +131,7 @@ public sealed class DeviceStatusJsonConverter : JsonConverter<DeviceStatus> { �
 public static class DeviceStatusExtensions
 {
     public static string? ToWireValue(this DeviceStatus? value);
+    public static DeviceStatus KnownOr(this DeviceStatus? value, DeviceStatus fallback);   // absent: the fallback
 }
 ```
 
@@ -140,6 +142,7 @@ public static class DeviceStatusExtensions
 | `KnownValues` | Every listed value, in the specification's order - for drop-downs, validation, tests |
 | `Value` | The value as it is on the wire (`"in-maintenance"`); `null` only for `default(DeviceStatus)` |
 | `IsKnown` | Whether the value is one the specification lists |
+| `KnownOr(fallback)` | The value when the specification lists it, otherwise the fallback - also for `default` and, on a `DeviceStatus?`, for no value. From 3.5.0 |
 | `ToString()` / `ToWireValue()` | The value on the wire (empty for `default`) |
 | explicit conversion from `string`, `Parse`, `TryParse` | Accept **any** value; `IsKnown` tells you whether it is listed. `TryParse` fails only for `null` |
 
@@ -212,6 +215,15 @@ foreach (var device in devices)
 }
 ```
 
+Where a value you do not know should become one you choose - a value read from text, a file or another system -
+`KnownOr` keeps a listed value and gives the fallback for any other (from 3.5.0). `default` and, on a
+`DeviceStatus?`, no value give the fallback too:
+
+```csharp
+var status = new DeviceStatus(text).KnownOr(DeviceStatus.Offline);
+var previous = device.PreviousStatus.KnownOr(DeviceStatus.Offline);   // an optional property
+```
+
 Think about the places where a fallback used to be implicit. A `!= DeviceStatus.Online` check is now also true for
 `rebooting`, so code like `if (status != Online) MarkAsBroken()` compiles unchanged and turns every value a server
 adds later into "broken" - for good, if the decision is stored. Treat an unknown value as *not decided yet*, not as
@@ -224,12 +236,15 @@ parsing, generic helpers, `int` casts): [Before and after](Working-with-Enums#be
 ```csharp
 var status = (DeviceStatus)"rebooting";                  // written out - any value
 var parsed = DeviceStatus.Parse(input);                  // the same
-var fromServerEnum = new DeviceStatus(serverStatus.ToString());   // map from a C# enum by name
+var fromServer = new DeviceStatus(serverStatus.ToWireValue());   // from a generated server enum
+var fromMine = new DeviceStatus(mine.ToString());        // from an enum of your own, named like the values
 ```
 
-`ToString()` of a C# enum gives the member name, so mapping by name works when the specification's values are
-written like the members (`Online`). When they are not (`in-maintenance`), map through the wire value of the source
-type, or through a small `switch`.
+From a generated server enum, use `ToWireValue()`: it gives the value on the wire (`in-maintenance`). `ToString()`
+gives the C# member name (`InMaintenance`), so every value the specification does not write like its member would
+become an unknown value. An enum of your own has no `ToWireValue()`: `ToString()` works when its members are named
+like the specification's values (`Online` for `online` - a listed value in another casing is taken as the listed
+one); otherwise map it with a small `switch`.
 
 ### Back to an enum of your own
 
@@ -293,8 +308,10 @@ with `serverStatus.MapTo(Mine.Unknown)`, which also matches by name (with Atc 4.
   pattern (`if (x.Status is { } status) { status.Describe(); }`), or write it for `DeviceStatus?`. It changes back when the property becomes `required`.
 - `Enum.TryParse<DeviceStatus>`, `Enum.Parse<DeviceStatus>` and `Enum.IsDefined` **compile** - their constraint is
   only `struct` - and throw `ArgumentException` ("Type provided must be an Enum") at run time;
-  [ATC_API_CLT003](Analyzer-Rules#atc_api_clt003) reports each call. Keep a fallback for an unlisted value with
-  `IsKnown`: `new DeviceStatus(s) is { IsKnown: true } status ? status : DeviceStatus.Offline`. Do not swap in
+  [ATC_API_CLT003](Analyzer-Rules#atc_api_clt003) reports each call (in a project that references the generator -
+  see [Migrating from v2](#️-migrating-from-v2)). Keep a fallback for an unlisted value with `KnownOr`:
+  `new DeviceStatus(s).KnownOr(DeviceStatus.Offline)` (before 3.5.0:
+  `new DeviceStatus(s) is { IsKnown: true } status ? status : DeviceStatus.Offline`). Do not swap in
   `DeviceStatus.TryParse` one for one - it accepts every value, an unlisted one too, so the fallback would never run.
   `Enum.IsDefined` becomes `new DeviceStatus(s).IsKnown`.
 - `status != DeviceStatus.Online` compiles unchanged, and a value the specification adds later is "not Online"
@@ -496,7 +513,7 @@ Everything that compares, assigns or passes a value keeps compiling. These patte
 | `case DeviceStatus.Online:` / `DeviceStatus.Online => …` | `switch (x.Value) { case DeviceStatus.Names.Online: … }` |
 | `x is DeviceStatus.Online` / `is DeviceStatus.A or DeviceStatus.B` | `x == DeviceStatus.Online` / `x.Value is DeviceStatus.Names.A or DeviceStatus.Names.B` |
 | `Enum.GetValues<DeviceStatus>()` / `Enum.GetNames<…>()` | `DeviceStatus.KnownValues` / `DeviceStatus.KnownValues.Select(v => v.Value)` |
-| `Enum.TryParse<DeviceStatus>(s, out var v)` - **compiles, throws at run time**; the build reports it, [ATC_API_CLT003](Analyzer-Rules#atc_api_clt003) | `new DeviceStatus(s) is { IsKnown: true } v ? v : fallback` - `DeviceStatus.TryParse` accepts every value, so it keeps no fallback for an unlisted one |
+| `Enum.TryParse<DeviceStatus>(s, out var v)` - **compiles, throws at run time**; the build reports it, [ATC_API_CLT003](Analyzer-Rules#atc_api_clt003) | `new DeviceStatus(s).KnownOr(fallback)` (before 3.5.0: `new DeviceStatus(s) is { IsKnown: true } v ? v : fallback`) - `DeviceStatus.TryParse` accepts every value, so it keeps no fallback for an unlisted one |
 | `Enum.IsDefined(typeof(DeviceStatus), s)` | `new DeviceStatus(s).IsKnown` |
 | `x.Status.ToString()` of an optional property the response left out | `""` (the property is `DeviceStatus?`; v2 gave the first member's name) |
 | an extension method on `this DeviceStatus` called on an optional property | it takes no `DeviceStatus?`: `if (x.Status is { } status) { status.Describe(); }` |
@@ -514,6 +531,29 @@ expected" - a `case`, and `x is DeviceStatus.Online`), **CS0315** (`Enum.GetValu
 behaviour changes in the last rows are the ones to review by hand. Each compiler error with the code before and after:
 [Before and after](Working-with-Enums#before-and-after); the analyzer rules that find the rest:
 [Analyzer rules](Working-with-Enums#-analyzer-rules).
+
+Two analyzer rules help with that review:
+
+- **Turn on [ATC_API_CLT004](Analyzer-Rules#atc_api_clt004) while you migrate.** It is off by default, and lists
+  every comparison with one listed value (`x != DeviceStatus.Online`) - now also true for every value the server adds
+  later. Go through each once (add `x.IsKnown &&`, or keep it where "not Online" is what you mean), then turn it off
+  again:
+
+  ```ini
+  # .editorconfig
+  [*.cs]
+  dotnet_diagnostic.ATC_API_CLT004.severity = warning
+  ```
+
+- **[ATC_API_CLT003](Analyzer-Rules#atc_api_clt003) and CLT004 run only where the generator package is
+  referenced.** A project that uses a generated client only as a NuGet package - another team's client, say - gets
+  no warning: its `Enum.TryParse<DeviceStatus>(…)` compiles and throws at run time. Reference the generator package
+  there too, without a marker file (it then generates nothing), and the analyzers check the calls on the client's
+  enums:
+
+  ```xml
+  <PackageReference Include="Atc.Rest.Api.SourceGenerator" Version="..." PrivateAssets="all" />
+  ```
 
 ### A real example: the Showcase Blazor app
 
@@ -578,7 +618,10 @@ the better choice: [Pros and cons](Working-with-Enums#pros-and-cons) and
 **My server project also references the client package - which type do I get?**
 Each project generates into its own namespace (`{Project}.Generated…`), so the server project's contracts and the
 client package's models are different types: a C# enum for the server, an extensible enum for the client. Map between
-them by name (`new DeviceStatus(serverValue.ToString())`) or with a `switch`.
+them by the value on the wire: `new DeviceStatus(serverValue.ToWireValue())` one way (not `ToString()`, the C# member
+name), and back with a `switch` over `DeviceStatus.Names` or, with Atc 4.6.0 or later,
+`clientValue.Value.ToEnumByWireValueOrDefault(ServerStatus.Offline)` - the server enum's members carry their wire
+values, and a value the server enum does not have gets the fallback you pass. See [Back to an enum of your own](#back-to-an-enum-of-your-own).
 
 See also [[Working with Enums]], [[FAQ and Troubleshooting]], [[Upgrading to v3]], [[Working with C# Client|Working-with-CSharp-Client]],
 [[Working with TypeScript Client]] and [[Marker Files]].

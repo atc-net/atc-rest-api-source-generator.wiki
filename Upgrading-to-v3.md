@@ -1009,8 +1009,9 @@ side by side, is on [[Working with Enums]].
   `DeviceStatus.KnownValues`, and `[InlineData(DeviceStatus.Online)]` becomes `MemberData` or the wire string. The
   compiler reports each place: CS9135 (a `case`, and `x is DeviceStatus.Online` - use `==`), CS0315, CS0030, and
   CS0182 (an attribute argument must be a constant). A helper constrained to `Enum` (such as Atc's `ToEnumOrDefault`) no longer
-  takes the client's type (CS0315): convert from an enum of your own with `new DeviceStatus(mine.ToString())` when
-  its member names are the wire values, and back with Atc's `status.Value.ToEnumByNameOrDefault(Mine.Unknown)`
+  takes the client's type (CS0315): convert from a generated server enum with
+  `new DeviceStatus(serverStatus.ToWireValue())` (not `ToString()`, the C# member name), from an enum of your own
+  with `new DeviceStatus(mine.ToString())` when its member names are the wire values, and back with Atc's `status.Value.ToEnumByNameOrDefault(Mine.Unknown)`
   (Atc 4.5.0 or later), `ToEnumByWireValueOrDefault` for a value such as `in-maintenance` (Atc 4.6.0 or later), or a
   `switch` over `DeviceStatus.Names`. Not with `Enum.TryParse<Mine>` or `ToEnumOrDefault`: both also take a number
   (`"3"` gives the member with the value 3, which `Enum.IsDefined` lets through) - see
@@ -1023,8 +1024,16 @@ side by side, is on [[Working with Enums]].
   `Enum.IsDefined` throw at run time ([ATC_API_CLT003](Analyzer-Rules#atc_api_clt003) reports them), and a `switch`
   on an optional property goes over `status?.Value`. Do not swap `Enum.TryParse<DeviceStatus>` for
   `DeviceStatus.TryParse` one for one: the struct's `TryParse` accepts every value, an unlisted one too, so a
-  fallback for an unknown value never runs again. Keep it with `IsKnown`:
-  `new DeviceStatus(text) is { IsKnown: true } status ? status : DeviceStatus.Offline`.
+  fallback for an unknown value never runs again. Keep it with `KnownOr`:
+  `new DeviceStatus(text).KnownOr(DeviceStatus.Offline)` (before 3.5.0:
+  `new DeviceStatus(text) is { IsKnown: true } status ? status : DeviceStatus.Offline`).
+- **The analyzers run only where the generator package is referenced.** A project that uses a generated client only
+  as a NuGet package gets no ATC_API_CLT003 warning: its `Enum.TryParse<DeviceStatus>(…)` compiles and throws at run
+  time. Reference `Atc.Rest.Api.SourceGenerator` there too, with `PrivateAssets="all"` and no marker file - it then
+  generates nothing and checks the calls on the client's enums. While you migrate, also turn on
+  [ATC_API_CLT004](Analyzer-Rules#atc_api_clt004) (off by default), which lists every `x != DeviceStatus.Online`:
+  that comparison is now also true for every value the server adds later. See
+  [Migrating from v2](Working-with-Extensible-Enums#️-migrating-from-v2).
 - **An optional enum property is a `Nullable<T>`** (`DeviceStatus?`), like every optional property. An extension
   method on `this DeviceStatus value` cannot be called on it (a receiver takes no nullable conversion) - and it changes
   back when the producer lists the property in `required`. `status.ToString()` of a missing value is `""`, where v2's
@@ -1389,8 +1398,10 @@ Every step a migration needs, in order; each links to the details above.
 18. Properties and parameters declared `format: date` are `DateOnly` now: fix the code that built or read them as
     `DateTimeOffset`, and tell API consumers the wire value is `yyyy-MM-dd`.
 19. Build the code that uses a generated client and fix the enum uses the compiler and `ATC_API_CLT003` report
-    (`switch` over `.Value` with `Names`, `KnownValues`); then look for the places where a value the client does not
-    know should be handled (`IsKnown`) - see [[Working with Extensible Enums]].
+    (`switch` over `.Value` with `Names`, `KnownValues`, `KnownOr` for a parse with a fallback); a project that uses
+    the client only as a package gets the `ATC_API_CLT003` check by referencing the generator package too. Then turn
+    on `ATC_API_CLT004` for one build and look at each place where a value the client does not know should be
+    handled (`IsKnown`) - see [[Working with Extensible Enums]].
 20. **Persisted client models.** Where a client model is cached, queued or written to a file, version the key or the
     payload: v3 writes its string enums as strings, which a v2 reader cannot read
     ([the change](#behavior-changes-you-cannot-see-at-compile-time)).

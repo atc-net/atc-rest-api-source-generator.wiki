@@ -306,8 +306,8 @@ For a nullable value: `status?.Value switch { … }`. An `is DeviceStatus.Online
 
 #### 🚨 CS0315: 'DeviceStatus' cannot be used as type parameter 'TEnum' … no boxing conversion to 'System.Enum'
 
-**Symptoms:** `Enum.GetValues<DeviceStatus>()`, `Enum.GetNames<…>()`, `Enum.TryParse<…>()`, or your own helper
-constrained `where T : struct, Enum`, no longer compiles.
+**Symptoms:** `Enum.GetValues<DeviceStatus>()`, `Enum.GetNames<…>()`, or your own helper constrained
+`where T : struct, Enum`, no longer compiles.
 
 **Solution:**
 
@@ -315,8 +315,13 @@ constrained `where T : struct, Enum`, no longer compiles.
 |---|---|
 | `Enum.GetValues<DeviceStatus>()` | `DeviceStatus.KnownValues` |
 | `Enum.GetNames<DeviceStatus>()` | `DeviceStatus.KnownValues.Select(v => v.Value)` |
-| `Enum.TryParse<DeviceStatus>(text, out var status)` | `DeviceStatus status = text;` then check `status.IsKnown` |
 | a helper `where T : struct, Enum` that maps by `ToString()` | relax the constraint to `where T : struct` |
+
+`Enum.TryParse<DeviceStatus>` and `Enum.Parse<DeviceStatus>` are not in this list: their constraint is only `struct`,
+so they **compile and throw** at run time ([ATC_API_CLT003](Analyzer-Rules#atc_api_clt003) reports them). Write
+`new DeviceStatus(text).KnownOr(DeviceStatus.Offline)` where a fallback is wanted (before 3.5.0:
+`new DeviceStatus(text) is { IsKnown: true } status ? status : DeviceStatus.Offline`), or `new DeviceStatus(text)` and
+check `IsKnown`.
 
 #### 🚨 CS0182 on `[InlineData(DeviceStatus.Online)]`
 

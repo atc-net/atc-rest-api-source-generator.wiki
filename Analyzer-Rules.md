@@ -561,8 +561,8 @@ compiler finds a `case`.
 **Fix:** use the struct's own members; the message says which for the call it reports.
 
 - `Enum.TryParse<DeviceStatus>` / `Enum.Parse<DeviceStatus>`: keep the fallback for a value the specification does
-  not list with `IsKnown` - `new DeviceStatus(text) is { IsKnown: true } status ? status : DeviceStatus.Offline`.
-  Not `DeviceStatus.TryParse`: the struct's `TryParse` accepts every value, an unlisted one too, so swapping one
+  not list with `KnownOr` - `new DeviceStatus(text).KnownOr(DeviceStatus.Offline)` (before 3.5.0:
+  `new DeviceStatus(text) is { IsKnown: true } status ? status : DeviceStatus.Offline`). Not `DeviceStatus.TryParse`: the struct's `TryParse` accepts every value, an unlisted one too, so swapping one
   `TryParse` for the other silences the warning and the fallback never runs again.
 - `Enum.IsDefined`: `new DeviceStatus(text).IsKnown`.
 - `Enum.GetValues` / `Enum.GetNames`: `DeviceStatus.KnownValues` for the listed values, `DeviceStatus.Names` for
@@ -594,7 +594,9 @@ dotnet_diagnostic.ATC_API_CLT004.severity = warning
 
 **Fix:** decide what an unknown value means. Read `IsKnown` in the same condition
 (`status.IsKnown && status != DeviceStatus.Online`, `!status.IsKnown || ...`) - a comparison in such a condition is
-not reported - or `switch` on the value with a `default` that says it. A comparison of two values is not reported.
+not reported - give a fallback with `KnownOr` (`status.KnownOr(DeviceStatus.Offline) != DeviceStatus.Online`: the
+value is always a listed one, so it is not reported either), or `switch` on the value with a `default` that says it.
+A comparison of two values is not reported.
 Where "not X" is what you mean, suppress it there (`#pragma warning disable ATC_API_CLT004`).
 
 ---
