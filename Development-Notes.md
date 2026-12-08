@@ -601,10 +601,10 @@ For a complete reference of all diagnostic rules, see [[Analyzer Rules]].
 ### 🔮 Source Generator Dependencies
 
 ```xml
-<PackageReference Include="Atc" Version="4.1.0" />
-<PackageReference Include="Atc.CodeAnalysis.CSharp" Version="4.1.0" PrivateAssets="all" />
-<PackageReference Include="Microsoft.OpenApi" Version="3.11.0" />
-<PackageReference Include="Microsoft.OpenApi.YamlReader" Version="3.11.0" />
+<PackageReference Include="Atc" Version="4.6.0" />
+<PackageReference Include="Atc.CodeAnalysis.CSharp" Version="4.1.1" PrivateAssets="all" />
+<PackageReference Include="Microsoft.OpenApi" Version="3.11.1" />
+<PackageReference Include="Microsoft.OpenApi.YamlReader" Version="3.11.1" />
 <PackageReference Include="SharpYaml" Version="[2.1.5]" />
 <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.9.0" PrivateAssets="all" />
 <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" Version="5.9.0" PrivateAssets="all" />

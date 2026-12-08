@@ -231,6 +231,52 @@ var fromServerEnum = new DeviceStatus(serverStatus.ToString());   // map from a 
 written like the members (`Online`). When they are not (`in-maintenance`), map through the wire value of the source
 type, or through a small `switch`.
 
+### Back to an enum of your own
+
+`status.Value` is the value on the wire. Map it onto your own enum with Atc's string helpers (Atc 4.6.0 or later;
+`ToEnumByNameOrDefault` is in 4.5.0 already). The generated client needs no Atc, so this is a reference of your own.
+Pass the member that a value your enum does not have falls back to:
+
+```csharp
+var byName = status.Value.ToEnumByNameOrDefault(Mine.Unknown);            // "online" → Mine.Online
+var byWireValue = status.Value.ToEnumByWireValueOrDefault(Mine.Unknown);  // "in-maintenance" → Mine.InMaintenance
+
+public enum Mine
+{
+    Unknown,
+    Online,
+    [EnumMember(Value = "in-maintenance")]   // or [JsonStringEnumMemberName("in-maintenance")]
+    InMaintenance,
+}
+```
+
+- `ToEnumByNameOrDefault` matches a member name: use it when the specification's values are written like your
+  members. `ToEnumByWireValueOrDefault` matches the `[JsonStringEnumMemberName]` or `[EnumMember]` value, and the
+  member name too.
+- Neither reads a number as the member with that value: `"3"` gives the fallback (unless a member's wire value is
+  `"3"`). `Enum.TryParse<Mine>("3", …)` gives whichever member has the value 3, and `Enum.IsDefined` lets it
+  through.
+- Case is ignored by default; pass `ignoreCase: false` for an exact match. An exact match wins, and a text that
+  matches members with different values only when case is ignored gives the fallback.
+- When your enum has no member to fall back to, `TryParseEnumByName` and `TryParseEnumByWireValue` return `false`
+  instead.
+
+Without Atc, switch over the `Names` constants. The compiler checks each name, and a value the server adds later
+reaches the `default` arm:
+
+```csharp
+var mine = status.Value switch
+{
+    DeviceStatus.Names.Online => Mine.Online,
+    DeviceStatus.Names.InMaintenance => Mine.InMaintenance,
+    _ => Mine.Unknown,
+};
+```
+
+A server's enums are C# enums ([Servers keep strict enums](#️-servers-keep-strict-enums)). Map one onto your own
+with `serverStatus.MapTo(Mine.Unknown)`, which also matches by name (with Atc 4.5.0, write
+`MapTo<Mine>(Mine.Unknown)`). To check that the two enums stay in step, see [Tests](#tests).
+
 ### Default and null
 
 - `default(DeviceStatus)` has no value: `Value` is `null`, `ToString()` is `""`, `IsKnown` is `false`, and it is
@@ -256,8 +302,9 @@ type, or through a small `switch`.
   check `IsKnown` in the same condition (`status.IsKnown && status != DeviceStatus.Online`), or `switch` with a
   `default` that says what to do. [ATC_API_CLT004](Analyzer-Rules#atc_api_clt004) (off by default) lists every
   comparison with one listed value, to go through them once.
-- Back to an enum of your own: `Enum.TryParse<Mine>(status.Value, out var mine) && Enum.IsDefined(mine)`.
-  `Enum.TryParse` alone also accepts a number - `"5"` gives `(Mine)5`, which no member has.
+- Back to an enum of your own: not with `Enum.TryParse<Mine>(status.Value, …)`, which also takes a number (`"3"`
+  gives the member with the value 3, and `Enum.IsDefined` lets it through) - see
+  [Back to an enum of your own](#back-to-an-enum-of-your-own).
 
 ### Tests
 
@@ -280,6 +327,20 @@ public void An_unknown_status_is_shown_as_it_is()
 `new DeviceStatus("rebooting")` replaces `(DeviceStatus)999` - and is a value a server can actually send. Give the
 unknown value to code that handles the type: an unknown `DeviceStatus` passed to a converter that has no branch for
 `DeviceStatus` at all ends in its default branch and passes for the wrong reason.
+
+When you map onto an [enum of your own](#back-to-an-enum-of-your-own), a test can check that every listed value has
+a member there, so no listed value takes the fallback by mistake (Atc 4.6.0 or later):
+
+```csharp
+[Fact]
+public void Every_listed_status_has_a_member_of_ours()
+    => Assert.Empty(EnumHelper.GetWireValueDifferences<DeviceStatus, Mine>(DeviceStatus.KnownValues).OnlyInSource);
+```
+
+`GetWireValueDifferences` matches as `ToEnumByWireValueOrDefault` does. For a `ToEnumByNameOrDefault` mapping, use
+`EnumHelper.GetNameDifferences` with the same arguments, and pass `ignoreCase: false` to the check when the mapping
+does. `OnlyInSource` lists the values that would fall back; `OnlyInTarget` lists your members that no value maps to,
+such as `Unknown`. The test fails when an updated client lists a new value - the moment to decide where it goes.
 
 ---
 
@@ -431,6 +492,7 @@ Everything that compares, assigns or passes a value keeps compiling. These patte
 | `x == DeviceStatus.Online`, `Status = DeviceStatus.Online` | unchanged |
 | `x.ToWireValue()` | unchanged - the value on the wire |
 | `x.ToString()`, `$"{x}"` | **changed, and nothing tells you**: a C# enum gave the member name (`TopLeft`), the extensible enum gives the value on the wire (`topLeft`). They agree only where the specification writes its values as the members are named. Review every place that uses it as a key, compares it or shows it - a drop-down selected by name, a text compared with another source, a label. Compare values instead (`x == Position.TopLeft`), and show a text of your own |
+| `Enum.TryParse<Mine>(x.ToString(), …)` onto an enum of your own | **compiles and goes wrong**: it now reads the wire value (`in-maintenance` names no member, so it falls back) and still takes a number. Atc's `x.MapTo(Mine.Unknown)` no longer compiles: it takes an `Enum`. Use `x.Value.ToEnumByWireValueOrDefault(Mine.Unknown)` or a `switch` over `Names` - see [Back to an enum of your own](#back-to-an-enum-of-your-own) |
 | `case DeviceStatus.Online:` / `DeviceStatus.Online => …` | `switch (x.Value) { case DeviceStatus.Names.Online: … }` |
 | `x is DeviceStatus.Online` / `is DeviceStatus.A or DeviceStatus.B` | `x == DeviceStatus.Online` / `x.Value is DeviceStatus.Names.A or DeviceStatus.Names.B` |
 | `Enum.GetValues<DeviceStatus>()` / `Enum.GetNames<…>()` | `DeviceStatus.KnownValues` / `DeviceStatus.KnownValues.Select(v => v.Value)` |

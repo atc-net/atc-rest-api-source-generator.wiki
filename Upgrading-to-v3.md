@@ -1010,10 +1010,11 @@ side by side, is on [[Working with Enums]].
   compiler reports each place: CS9135 (a `case`, and `x is DeviceStatus.Online` - use `==`), CS0315, CS0030, and
   CS0182 (an attribute argument must be a constant). A helper constrained to `Enum` (such as Atc's `ToEnumOrDefault`) no longer
   takes the client's type (CS0315): convert from an enum of your own with `new DeviceStatus(mine.ToString())` when
-  its member names are the wire values, and back with
-  `status.Value.ToEnumOrDefault(Mine.Unknown)` (Atc's string overload, case-insensitive) or
-  `Enum.TryParse<Mine>(status.Value, out var mine) && Enum.IsDefined(mine)` - `Enum.TryParse` also accepts a number
-  (`"5"` gives `(Mine)5`), so check `IsDefined` too. In v2 a
+  its member names are the wire values, and back with Atc's `status.Value.ToEnumByNameOrDefault(Mine.Unknown)`
+  (Atc 4.5.0 or later), `ToEnumByWireValueOrDefault` for a value such as `in-maintenance` (Atc 4.6.0 or later), or a
+  `switch` over `DeviceStatus.Names`. Not with `Enum.TryParse<Mine>` or `ToEnumOrDefault`: both also take a number
+  (`"3"` gives the member with the value 3, which `Enum.IsDefined` lets through) - see
+  [Back to an enum of your own](Working-with-Extensible-Enums#back-to-an-enum-of-your-own). In v2 a
   value the client did not know made `System.Text.Json` throw, and the
   caller lost the whole response.
 - **A string becomes the enum only when written out:** `(DeviceStatus)"online"` or `new DeviceStatus("online")`

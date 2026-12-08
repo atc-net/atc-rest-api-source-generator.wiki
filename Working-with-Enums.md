@@ -592,6 +592,29 @@ var isListed = new JobStatus(text).IsKnown;
 
 Do not swap in `JobStatus.TryParse` one for one: it accepts every value, so the fallback would never run.
 
+**Mapping to an enum of your own** (compiles and goes wrong - `ToString()` is now the wire value):
+
+```csharp
+// Before: ToString() gave the member name, "InProgress"
+var mine = Enum.TryParse<MyJobState>(job.Status.ToString(), out var parsed) ? parsed : MyJobState.Unknown;
+
+// After: Value is the wire value, "in-progress" - Atc 4.6.0 or later maps it by
+// [EnumMember(Value = "in-progress")] on MyJobState.InProgress, and does not read "1" as a member's value
+var mine = job.Status.Value.ToEnumByWireValueOrDefault(MyJobState.Unknown);
+
+// After, without Atc
+var mine = job.Status.Value switch
+{
+    JobStatus.Names.InProgress => MyJobState.InProgress,
+    JobStatus.Names.Completed => MyJobState.Completed,
+    _ => MyJobState.Unknown,
+};
+```
+
+When the wire values are written like your members, `ToEnumByNameOrDefault` (Atc 4.5.0 or later) maps by name. More,
+with a test that keeps the two enums in step:
+[Back to an enum of your own](Working-with-Extensible-Enums#back-to-an-enum-of-your-own).
+
 **Listing the values** (`Enum.GetValues<T>()` - CS0315):
 
 ```csharp
