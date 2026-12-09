@@ -409,7 +409,7 @@ cd test/Showcase.E2ETests && npx playwright test && cd ../..
 dotnet test --project test/Atc.Rest.Api.SourceGenerator.Tests -c Release --filter-method "*Report_EndToEndErrorBodyMatrix" --explicit only
 ```
 
-It writes to `docs/`, all tracked in git - commit them together with the change they report on, from a clean tree: `test-suite-report.html` (the page), `test-suite-report.json` (the same data, indented), `test-suite-report.history.jsonl` (the run's verdict per cell and its totals - what "Changes since previous run" and the trends are computed from; overwritten each run, so a new run is compared with the last committed one and git keeps the older ones) and `test-suite-report.mutation.json` (the newest Stryker run, kept with its date and commit). CI uploads all three as the `test-suite-report` artifact of every run. Node is required (the TypeScript clients run on it); a run takes a few minutes. It also reads three inputs from `docs/`, tracked too: `test-suite-report.readiness.html` and `test-suite-report.review.html` (hand-written notes: the first fills the 3.0 readiness tab, the second is the error-body matrix's independent review of 2026-10-04 at the foot of the Method tab; they carry no test counts - the page's numbers come from the run, and `HandWrittenNotes_CarryNoTestCounts` keeps it that way) `test-suite-report.tsc-matrix.json` (left by `TypeScriptScenarioTscMatrixGateTests`) and `test-suite-report.fuzz.json` (left by `GeneratorRobustnessFuzzTests` after a run over every scenario; rewritten only when its results change).
+It writes to `docs/`, all tracked in git - commit them together with the change they report on, from a clean tree: `test-suite-report.html` (the page), `test-suite-report.json` (the same data, indented), `test-suite-report.history.jsonl` (the run's verdict per cell and its totals - what "Changes since previous run" and the trends are computed from; overwritten each run, so a new run is compared with the last committed one and git keeps the older ones) and `test-suite-report.mutation.json` (the newest Stryker run, kept with its date and commit). CI uploads all three as the `test-suite-report` artifact of its weekly and its manual (`workflow_dispatch`) run. Node is required (the TypeScript clients run on it); a run takes a few minutes. It also reads three inputs from `docs/`, tracked too: `test-suite-report.readiness.html` and `test-suite-report.review.html` (hand-written notes: the first fills the 3.0 readiness tab, the second is the error-body matrix's independent review of 2026-10-04 at the foot of the Method tab; they carry no test counts - the page's numbers come from the run, and `HandWrittenNotes_CarryNoTestCounts` keeps it that way) `test-suite-report.tsc-matrix.json` (left by `TypeScriptScenarioTscMatrixGateTests`) and `test-suite-report.fuzz.json` (left by `GeneratorRobustnessFuzzTests` after a run over every scenario; rewritten only when its results change).
 
 | Tab | What it is | Produced by |
 |-----|------------|-------------|
@@ -445,7 +445,7 @@ Every matrix has the same controls: filters (clients, groups or declarations, ve
 
 A known failure is recorded with its reason: the `Known…Failures` maps in the matrix test files are `case [client]` to why the cell is accepted, and the page shows that reason next to the cell (`RatchetReasons_GiveEveryKnownCellAReason`).
 
-CI writes a fresh report on every run and compares it with the committed one (`.github/scripts/compare-test-suite-report.mjs`). When a verdict changed, a cell is new or gone, or the summary differs, the run carries a **Test-suite report is out of date** warning: the sign to regenerate the committed report before a release. The report is written by its own job, after the Playwright job, whose results it downloads; a report without a Playwright run is warned about too. Playwright counts a test that passed on a retry as `flaky`: shown, not a failure.
+CI writes a fresh report in its weekly and its manual run and compares it with the committed one (`.github/scripts/compare-test-suite-report.mjs`). When a verdict changed, a cell is new or gone, or the summary differs, the run carries a **Test-suite report is out of date** warning: the sign to regenerate the committed report before a release. The report is written by its own job, after the Playwright job, whose results it downloads; a report without a Playwright run is warned about too. Playwright counts a test that passed on a retry as `flaky`: shown, not a failure.
 
 ---
 
@@ -487,7 +487,20 @@ dotnet run -c Release --project benchmark/Atc.Rest.Api.Generator.Benchmarks -- -
 
 ### 🤖 Continuous Integration
 
-`.github/workflows/build.yml` builds on Linux, macOS and Windows; runs every test project (the Integration category included) on Linux and Windows with coverage (`test-results-*` artifacts: TRX and Cobertura); the Integration category includes `PackageInstallTests`, which packs the generator, restores it from a local feed and builds a strict consumer (`ImplicitUsings` off, nullable, warnings as errors) - the package path the samples' project references never take; runs the Playwright tests of the Showcase apps (`playwright-report` artifact); then writes the test-suite report with those results (`test-suite-report` artifact); and builds two samples on every OS. The release job (`release-please.yml`) runs the whole suite at the tag before it packs and pushes.
+`.github/workflows/build.yml` runs a different amount of work for each event:
+
+| Event | What runs |
+|---|---|
+| Pull request | Build (Linux, Windows), every test project and the Playwright tests of the Showcase apps, side by side |
+| Release pull request (release-please's) | The required checks report without running their steps: it changes only the version and the changelog |
+| Push to `main` | Build only (Linux, macOS, Windows): a pull request must be up to date before it is rebase-merged, so `main` holds the tree its pull request already tested |
+| Weekly (Monday) and by hand (`workflow_dispatch`) | Everything: build on the three systems, the tests, Playwright and the test-suite report |
+
+The tests run on Linux and Windows with coverage (`test-results-*` artifacts: TRX and Cobertura), the Integration category included. It holds `PackageInstallTests`, which packs the generator, restores it from a local feed and builds a strict consumer (`ImplicitUsings` off, nullable, warnings as errors) - the package path the samples' project references never take. The Playwright run leaves a `playwright-report` artifact and the test-suite report a `test-suite-report` artifact.
+
+The release job (`release-please.yml`) runs the whole suite at the tag before it packs and pushes, so nothing reaches nuget.org untested.
+
+Dependencies are updated by hand (`scripts/check-outdated.ps1` or `.sh`); there is no Dependabot.
 
 ### 🧹 Clean Build
 
