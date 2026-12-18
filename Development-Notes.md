@@ -82,6 +82,7 @@ atc-rest-api-source-generator/
 │   ├── 🎪 Showcase/                               # Full-featured demo
 │   ├── 📑 MultipartDemo/                          # Multi-file specification example
 │   ├── 🔌 NexusSample/                            # IoT/Edge device management API
+│   ├── ↪️ HttpsRedirectDemo/                      # A client on http; the API redirects to https
 │   ├── 🔌 MontaClient/                            # Third-party spec, client only
 │   ├── 🧪 ThirdParty-EPO-Clients/                 # EndpointPerOperation client + unit tests
 │   └── 🧪 ThirdParty-Typed-Clients/               # TypedClient client + unit tests
@@ -472,6 +473,9 @@ dotnet run --project sample/PetStoreSimple/PetStoreSimple.Aspire/PetStoreSimple.
 
 # 🎪 Showcase with Aspire
 dotnet run --project sample/Showcase/Showcase.Aspire/Showcase.Aspire.csproj
+
+# ↪️ HttpsRedirectDemo with Aspire (the API, a client on http and a client on https)
+dotnet run --project sample/HttpsRedirectDemo/HttpsRedirectDemo.Aspire/HttpsRedirectDemo.Aspire.csproj
 ```
 
 ### ⏱️ Benchmarks
