@@ -239,7 +239,8 @@ else
 
 ### 🟦 TypeScript client
 
-`data` is `Model | Blob`:
+`data` is `Model | Blob`: the model when the answer is JSON or XML, else the file - a `Blob`, a text one (`text/csv`)
+too - in the Fetch and the Axios client alike:
 
 ```typescript
 async getDocumentSummary(documentId: string, query?: { printable?: boolean }): Promise<GetDocumentSummaryResult> {

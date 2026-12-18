@@ -4,8 +4,8 @@ The source generator can emit a C# client for any OpenAPI specification. Two sha
 
 | Mode                      | Shape                                        | Extra packages    |
 |---------------------------|----------------------------------------------|-------------------|
-| `TypedClient` *(default)* | One client class, one method per operation   | `Microsoft.Extensions.Http` for the `I{Api}Client` interface and the `Add{Api}Client()` registration; `Atc.Rest.Client` 2.7+ only for files (`IFileContent`: an upload, a binary property) and the Result style - without it those are `ATC_API_DEP014` |
-| `EndpointPerOperation`    | One endpoint class + interface per operation | `Atc.Rest.Client` 2.7+ |
+| `TypedClient` *(default)* | One client class, one method per operation   | `Microsoft.Extensions.Http` for the `I{Api}Client` interface and the `Add{Api}Client()` registration; `Atc.Rest.Client` 2.8.1+ only for files (`IFileContent`: an upload, a binary property) and the Result style - without it those are `ATC_API_DEP014` |
+| `EndpointPerOperation`    | One endpoint class + interface per operation | `Atc.Rest.Client` 2.8.1+ |
 
 Both modes generate the same models. The difference is how you call the API and how you handle failures.
 
@@ -71,7 +71,7 @@ Pick **`EndpointPerOperation`** when you want to handle each status code explici
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="Atc.Rest.Client" Version="2.7.0" />
+  <PackageReference Include="Atc.Rest.Client" Version="2.8.1" />
 </ItemGroup>
 
 <ItemGroup>
@@ -503,8 +503,9 @@ await foreach (var tick in listPriceEventsEndpoint.ReadResumingAsync(new ListPri
 - After the stream ends, the server's `retry:` is waited (or the first wait); after a failure - a broken connection,
   a 5xx, a 408 or a 429 - the policy's waits, never shorter than the server's `retry:`.
 - A **204** ends the reading (the server says there is nothing more), as does any other **4xx** (a 401 or a 404 is not
-  going to change by calling again). `MaxConsecutiveFailures` ends it after that many failures in a row, with the
-  last one's exception.
+  going to change by calling again) and a success that is not the stream - a page where a followed redirect landed
+  ([Redirects](#️-redirects-an-answer-that-is-not-the-operations)). `MaxConsecutiveFailures` ends it after that many
+  failures in a row, with the last one's exception.
 - Cancel the token, or `break` out of the `await foreach`, to stop - a stream the server ends normally is opened
   again, as a feed that lasts is.
 - An event whose data cannot be read (not JSON, or longer than the read options allow) ends its connection, not the
@@ -512,7 +513,8 @@ await foreach (var tick in listPriceEventsEndpoint.ReadResumingAsync(new ListPri
   its own `id:` and is not JSON, that is its id, so it is skipped; an event without an id, or one too long to be read
   to its end, is sent again by the server. Set `MaxConsecutiveFailures` when a server might keep sending one.
 - Every `OnConnected` is followed by one `OnDisconnected` - also when you stop reading, with both arguments null. A
-  204 or a 4xx that ends the reading, and an error answer (5xx, 408, 429), call `OnDisconnected` with the status.
+  204, a 4xx or a page that ends the reading, and an error answer (5xx, 408, 429), call `OnDisconnected` with the
+  status.
 - The waits run on the policy's `TimeProvider`: a test passes a fake one (for example `FakeTimeProvider` from
   Microsoft.Extensions.TimeProvider.Testing) and asserts the waits without waiting them.
 - The parameters' own `LastEventId` is where the first call starts.
@@ -785,6 +787,68 @@ builder.Services
 ```
 
 An OAuth2 client-credentials flow has its own generated token provider and handler (`AddOAuthAuthentication`).
+
+---
+
+## ↪️ Redirects: An Answer That Is Not the Operation's
+
+`HttpClient` follows a redirect (301, 302, 303, 307, 308) by itself, in its primary handler - below every
+`DelegatingHandler`, the generated credentials handler included - and it changes the request it sends on:
+
+- the `Authorization` header is dropped, also for a redirect to the same host;
+- after a 301 or 302 a POST goes on as a GET, after a 303 every method but GET and HEAD does - without its body.
+
+An API reached over `http://` that redirects to `https://`, or one behind a sign-in, so answers a request the
+operation never sent. Both modes check a success before they read it. It is **not** the operation's answer when it is:
+
+| The answer | Why |
+|---|---|
+| to a request sent on as a GET for an operation of another method (a POST that arrived as a GET) | the server did not perform the operation |
+| a page (`text/html`, `application/xhtml+xml`) - a sign-in's, a gateway's - with a status the operation does not answer with HTML (nor `text/*` or `*/*`); for a HEAD, whose answer has the headers of the GET's without its body, the HTML the HEAD declares or the GET of its path does | it is not what the operation answers with |
+
+Such an answer is a failure with its status, and a reason:
+
+| Client | What you get |
+|---|---|
+| EndpointPerOperation | `IsSuccess` is false, and so is the success's flag (`IsOk`, `IsCreated`, ...); `result.Problem.Detail` is the reason |
+| TypedClient, `Result` style | `IsSuccess` is false; `Content` is the reason (a stream: `ErrorContent`) |
+| TypedClient, `Throw` style | `ApiException` with the status; `Content` is the reason |
+
+```text
+The POST request was sent on as a GET request to https://api.contoso.example/sign-in when the client followed a redirect: the server did not perform the operation.
+The 200 answer from https://login.contoso.example/sign-in is text/html, not the application/json the operation answers a 200 with.
+```
+
+The address in a reason is its scheme, host and path: the query, a fragment and user info are left out - the
+signature of a presigned address is a credential, and a reason ends up in logs.
+
+A redirect alone is no failure: a GET that follows a 301 to the API's new address, or a PUT that follows a 307 (which
+keeps the method), is the operation's answer as before. An operation that declares a 3xx of its own is not checked
+for its method, and a request a handler of yours sends as another method (a PUT sent as a POST with
+`X-HTTP-Method-Override`) is the operation's: a followed redirect only ever changes the method to GET. Any other body
+is read as the operation's answer, as before: JSON sent as `text/plain` is read as JSON, and a file download answered
+with `image/png` for `application/octet-stream` is a success. An empty body, and a 204 or 205 (which carries none), is
+never judged by its media type. The answer to a HEAD is judged by its `Content-Type` whatever its length says: it has
+no body, and `HttpClient` makes its length 0 once the answer is buffered, also when the server sent none. A page is
+judged by the media types of its own status: an operation that answers a 200 with a PDF and a 202 with a page reads
+the page for the 202 only, and a page with a status the operation does not declare is no answer. Beside a model - an
+operation that answers with JSON or with a file of any type (`*/*`) - a page is the file only when it is HTML, and
+only for a 200: XHTML is read as the model there, and beside the model of another success (a 201) the file is not
+read at all, so no page is the answer. `ReadResumingAsync` ends at such an answer, as at a 4xx: it is no stream to
+reconnect to (`OnDisconnected` gets its status).
+
+In EndpointPerOperation mode Atc.Rest.Client (2.8.1) makes these checks, from what the generated endpoint registers:
+a download that declares HTML, `text/*` or `*/*` registers the page media types as a file
+(`AddSuccessResponse(status, "text/html")`), so its HTML is the file; a HEAD registers the pages its GET (or the
+HEAD itself) answers a status with, as its answer has their headers; a declared 3xx without a body is registered, so
+a post/redirect/get answers where its redirect leads. A hand-written endpoint registers the same.
+
+**The fix is the address.** Configure the client with the API's final `https://` address: the request is then never
+redirected, and the bearer token never crosses the network in clear text - the first `http://` request carries it
+before the server redirects.
+
+`{Operation}EndpointResult.Unanswered(statusCode, reason)` builds such a result in a test. The TypeScript clients make
+the same page a `parseError` - see [[Working with TypeScript Client]].
 
 ---
 

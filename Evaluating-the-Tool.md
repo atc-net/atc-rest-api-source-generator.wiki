@@ -38,7 +38,7 @@ business logic; the plumbing in between is generated and the same every time.
 | **Skills** | At least one person fluent in OpenAPI 3.x and the generator's `x-` extensions; the rest of the team writes ordinary C# handlers. [[OpenAPI in 10 Minutes]] is the starting point |
 | **Way of working** | The API description is written first and changed first ("spec-first"); a team used to writing controllers first changes its habit |
 | **Platform** | .NET 10 and SDK 10.0.401 or later (a service on .NET 8 or 9 moves first); an IDE on that SDK |
-| **Dependencies** | The generator (build-time only) and two runtime packages: `Atc.Rest.MinimalApi` 3.1.1+ (server), `Atc.Rest.Client` 2.7+ (one of the C# client styles) |
+| **Dependencies** | The generator (build-time only) and two runtime packages: `Atc.Rest.MinimalApi` 3.1.1+ (server), `Atc.Rest.Client` 2.8.1+ (one of the C# client styles) |
 | **CI** | Nothing extra: generation runs in `dotnet build`. TypeScript clients are regenerated with one CLI command when the description changes |
 | **Build time** | The generator runs incrementally in the compiler. Benchmark numbers are not published yet |
 | **Upgrades** | Major versions change generated code and sometimes the wire format; each comes with an upgrade guide (see below) |

@@ -354,7 +354,7 @@ The full set of arms used by the generator:
 | `notFound` / `conflict` / `unprocessableEntity` / `tooManyRequests` | 404/409/422/429 declared, or 404/429 added by the server (path parameters, rate limiting) | `error: ApiError` - `ApiError<T>` when the spec declares a body `T` |
 | `clientError`        | Always - any other 4xx                                    | `error: ApiError` |
 | `serverError`        | Always - any 5xx                                          | `error: ApiError` |
-| `parseError`         | Always (synthetic) — the declared model did not arrive: the JSON is malformed, or a JSON operation got a body that is not JSON (`text/html` from a proxy). An empty success body is not an error: it is `data: undefined` | `error: Error`   |
+| `parseError`         | Always (synthetic) — the declared answer did not arrive: the JSON is malformed, or a success is a page (`text/html`) the operation does not declare - a sign-in's or a gateway's where a followed redirect landed, for any operation, a download or one without a body included; `error.message` says why ([Redirects](#%EF%B8%8F-redirects-a-page-is-not-the-answer)). An empty success body is not an error: it is `data: undefined` | `error: Error`   |
 | `schemaMismatch`     | `--zod-runtime-validate` + response failed Zod parse      | `issues: ZodIssue[]`, `data: unknown` |
 
 `default:` responses in the spec fan out to the common 4xx/5xx arms so a generic PetStore-style `default: { $ref: '#/components/schemas/Error' }` still narrows correctly without listing every status code.
@@ -975,6 +975,45 @@ export function handleApiError<T>(
   }
 }
 ```
+
+### ↪️ Redirects: a page is not the answer
+
+fetch and Axios follow a redirect (301, 302, 303, 307, 308) by themselves, before the client sees the response, and the
+request they send on is not always the operation's: after a 301 or 302 a POST goes on as a GET, after a 303 every
+method but GET and HEAD does, without its body. A redirect to another origin also drops the `Authorization` header. An
+API reached at an `http://` address that redirects to `https://`, or one behind a sign-in, so answers a request the
+operation never sent - and where a sign-in or a gateway lands, it answers with a page and a `200`.
+
+That page is not the operation's answer. The generated client makes it a `parseError` whose `error.message` says why -
+for a model, for a file download (the page is not the file) and for an operation without a body (it is not `ok`):
+
+```text
+The 200 answer from https://login.contoso.example/sign-in is text/html, a page the operation does not answer with.
+```
+
+The address in the message is its origin and path: the query and a fragment are left out - the signature of a
+presigned address is a credential, and an error ends up in logs.
+
+A stream throws an `ApiError` with the same message instead of ending without items. An operation that declares a
+page reads that page: its method passes the pages it answers each status with, `answersPage: { 200: ['text/html'] }`,
+and the page is read for that status only - with another one (a status the operation answers with a file, or one it
+does not declare) it is no answer. A range takes the pages in it - `text/*` takes HTML, `application/*` XHTML, `*/*`
+both - and beside a 200's model, a file of any media type (`*/*`) takes only the HTML page, read as the file (a
+`Blob`, as any file there): XHTML is read as the model, so it is no answer. A HEAD's answer has the headers of the
+GET's, without its body: a HEAD passes the pages the GET of its path answers with (or those it declares itself). A
+hand-written `request()` call for an endpoint that answers a page passes its pages by status too, or
+`answersPage: true` for any page with any status. Any other body is read as the operation's answer, as before, and
+an empty body - or a 204 or 205, which carries none - is never judged by its media type. The answer to a HEAD has no
+body, so it is judged by its `Content-Type` whatever its length says.
+
+A redirect alone is no failure: a GET that follows a 301 to the API's new address, or a PUT that follows a 307 (which
+keeps the method and the body), gets the operation's answer. A method the redirect changed cannot be seen, though -
+neither fetch nor Axios tells the method it sent last - so a POST sent on as a GET to an endpoint that answers JSON
+looks like the POST's success. fetch's `result.response.redirected` says a redirect was followed.
+
+**The fix is the address.** Give the client the API's final `https://` address: the request is then never redirected,
+and a token never crosses the network in clear text before the server redirects. The C# clients check the same page,
+and the method too - see [Redirects](Working-with-CSharp-Client#️-redirects-an-answer-that-is-not-the-operations).
 
 ## 📝 Form Integration
 

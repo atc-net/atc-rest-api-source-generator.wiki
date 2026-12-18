@@ -444,7 +444,7 @@ public interface IListAccountsAsAsyncEnumerableHandler
 >
 > Declare the `Last-Event-ID` header parameter on the operation: the EndpointPerOperation client then gets
 > `ReadResumingAsync`, which reads the items across reconnects - sending the id of the last event read, waiting the
-> server's `retry:` - until the server answers 204 (see
+> server's `retry:` - until the server answers 204 or a 4xx, or a followed redirect lands on a page (see
 > [Resuming an event stream](Working-with-CSharp-Client#-consuming-streaming-responses-iasyncenumerablet)). The
 > TypeScript clients tell the id per item (`onEvent`), for a caller that calls again with it. A `multipart/mixed` stream whose `Content-Type` names no `boundary` is
 > an error (C#: `InvalidDataException`), not an empty stream; a part needs no headers of its own.

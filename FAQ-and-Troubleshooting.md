@@ -513,7 +513,7 @@ Source generators must target `netstandard2.0` to load in every compiler host - 
 
 | Mode | Description | Dependencies |
 |------|-------------|--------------|
-| `TypedClient` | Single HTTP client class with methods for each operation | `Microsoft.Extensions.Http` for the interface and DI registration; `Atc.Rest.Client` 2.7+ only for files (`IFileContent`) and the Result style (`ATC_API_DEP014` without it, `ATC_API_DEP011` when older) |
+| `TypedClient` | Single HTTP client class with methods for each operation | `Microsoft.Extensions.Http` for the interface and DI registration; `Atc.Rest.Client` 2.8.1+ only for files (`IFileContent`) and the Result style (`ATC_API_DEP014` without it, `ATC_API_DEP011` when older) |
 | `EndpointPerOperation` | Separate endpoint classes per operation with result types | Requires `Atc.Rest.Client` |
 
 Choose `EndpointPerOperation` when you need strongly-typed result handling with `IsOk`, `IsBadRequest`, etc.

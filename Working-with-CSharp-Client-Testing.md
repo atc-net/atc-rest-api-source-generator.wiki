@@ -185,6 +185,16 @@ var unavailable = GetAccountByIdEndpointResult.WithStatus(HttpStatusCode.Service
 A streamed operation has `WithStatus` too; built by hand, its `StreamingEndpointResponse<T>` is `IDisposable`, so
 dispose it in the test (`CA2000`).
 
+A success that is not the operation's answer - a sign-in page after a followed redirect, a POST the client sent on as
+a GET ([Redirects](Working-with-CSharp-Client#️-redirects-an-answer-that-is-not-the-operations)) - is `Unanswered`: not a
+success whatever its status (`IsOk` and the other flags of a success are false), with the reason as `Problem.Detail`:
+
+```csharp
+var signIn = GetAccountByIdEndpointResult.Unanswered(
+	HttpStatusCode.OK,
+	"The 200 answer from https://login.contoso.example/sign-in is text/html, not the application/json the operation answers a 200 with.");
+```
+
 #### Adding test-facing members to a result
 
 `{Operation}EndpointResult` is generated as a `partial class`, so anything a test needs repeatedly can live next to it instead of in a helper:

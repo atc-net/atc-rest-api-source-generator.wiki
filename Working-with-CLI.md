@@ -529,7 +529,7 @@ These commands help migrate projects from the old `atc-rest-api-generator` CLI t
 ### 🔍 migrate validate
 
 Checks if a project is eligible for migration and reports what changes will be made. A referenced Atc.Rest.MinimalApi
-older than 3.0.0 or Atc.Rest.Client older than 2.7.0 is a warning: the generated code needs them, and the first build
+older than 3.0.0 or Atc.Rest.Client older than 2.8.1 is a warning: the generated code needs them, and the first build
 stops with `ATC_API_DEP013` / `ATC_API_DEP011` until they are updated.
 
 ```bash

@@ -123,10 +123,10 @@ Rules related to required package and assembly references.
 | ATC_API_DEP008 | ⚠️ Warning | injectLogger enabled but logging abstractions not available | `Microsoft.Extensions.Logging.Abstractions` (part of `Microsoft.AspNetCore.App`) |
 | ATC_API_DEP009 | ⚠️ Warning | healthChecks config conflicts with health paths in OpenAPI spec | Remove health paths from spec or disable healthChecks |
 | ATC_API_DEP010 | ℹ️ Info    | healthChecks enabled — structured JSON responses available | `Atc.Rest.HealthChecks` (recommended)           |
-| ATC_API_DEP011 | ❌ Error   | EndpointPerOperation client, or a TypedClient in the Result style, references an Atc.Rest.Client older than 2.7.0 | `Atc.Rest.Client` 2.7.0 or later |
+| ATC_API_DEP011 | ❌ Error   | EndpointPerOperation client, or a TypedClient in the Result style, references an Atc.Rest.Client older than 2.8.1 | `Atc.Rest.Client` 2.8.1 or later |
 | ATC_API_DEP012 | ℹ️ Info    | The specification declares SignalR hubs (`x-signalr-hubs`) and the client project does not reference the SignalR client: the typed hub clients (`{Hub}HubClient`) are not generated | `Microsoft.AspNetCore.SignalR.Client` |
 | ATC_API_DEP013 | ❌ Error   | The server builds on Atc.Rest.MinimalApi (`useMinimalApiPackage`, `useValidationFilter` or `useGlobalErrorHandler`) and references a version older than 3.1.1, whose validation keys, `ValidationException` and problem bodies differ on the wire, and which cannot validate a form endpoint's request (`RequestValidation`) or the items of a list body with the model's validator | `Atc.Rest.MinimalApi` 3.1.1 or later |
-| ATC_API_DEP014 | ❌ Error   | A TypedClient that uses a type of Atc.Rest.Client - a file (`IFileContent`: a file upload, a binary property) or the Result style - in a project that does not reference the package; the message names what needs it. Without them the TypedClient needs no Atc.Rest.Client | `Atc.Rest.Client` 2.7.0 or later |
+| ATC_API_DEP014 | ❌ Error   | A TypedClient that uses a type of Atc.Rest.Client - a file (`IFileContent`: a file upload, a binary property) or the Result style - in a project that does not reference the package; the message names what needs it. Without them the TypedClient needs no Atc.Rest.Client | `Atc.Rest.Client` 2.8.1 or later |
 
 ---
 
