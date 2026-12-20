@@ -798,6 +798,32 @@ An OAuth2 client-credentials flow has its own generated token provider and handl
 - the `Authorization` header is dropped, also for a redirect to the same host;
 - after a 301 or 302 a POST goes on as a GET, after a 303 every method but GET and HEAD does - without its body.
 
+A client given the `http://` address of an API that redirects to `https://`, with a sign-in in front of it:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Client as Generated client
+    participant Handler as Your DelegatingHandler<br/>(adds the token)
+    participant Primary as HttpClient<br/>primary handler
+    participant Api as api.contoso.example
+    participant SignIn as login.contoso.example
+
+    Client->>Handler: POST http://api.contoso.example/devices
+    Handler->>Primary: the request, with Authorization: Bearer ...
+    Primary->>Api: POST http://api.contoso.example/devices with the token
+    Api-->>Primary: 307 to https://api.contoso.example/devices
+    Note over Primary: follows it below every handler,<br/>and drops the Authorization header
+    Primary->>Api: POST https://api.contoso.example/devices WITHOUT the token
+    Api-->>Primary: 302 to https://login.contoso.example/sign-in
+    Note over Primary: after a 302 the POST goes on as a GET,<br/>without its body
+    Primary->>SignIn: GET /sign-in
+    SignIn-->>Primary: 200 OK, text/html
+    Primary-->>Handler: 200 text/html
+    Handler-->>Client: 200 text/html
+    Note over Client: a success status, but not the operation's answer:<br/>a failure with its status and a reason
+```
+
 An API reached over `http://` that redirects to `https://`, or one behind a sign-in, so answers a request the
 operation never sent. Both modes check a success before they read it. It is **not** the operation's answer when it is:
 
@@ -805,6 +831,23 @@ operation never sent. Both modes check a success before they read it. It is **no
 |---|---|
 | to a request sent on as a GET for an operation of another method (a POST that arrived as a GET) | the server did not perform the operation |
 | a page (`text/html`, `application/xhtml+xml`) - a sign-in's, a gateway's - with a status the operation does not answer with HTML (nor `text/*` or `*/*`); for a HEAD, whose answer has the headers of the GET's without its body, the HTML the HEAD declares or the GET of its path does | it is not what the operation answers with |
+
+The generated client checks a success in this order before it reads it:
+
+```mermaid
+flowchart TD
+    A["The response, after every followed redirect"] --> B{"A success status?"}
+    B -- "no" --> R["Read as the operation's error"]
+    B -- "yes" --> C{"Another method,<br/>sent on as a GET?"}
+    C -- "yes" --> F1["Failure: the server did not<br/>perform the operation"]
+    C -- "no" --> D{"text/html or<br/>application/xhtml+xml?"}
+    D -- "no" --> OK["The operation's answer: read it"]
+    D -- "yes" --> E{"No body?<br/>204, 205 or a length of 0<br/>(not for a HEAD)"}
+    E -- "yes" --> OK
+    E -- "no" --> G{"Does the operation answer<br/>this status with that page?"}
+    G -- "yes" --> OK
+    G -- "no" --> F2["Failure: the page is not<br/>the operation's answer"]
+```
 
 Such an answer is a failure with its status, and a reason:
 
@@ -846,6 +889,12 @@ a post/redirect/get answers where its redirect leads. A hand-written endpoint re
 **The fix is the address.** Configure the client with the API's final `https://` address: the request is then never
 redirected, and the bearer token never crosses the network in clear text - the first `http://` request carries it
 before the server redirects.
+
+The [HttpsRedirectDemo sample](https://github.com/atc-net/atc-rest-api-source-generator/tree/main/sample/HttpsRedirectDemo)
+runs this: an EndpointPerOperation client given the `http://` address of an API that redirects to `https://`, which
+answers the request that lost its token with a `401` or with a redirect to a sign-in page
+(`DemoAuthentication:UnauthenticatedAction`), and an Aspire host that runs the client on `http://` and on `https://`.
+Its README walks through the flow step by step, with the generated endpoint's code.
 
 `{Operation}EndpointResult.Unanswered(statusCode, reason)` builds such a result in a test. The TypeScript clients make
 the same page a `parseError` - see [[Working with TypeScript Client]].

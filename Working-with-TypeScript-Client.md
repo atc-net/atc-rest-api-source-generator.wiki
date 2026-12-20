@@ -984,6 +984,10 @@ method but GET and HEAD does, without its body. A redirect to another origin als
 API reached at an `http://` address that redirects to `https://`, or one behind a sign-in, so answers a request the
 operation never sent - and where a sign-in or a gateway lands, it answers with a page and a `200`.
 
+The flow is drawn in [Redirects in the C# client](Working-with-CSharp-Client#️-redirects-an-answer-that-is-not-the-operations),
+together with the order of the checks; the TypeScript clients make the same page check, but cannot see a method the
+redirect changed (below).
+
 That page is not the operation's answer. The generated client makes it a `parseError` whose `error.message` says why -
 for a model, for a file download (the page is not the file) and for an operation without a body (it is not `ok`):
 
